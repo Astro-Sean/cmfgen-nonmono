@@ -120,6 +120,29 @@
       baseline (full=69-74/85, stag=1, inv=1, fg_rf 4.6e-2,
       rf_all_conv=F); score with scripts/analyze_knop_wp_arms.py,
       then cancel. Verdict owed on outcome.
+      Scorer fixed 29-Nov-2026: it previously read ledger col
+      n_raw_rel as maxch (off-by-one - its earlier "demand PASS"
+      scored a 0/1 counter), never matched the OUTGEN CERT: block
+      or split commit/nc_cap lines, counted q-telemetry
+      `samples=********` format overflow as non-finite, and read
+      `rel_stable_hold` as a release. Fixed and re-verified.
+      wpA VERDICT 29-Nov-2026 (cancelled at it143, ~22 post-
+      restart its): WP-1 field fixes PASS - cert full=84 stag=0
+      inv=0, rf_all_conv=T, fg_rf 6.9e-4 (<2e-3), q 1.3e-4
+      (<1e-3), guards flat. Demand FAIL - maxch pinned at the
+      1e7 cap for 7 of the last 8 its (pop_precond+
+      cnt_lam_escape, ba HELD/ARMED never FULL): the corrected
+      field moved and the depth-coupled full BA step saturates
+      against it - same signature class as the V13 tau_es deck.
+      wpB RUNNING 29-Nov-2026: field-side same PASSes; LAMBDA
+      contraction 16.7->15.9 through it128, then first FULL_TFIX
+      step at it129 ALSO saturated at 1e7 + broke a ray
+      (rf_not_allconv+maxch_above_enter) but damped back to
+      LAMBDA+ARMED rather than pinning - recovery pattern
+      pending on subsequent its. WP-8 gate stays CLOSED pending
+      the wpB verdict; the A/B now says WP-1 fixes the field
+      refresh (both arms) and neither arm yet shows the
+      population solve surviving the moved field.
 
 - [x] escatter.md checklist diagnosis (27-Nov-2026, user-directed
       via checklists/escatter.md).
