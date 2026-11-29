@@ -28,6 +28,55 @@
       MOM_J_CMF_NONMONO_V1 is the open defect on this route;
       route stays FAIL / opt-in per section 5.
 
+- [~] USE_LAM_ES=F compressing-stall remediation WP-M1..M6
+      (27-Nov-2026, checklist-driven via checklists/
+      use_lam_es_eq_f.md; ledger entry added 29-Nov).
+      Audit docs: docs/audits/USE_LAM_ES_F_WP_M{2,3,4,5}_*
+      _2026-11-27.md.
+      - [x] WP-M1 reproduction fixture: rfj mode in
+            drv_mom_solve.f + test_mom_solve.py (149/149). Jump
+            geometry (sigt=-60): plain ALT refresh stalls the
+            compressing branch at pass 42 while expanding
+            converges at 54; census amax 0.964 vs production
+            0.9947.
+      - [x] WP-M2 mechanism: INTRINSIC, not instrumentation. The
+            frozen-snapshot Jacobi upwind read (JNEXT_RF_READ
+            :2836-2856, HNEXT_RF_READ :2904-2921) gives the
+            compressing map spectral radius ~ census a; ~150-300
+            passes needed vs the KN_M_MAXPASS=60 cap. Live-GS
+            DESC arm converges in 39 - the freeze is the defect.
+      - [x] WP-M3 guard census: all five guards censused
+            (LAG_BND, EPS_LIM, XM_POS, post-solve rejection,
+            MOM_GAM_FAC_MIN). Only LAG_BND reshapes the measured
+            defect (census a is post-bound by construction); the
+            rest are symptom meters or downstream masks.
+      - [x] WP-M4 boundary/tail: F8 off-grid feet VERIFIED-OK
+            (free outflow is the only consistent band-edge
+            choice; JUP=0 removes lagged weight - opposite sign
+            to the defect); F10 V13 closure bias VERIFIED-OK for
+            the stall (GF swept 0.1-10, signature invariant).
+      - [x] WP-M5 minimal fix: pair MOM_RF_GS_DESC=T +
+            MOM_RF_RLX (new key, refresh-only relax) converges
+            the fixture in 12 passes at the identical fixed
+            point. Ablation: GS_DESC alone ~61p needed, RF_RLX
+            alone worsens the Jacobi map. Secondary defects
+            recorded: best-pass rank saturation at N50/N5=0;
+            stall detector lacks an absolute floor.
+      - [~] WP-M6 production arm RUNNING:
+            dessart_m15_2p82d_VAL_sob_lamesF_blkgmres_noali_
+            gsrlx, job 13788228 (+OBS dep 13788229), warm
+            restart from the noali it894 state. Single-variable
+            vs noali: MOM_RF_GS_DESC=T + MOM_RF_RLX=1.0D0.
+            29-Nov status ~it3248 / ~20.5 h / ~60 s/it:
+            compressing stalls still fire every refresh (2234
+            accumulated, passes 12-36) plus ~2805 expanding
+            stalls the baseline never had; LAMBDA_TFIX->
+            LAMBDA_TFIX every iteration, Conv 70% HOLD,
+            exempted demand ~19-25%. Exit criteria (stall ~0,
+            ba=FULL resumes, demand <10%) not met - the fixture
+            fix does not transfer to the production lagged map.
+            Arm still running; verdict owed on termination.
+
 - [~] Knop WP-8 gate: A/B arms prepared for submission (27-Nov-2026,
       user-directed "continue with the knop solver").
       WP-8 (Anderson acceleration, optional) is gated on
@@ -56,6 +105,10 @@
       capped / commit verdicts / Time taken for iteration;
       ITER_LEDGER CSV columns mode,ba,reason,maxch,se_res.
       Next: human submits wpA/wpB; on verdicts, WP-8 may open.
+      Status 29-Nov-2026: wpA/wpB remain UNSUBMITTED - no run
+      dirs or jobs exist. The merged WP-1..WP-6 default flips
+      still have no production measurement; the WP-8 gate stays
+      closed until the A/B lands.
 
 - [x] escatter.md checklist diagnosis (27-Nov-2026, user-directed
       via checklists/escatter.md).
@@ -89,8 +142,9 @@
       The live ES defect remains the ES_ALI OAB noise arm
       (USE_LAM_ES=F route, job 13749064), tracked below.
 
-- [~] VEL_LAW=14 adversarial correctness review (27-Nov-2026,
-      user-directed via checklists/velaw14.md).
+- [x] VEL_LAW=14 adversarial correctness review (27-Nov-2026,
+      user-directed via checklists/velaw14.md) - VERDICT VERIFIED,
+      closed 29-Nov-2026.
       Question: is the RV_SN_MODEL_SNHYD TAU_OPT=1 grid/derivative
       construction physically and numerically correct, and are the
       four pinned input-validation defects (D1-D4 of
@@ -113,7 +167,8 @@
       test; D1-D4 fixed test-first; verdict + deliverable doc
       docs/audits/VEL_LAW14_REVIEW_2026-11-27.md.
       Status 27-Nov: static audit complete; fixes committed on
-      jfnk-acceptance-audit (unpushed): 4ac2edbc IEEE finiteness
+      jfnk-acceptance-audit (unpushed at the time, since merged to
+      origin/main): 4ac2edbc IEEE finiteness
       screen, 4ce95eed positivity screen, 1f025ea1 missing-Sigma
       warning, 0d7d02c0 regression battery (69/69 pass). Sections
       A-F verdict: construction CONFIRMED correct - Steffen limiter
@@ -137,6 +192,16 @@
       dt >~0.06 d past file age, so SN_AGE must track the file
       age; the abort is correct vs silent corruption. G items
       (live-model arms) remain open pending owner coordination.
+      CLOSED 29-Nov-2026: review delivered, verdict VERIFIED
+      (construction correct at design accuracy; VEL_LAW=14 stays
+      the pipeline default) in
+      docs/audits/VEL_LAW14_REVIEW_2026-11-27.md, which supersedes
+      the 22-Nov grid audit. Checklist item states updated in
+      checklists/velaw14.md. Carried-forward open items: G1/G2/G4
+      live arms pending owner check-in; recorded limitations
+      (monotone density-step detection, no reversal-EXIT
+      insertion, ~0.06 d expansion horizon on sigma=-82 profiles,
+      stale-kappa drift for the G1 arm).
 
 - [x] FIX 4 stage 2 phase 1: matrix-free augmented matvec
       MOM_AUG_MATVEC landed and verified (26-Nov-2026). Serves the
@@ -786,7 +851,9 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       `docs/audits/SOB_CHECK_WP1_FGKNOP_AB_2026-11-27.md`
       (extraction: `cmfgen_validation/wp1_jdepth_bfac.py` ->
       `wp1_jdepth_bfac_90pct.txt`; figure `plots/validation/
-      fgknop_ab_wp1.png`). Verdict owed after leg 2 converges.
+      fgknop_ab_wp1.png`). Verdict owed - extraction runs on the
+      existing 90% plateau checkpoint (leg 2 was cancelled, not
+      converged).
       Resolved route flags actually run (OUTGEN banners): fgknop
       arm = DO_SOB_FG_KNOP=T + auto GS_REL_STABLE=2 +
       DO_NONMONO_FREQ_MATCH=T, with DO_FG13_ALO/DO_ES_ALI
@@ -801,7 +868,12 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       scratch/render_valsob_refctl (13783932) reproduced
       obs_fin_10/OBSFLUX bit-identical to the 24-Nov baseline on
       worktree exe 9c403faa @ 118f6779; knop render 13783933
-      running.
+      OOM'd at 30G request (MaxRSS 31.3G) and was resubmitted as
+      13784681, which COMPLETED in 27m56s. Its obs_fin_10
+      differs materially from the control render (~32k differing
+      lines vs the bit-identical baseline) - the render-side A/B
+      data exists but the verdict was never extracted; owed
+      alongside the leg-2 verdict extraction.
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
