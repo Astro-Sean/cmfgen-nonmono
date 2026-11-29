@@ -104,11 +104,22 @@
       cert census / rf_all_conv / fg_rf / commit rejects+nc
       capped / commit verdicts / Time taken for iteration;
       ITER_LEDGER CSV columns mode,ba,reason,maxch,se_res.
-      Next: human submits wpA/wpB; on verdicts, WP-8 may open.
-      Status 29-Nov-2026: wpA/wpB remain UNSUBMITTED - no run
-      dirs or jobs exist. The merged WP-1..WP-6 default flips
-      still have no production measurement; the WP-8 gate stays
-      closed until the A/B lands.
+      Next: on verdicts, WP-8 may open.
+      Status 29-Nov-2026: ARMS SUBMITTED (user-directed
+      continuation of checklists/knop_solver.md). wpA FINAL
+      13849119 (+OBS dep 13849120); wpB FINAL 13849121 (+OBS
+      dep 13849122) - both PENDING on QOSGrpCpuLimit behind the
+      SN_A chain. Warm restart from the it121 FRESH_knop_v14
+      checkpoint verified: POINT1/2 + SCRTEMP + FGINEXT_GS (5G)
+      + MODEL + CUR_MODEL_DATA staged, NT=1839/ND=70 fingerprint
+      matched; SN_HYDRO_DATA pre-staged byte-identical (md5
+      ea6c5d5b); exe md5 a9d1c491 @ HEAD a97a6547 (tree carried
+      only untracked artifacts). Exit criterion per the arm
+      configs: ~5-10 post-restart iterations resolve the cert
+      census, refresh residual and ls-alpha census vs the it121
+      baseline (full=69-74/85, stag=1, inv=1, fg_rf 4.6e-2,
+      rf_all_conv=F); score with scripts/analyze_knop_wp_arms.py,
+      then cancel. Verdict owed on outcome.
 
 - [x] escatter.md checklist diagnosis (27-Nov-2026, user-directed
       via checklists/escatter.md).
