@@ -2384,6 +2384,39 @@
 	IF((DO_NONMONO_KNOP .OR. OBS_FG_KNOP) .AND.
 	1    ES_COUNTER .LT. NUM_ES_ITERATIONS)THEN
 	  CALL FG_KNOP_REFRESH_V1()
+!
+! Adaptive ES bound (29-Nov-2026): the OBS grid has no
+! great-iteration loop, so the lagged I_NEXT field matures only
+! through the refresh above, one pass per sweep, and
+! NUM_ES_ITERATIONS is just a cap on affordable passes. Poll the
+! same all-ray verdict the post-loop census prints; once the
+! field is self-consistent, shrink the bound to one further sweep
+! so the terminal flags (LST_ITERATION, WRITE_FLUX/ETA gates, and
+! this refresh gate, all keyed on ES_COUNTER vs
+! NUM_ES_ITERATIONS) fire on that last solve on the converged
+! field, and the EXIT at the loop foot stops the loop there. The
+! DO trip count is fixed at loop entry, so the shrink alone only
+! retimes the flags - the foot EXIT supplies the actual stop.
+! Without this the obs-grid field only converges when NUM_ES is
+! guessed large enough up front, and sweeps past convergence
+! re-solve J on a static field. The MOM lagged map carries its
+! own census and is not polled here. Stock path unchanged.
+! edited by Sean Brennan
+!
+	  CALL GET_FG_GS_MATURITY(GS_OK_OBS,GS_CHG_OBS,GS_CAP_OBS,
+	1    GS_MAXCHG_OBS,GS_CAPPED_OBS,GS_NBAD_OBS,GS_NTOT_OBS,
+	2    GS_NCONV_OBS,GS_NDIV_OBS,GS_NRAY_OBS,GS_NBAD_BLK_OBS,
+	3    GS_SW_MAXCHG_OBS,GS_SW_NCONV_OBS,GS_RF_DCHG_OBS,
+	4    GS_NSTAL_OBS,GS_NPLAT_OBS,
+	5    GS_SW_CAPPED_OBS,GS_SW_CAPTOT_OBS,GS_RF_CAPPED_OBS,
+	6    GS_ALLCONV_OBS,GS_CRES_OBS,GS_NBAD_CM_OBS,GS_NTOT_CM_OBS)
+	  IF(GS_ALLCONV_OBS .AND.
+	1    ES_COUNTER+1 .LT. NUM_ES_ITERATIONS)THEN
+	    NUM_ES_ITERATIONS=ES_COUNTER+1
+	    WRITE(LUER,'(A,I0)')
+	1    '    OBS I_NEXT refresh converged - ES bound set to ',
+	2    NUM_ES_ITERATIONS
+	  END IF
 	END IF
 !
 ! Moment-path mirror (10-Nov-2026): a DO_NONMONO_SOB render run with
@@ -2488,6 +2521,14 @@
 	  END IF
 !
 	END IF
+!
+! Foot EXIT paired with the adaptive bound shrink inside the loop:
+! the DO trip count was fixed at loop entry, so a shrunk
+! NUM_ES_ITERATIONS retimes the terminal flags but cannot stop the
+! loop by itself. No-op when the bound was never shrunk - the
+! counter reaching it ends the loop anyway.
+!
+	IF(ES_COUNTER .EQ. NUM_ES_ITERATIONS)EXIT
 !
 	END DO		!ES_COUNTER
 !
