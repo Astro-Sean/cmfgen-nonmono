@@ -959,6 +959,20 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       Leg-3 (13851645) submitted chaining the leg-2 obs-grid
       FGINEXT_GS dump for the next refresh pass; exit
       criterion unchanged.
+      LEG-3 RESULT: restore fired (GS tag 0 = obs-grid dump);
+      residual 5.5E-2 -> 4.2E-2 - still contracting but only
+      ~0.76/pass (the leg-2 9x drop was the cold-start
+      transient). At that rate ~11 one-refresh legs needed ->
+      protocol changed: NUM_ES raised 2 -> 14 in
+      CMF_FLUX_PARAM_INIT so one leg runs 13 refresh passes
+      (refresh fires on ES_COUNTER<NUM_ES,
+      cmf_flux_sub_v5.f:2385). Control arm unaffected (its
+      clamped-V12 field carries no lagged I_NEXT). Leg-4
+      (13854309, --time 1h55->5h) chains the leg-3 dump.
+      obs_fin_10_leg2/leg3 preserved; leg-3 optical ratio
+      0.862 vs ctrl (residual-tracking deficit ~14%, still
+      above the ~2.5% probe signal - full convergence
+      required before extraction).
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
