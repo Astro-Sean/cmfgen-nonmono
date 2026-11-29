@@ -961,6 +961,19 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       (snhyd:517); measured power-law sigma error 5.7E-4 at the
       production ND=70 and O(h^2) convergence; the four WP5 cases
       pass in the 69/69 battery.
+- [~] Deferred TRIDIAG cell SUBMITTED 29-Nov-2026:
+      `configs/dessart_m15_2p82d_VAL_sob_tri.yaml` (SOB +
+      USE_LAM_ES=T + VEL_LAW=14 + SOL_METH=TRI, cold LTE start,
+      SN_HYDRO_DATA byte-identical ea6c5d5b). FINAL 13851525 +
+      OBS dep 13851526 queued; NUM_BNDS=3 confirmed in the run's
+      MODEL_SPEC. Required a stale-validator fix in
+      scripts/orchestration/config.py (uncommitted): vel_law=14
+      was rejected unless depth_independent_solver=T, but that
+      flag is the DIAG/TRI switch so TRI+14 could never
+      validate; allowed list extended to (11,12,13,14) - the
+      converter already supports 13/14 internally. Exit
+      criterion: converges / plateaus / diverges - all record
+      the SOB x TRI cell in VADAT_SUPPORT_MATRIX.md.
 - [x] WP6 T1 census: env-armed `SOB_T1_CENSUS_MOD` instrumentation
       landed in sobew_grad_v2.f + report hook in cmf_flux_sub_v5.f
       (`CMF_SOB_T1_CENSUS=1`); regression artifact owed after a
