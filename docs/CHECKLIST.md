@@ -134,15 +134,23 @@
       cnt_lam_escape, ba HELD/ARMED never FULL): the corrected
       field moved and the depth-coupled full BA step saturates
       against it - same signature class as the V13 tau_es deck.
-      wpB RUNNING 29-Nov-2026: field-side same PASSes; LAMBDA
-      contraction 16.7->15.9 through it128, then first FULL_TFIX
-      step at it129 ALSO saturated at 1e7 + broke a ray
-      (rf_not_allconv+maxch_above_enter) but damped back to
-      LAMBDA+ARMED rather than pinning - recovery pattern
-      pending on subsequent its. WP-8 gate stays CLOSED pending
-      the wpB verdict; the A/B now says WP-1 fixes the field
-      refresh (both arms) and neither arm yet shows the
-      population solve surviving the moved field.
+      wpB VERDICT 29-Nov-2026 (cancelled at it135): same field
+      PASSes, same demand FAIL (saturated at it129/132/133).
+      Decisive A/B result: wpB's population trajectory is
+      BIT-IDENTICAL to wpA's for all 14 post-restart its -
+      mode, ba, maxch, maxch_app, se_res, reason all match to
+      the last digit. wpB's committed-sweep store WAS engaged
+      (field RAY-DELTA 0.74-0.90 vs wpA 0.98-1.25) but acts on
+      the already-converged sweep map and never reaches the
+      BA step - inert on this defect.
+      A/B FINAL 29-Nov-2026: merged WP-1..6 defaults VERIFIED on
+      production for the field-refresh stall; they expose the
+      next-order defect - depth-coupled full BA step saturates
+      at 1e7% demand on the corrected field (V13 tau_es class),
+      untouched by any WP-3/4/5 flag. WP-8 gate: FAIL - closed;
+      Anderson would not address this defect class anyway.
+      Owed: bounded investigation of the BA-step saturation on
+      the KNOP route (V14 cliff vs coupled-solve defect).
 
 - [x] escatter.md checklist diagnosis (27-Nov-2026, user-directed
       via checklists/escatter.md).
