@@ -208,11 +208,30 @@
       the pipeline default) in
       docs/audits/VEL_LAW14_REVIEW_2026-11-27.md, which supersedes
       the 22-Nov grid audit. Checklist item states updated in
-      checklists/velaw14.md. Carried-forward open items: G1/G2/G4
-      live arms pending owner check-in; recorded limitations
-      (monotone density-step detection, no reversal-EXIT
-      insertion, ~0.06 d expansion horizon on sigma=-82 profiles,
-      stale-kappa drift for the G1 arm).
+      checklists/velaw14.md. Carried-forward state 29-Nov-2026:
+      E6 verified (p-grid tangency by construction at
+      cmfgen/subs/impar.f:18-25; live wpA arm reports nrays=84+1 =
+      NP=85 = ND+NC). C2 drift series collecting on the live
+      gsrlx/wpA arms via MEANOPAC snapshots into
+      docs/audits/velaw14_c2_snapshots/ (poll_meanopac.sh) - under
+      FIX_T=T only population-driven kappa drift remains, so no
+      new arm is needed for the measurement. G1 resolved by
+      reference: the WP-M1..M6 series on
+      checklists/use_lam_es_eq_f.md delivered the root cause
+      (bounded non-contraction on the compressing branch); a r01
+      rerun is owed only if the owner wants the new
+      instrumentation exercised. G2: v12/v13 KNOP decks prepared
+      (configs/dessart_m15_2p82d_FRESH_knop_v1{2,3}.yaml,
+      exact clones of the v14 arm's deck; SN_HYDRO_DATA +
+      input_hydro.dat pre-staged), submission pending owner
+      check-in; v12 carries inherent asymmetries (parameterized
+      composition, non-hydro T path) so score it as
+      law-plus-model. G4: ND=50/100/140/200 decks prepared
+      (configs/dessart_m15_2p82d_VAL_sob_nd*.yaml, clones of the
+      converged VAL_sob it414 baseline), submission pending owner
+      sign-off. Recorded limitations unchanged (monotone
+      density-step detection, no reversal-EXIT insertion, ~0.06 d
+      expansion horizon on sigma=-82 profiles).
 
 - [x] FIX 4 stage 2 phase 1: matrix-free augmented matvec
       MOM_AUG_MATVEC landed and verified (26-Nov-2026). Serves the
