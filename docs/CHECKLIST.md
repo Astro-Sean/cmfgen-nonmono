@@ -988,10 +988,17 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       is fixed at loop entry). NUM_ES is now a cap, not a
       count; a converged restore exits after 2 sweeps. Safe
       against no-op refreshes (FG_RF_ALL_CONV inits F, sets T
-      only on a completed all-ray pass). Deployment: leg-4
-      stays on the pinned wt exe for binary comparability;
-      next leg deploys the adaptive exe and doubles as the
-      verification case (converged checkpoint -> 2 sweeps).
+      only on a completed all-ray pass). DEPLOYED FOR TEST:
+      fixed-NUM_ES leg-4 (13854309) cancelled at ~25min and
+      resubmitted on the adaptive exe as 13854966
+      (run_render_adaptive.sh, CMF_OBS_EXE=cmfgen_jfnk/exe/
+      cmf_flux.exe @ b6444ce3, md5 dafac4e9; wt pin left
+      untouched for legs 1-3 provenance). Verifies the exit
+      mid-maturation: expect per-pass residuals descending
+      from 0.042, 'OBS I_NEXT refresh converged - ES bound
+      set to N' when tol crossed, terminal sweep, then
+      LS loops + obs_fin_10 - exit before sweep 14 is the
+      adaptive signature.
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
