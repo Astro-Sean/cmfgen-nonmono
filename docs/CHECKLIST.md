@@ -926,6 +926,16 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       criteria: refresh converges -> extract 9 probes vs Luc,
       render-side verdict; stalls again -> BLOCKED
       (non-contracting obs-grid GS map).
+      LEG-2 RESULT (13849375): restore fired (checkpoint
+      present YES, GS tag 684 from the r1 seed); refresh
+      residual improved 4.98E-1 -> 5.5E-2 - the map is
+      contracting ~9x/pass but NUM_ES=2 gives only one
+      refresh per run, so conv not reached in one leg.
+      obs_fin_10 suppression mostly healed (optical ratio
+      0.85 vs leg-1's 0.08, EUV ~1.0, IR/radio unity).
+      Leg-3 (13851645) submitted chaining the leg-2 obs-grid
+      FGINEXT_GS dump for the next refresh pass; exit
+      criterion unchanged.
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
