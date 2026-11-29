@@ -981,6 +981,17 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       0.862 vs ctrl (residual-tracking deficit ~14%, still
       above the ~2.5% probe signal - full convergence
       required before extraction).
+      Adaptive ES exit implemented (b6444ce3): cmf_flux ES
+      loop polls GET_FG_GS_MATURITY after each refresh pass
+      and shrinks NUM_ES_ITERATIONS to ES_COUNTER+1 once
+      allconv=T (foot EXIT supplies the stop - DO trip count
+      is fixed at loop entry). NUM_ES is now a cap, not a
+      count; a converged restore exits after 2 sweeps. Safe
+      against no-op refreshes (FG_RF_ALL_CONV inits F, sets T
+      only on a completed all-ray pass). Deployment: leg-4
+      stays on the pinned wt exe for binary comparability;
+      next leg deploys the adaptive exe and doubles as the
+      verification case (converged checkpoint -> 2 sweeps).
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
