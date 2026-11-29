@@ -862,9 +862,15 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       `docs/audits/SOB_CHECK_WP1_FGKNOP_AB_2026-11-27.md`
       (extraction: `cmfgen_validation/wp1_jdepth_bfac.py` ->
       `wp1_jdepth_bfac_90pct.txt`; figure `plots/validation/
-      fgknop_ab_wp1.png`). Verdict owed - extraction runs on the
-      existing 90% plateau checkpoint (leg 2 was cancelled, not
-      converged).
+      fgknop_ab_wp1.png`).
+      VERDICT (29-Nov-2026): solve-side J-clamp hypothesis
+      REJECTED as the dominant cause of the CSM O V/C IV excess -
+      sign right (Knop carries ~15-20% less EUV J through the
+      bulk CSM, O V n=3 DCs fall ~10-15%) but the line-flux lever
+      is ~10x too weak (O V excess vs Luc drops only ~2.5%; C IV
+      excess grows ~3.5%). Plateau-state A/B (90% class); route
+      confound stands (ES_ALI off in fgknop arm). Next candidates
+      per the checklist contingency: render-side J, then ES_ALI.
       Resolved route flags actually run (OUTGEN banners): fgknop
       arm = DO_SOB_FG_KNOP=T + auto GS_REL_STABLE=2 +
       DO_NONMONO_FREQ_MATCH=T, with DO_FG13_ALO/DO_ES_ALI
@@ -880,11 +886,27 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       obs_fin_10/OBSFLUX bit-identical to the 24-Nov baseline on
       worktree exe 9c403faa @ 118f6779; knop render 13783933
       OOM'd at 30G request (MaxRSS 31.3G) and was resubmitted as
-      13784681, which COMPLETED in 27m56s. Its obs_fin_10
-      differs materially from the control render (~32k differing
-      lines vs the bit-identical baseline) - the render-side A/B
-      data exists but the verdict was never extracted; owed
-      alongside the leg-2 verdict extraction.
+      13784681, which COMPLETED in 27m56s.
+      LEG-1 INVALID (29-Nov-2026): its obs_fin_10 differs
+      materially from control but the difference is the
+      unmatured-I_NEXT artifact, not physics - OUT_FLUX shows
+      `I_NEXT checkpoint present: NO` (VAL_sob runs V13, writes
+      no FGINEXT_GS; the staged obs/batobs.sh `find -delete`
+      would have removed one anyway), NUM_ES=2 gave one refresh
+      that stalled at residual 4.98E-1 vs tol 2.0E-3
+      (all-ray conv: F). Spectrum suppressed ~0.08x optical /
+      ~0.37x EUV / ~1.0x far-IR - the documented cold-I_NEXT
+      signature. Products preserved at
+      `render_valsob_obsknop/leg1_products/`.
+      LEG-2 seeded render submitted 29-Nov-2026 (job 13849375):
+      obs dir reseeded with the r1 run's model-grid FGINEXT_GS
+      (fingerprint-compatible: same NP=50/ND, identical
+      R/V/SIGMA/COMP_DEPTH_IDX; r1's I_NEXT is converged -
+      rf_all_conv=T, 0 unconv cells, residual ~2E-3=tol);
+      obs/batobs.sh patched to whitelist FGINEXT_GS*. Exit
+      criteria: refresh converges -> extract 9 probes vs Luc,
+      render-side verdict; stalls again -> BLOCKED
+      (non-contracting obs-grid GS map).
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
