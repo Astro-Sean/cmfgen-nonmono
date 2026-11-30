@@ -339,7 +339,13 @@ which stamps the same value in the initial VADAT.
     compressing donor share is a full pass stale and the march
     plateaus at the pass cap. F selects the alternating
     `SWEEP_FLD` passes, which update the whole donor column at
-    once. T re-arms the ordered march for A/B tests.
+    once. T re-arms the ordered march for A/B tests. The
+    `FG_ORD_SWEEP` module DATA default was aligned to F on
+    30-Nov-2026 (audit Finding B) so non-VADAT drivers resolve
+    the same mode as production; the -1 `KN_RAY_ORDER_MODE`
+    sentinel prints a one-time provenance banner stating
+    whether the flag came from an explicit set or the DATA
+    default.
   - `KN_RAY_BULK_TOL` (default 0 = off on every route; KNOP
     default lowered from 6.0E-2): residual floor on the bulk
     exit (IXIT=2). The measured floor is bounded
@@ -651,7 +657,11 @@ which stamps the same value in the initial VADAT.
   rf_not_allconv fold-in, the LAMBDA handoff shut -- the
   permanent ninth-conjunct deadlock of defect (d) in
   `docs/audits/KNOP_REMEDIATION_WP1_2026-11-26.md`. F remains
-  for A/B regression checks.
+  for A/B regression checks. The `FG_NI1_FULL` module DATA
+  default was aligned to T on 30-Nov-2026 (audit Finding A),
+  and `KNOP_RAY_SOLVE_V1` prints a one-time banner with the
+  effective value so a driver that bypassed the VADAT read
+  sees what governs the solve.
 - `KN_LAM_PARTIAL_HANDOFF` (default F, 24-Nov-2026): split the
   field verdicts. `LAM_FIELD_NOT_CONVERGED` (strict, read by the
   converged exit in `cmfgen_sub` and the `CONV_EXIT_EVAL`
