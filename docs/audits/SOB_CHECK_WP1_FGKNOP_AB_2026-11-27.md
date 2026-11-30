@@ -225,14 +225,62 @@ non-contracting on this atmosphere and the arm is BLOCKED
 (bounded non-contraction, the KNOP route's documented failure
 mode), not merely slow.
 
+## Render-side verdict 29-Nov-2026: PARTIAL-BLOCKED
+
+Chained legs 2-4 across the obs-grid dump (restore confirmed
+each leg via `checkpoint present: YES`):
+
+| leg | job | field source | refresh residual |
+|---|---|---|---|
+| 2 | 13849375 | r1 model-grid seed (tag 684) | 5.5E-2 |
+| 3 | 13851645 | leg-2 obs-grid dump (tag 0) | 4.2E-2 |
+| 4 | 13854309->13854966 | leg-3 dump | 2.8/3.3/1.2/2.0/1.2/2.0 E-2 |
+
+Leg-4 ran NUM_ES=14 (13 refresh passes in one leg; the fixed
+DO trip count makes NUM_ES a cap - an adaptive bound-shrink +
+foot-EXIT was added in b6444ce3 and mechanism-verified under a
+scratch KN_RAY_TOL build: allconv=T -> exit at 2 sweeps).
+Per-pass residuals settled into a ~2-period oscillation in a
+0.012-0.033 band rather than contracting to 2.0E-3 - a limit
+band, not slow contraction. The all-ray verdict is doubly
+strict: `rf_all_conv` needs every ray's inner solve certified
+class FULL (best seen 72/85 at a scratch looser tol), not just
+the field residual under tol. The obs-grid GS map is
+non-contracting on this atmosphere at the production tol;
+note the model-grid map (r1) converged cleanly to 2.0E-3 in
+<=4 passes, so the obstruction is specific to the OBS grid's
+finer frequency/ray sampling.
+
+Best-available 9 probes (leg-3 field, residual 4.2E-2; local
+continuum suppression ~0.86 optical at that residual):
+
+| probe | fgk/ctrl | | probe | fgk/ctrl |
+|---|---|---|---|---|
+| O V 3145 | 0.722 | | O V 5605 | 0.655 |
+| O V 5115 | 0.998 | | O V 5616 | 0.652 |
+| He II 5411 | 0.943 | | C IV 5801/12 | 0.830 |
+| O V 5573 | 0.689 | | O V 5584 | 0.663 |
+
+Reading: the O V cores sit ~20-25% BELOW the local continuum
+suppression - the render-side mechanism's direction is right
+(Knop field weakens O V cores for identical populations) and
+the lever is far bigger than solve-side's 0.973-0.991, but the
+magnitude is untrusted at an oscillating residual. Verdict
+PARTIAL-BLOCKED: the obs-grid GS map does not converge at tol;
+a converged render-side A/B needs the map fixed first.
+
+Open fix candidates for the limit band (bounded investigation,
+user decision): (a) under-relaxed/damped refresh - the classic
+limit-cycle remedy, mix I_next_new with the lagged field;
+(b) accept the oscillation mean (average the dumped field
+across a 2-period); (c) record the band as the reachable
+floor and flag all probes with the residual caveat.
+
 ## Open items
 
-- leg-2 render (13849375) pending on QOSGrpCpuLimit; on landing
-  check `residual max` + `all-ray refresh conv` in obs/OUT_FLUX,
-  then extract probes.
-- If leg-2 converges but suppression persists vs control, that
-  is a real render-side J difference -> re-extract the 9-probe
-  table and reassess the render-side candidate.
-- If leg-2 stalls, remaining candidates per the contingency
-  ordering are ES_ALI redistribution and a DO_ES_ALI=F V13
-  attribution arm.
+- Adaptive exit verified (b6444ce3); the chain dump currently
+  holds leg-3's 4.2E-2 state (backup obs/FGINEXT_GS_leg3_res0042).
+- Decision owed: damped-refresh investigation vs accepting the
+  band for the render-side arm.
+- Remaining candidates per the contingency ordering are ES_ALI
+  redistribution and a DO_ES_ALI=F V13 attribution arm.

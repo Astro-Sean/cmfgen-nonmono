@@ -1020,6 +1020,29 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       scratch-only; KN_RAY_TOL reverts to 2e-3 after the
       mechanism test and the exe md5 must return to
       dafac4e9 (b6444ce3 build).
+      ADAPTIVE-EXIT MECHANISM TEST: PASS (13858296,
+      KN_RAY_TOL=1.0 scratch build). Restore leg-3 dump,
+      pass1 rf_all_conv=T (full=85/85), 'ES bound set to 2'
+      fired, terminal sweep, foot EXIT, LS loops + products
+      written - exactly 2 sweeps on a converged restore.
+      KN_RAY_TOL reverted to 2e-3, exe md5 back to
+      dafac4e9, obs/FGINEXT_GS restored from
+      FGINEXT_GS_leg3_res0042 backup.
+      RENDER-SIDE VERDICT (best-available, leg-3 field
+      residual 4.2e-2 in the 0.012-0.033 band): 9 probes
+      fgk/ctrl - O V 3145 .722, 5115 .998, He II 5411 .943,
+      5573 .689, 5584 .663, 5605 .655, 5616 .652, C IV
+      5801/12 .830. Line cores sit ~20-25% BELOW the local
+      continuum suppression (~0.86) - direction consistent
+      with the mechanism (Knop field weakens O V cores for
+      identical populations) and a far bigger lever than
+      solve-side's 0.973-0.991, but magnitude untrusted at
+      the oscillating residual. Verdict: PARTIAL-BLOCKED -
+      obs-grid GS map non-contracting at tol (2-period
+      limit band ~0.012-0.03) + per-ray FULL certification
+      stricter than field residual. Open fix: damped/under-
+      relaxed refresh (classic limit-cycle remedy), user
+      decision whether to open that bounded investigation.
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
