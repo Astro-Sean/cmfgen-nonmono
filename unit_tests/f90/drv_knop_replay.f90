@@ -267,7 +267,7 @@
 !
       FG_FREQ_MATCH=BTEST(FBITS,0)
       FG_ORD_P2DAMP=BTEST(FBITS,1)
-      FG_ORD_SWEEP=BTEST(FBITS,2)
+      CALL SET_FG_ORD_SWEEP(BTEST(FBITS,2))
       FG_ORD_AITKEN=BTEST(FBITS,3)
       FG_ORD_AA=BTEST(FBITS,4)
       FG_BULK_CONTR=BTEST(FBITS,6)
@@ -320,7 +320,8 @@
 ! other module state is touched, so an A/B pair differs only in
 ! the P2 midpoint commit.
 !
-      IF(MODE .EQ. 'sweep')FG_ORD_SWEEP=TRIM(SVAL) .EQ. 'ordered'
+      IF(MODE .EQ. 'sweep')CALL SET_FG_ORD_SWEEP( &
+        TRIM(SVAL) .EQ. 'ordered')
       WRITE(*,'(A,L1)')'RESULT ordered_sweep=',FG_ORD_SWEEP
       LP2_DECK=FG_ORD_P2DAMP
       IF(LP2_SET)FG_ORD_P2DAMP=LP2_VAL
