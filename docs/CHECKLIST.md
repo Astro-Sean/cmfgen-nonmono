@@ -3422,3 +3422,30 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       attempts still do not commit post-fix; the kicks decay
       ~0.7x per ~17-it cycle but Newton never lands a step.
       Conv plateaued at 90% (it713 onward), ~110 s/it.
+- [x] JFNK production no-commit audit, second model family
+      (06-Dec-2026, user-directed).
+      Question: is JFNK correctly integrated - does it ever
+      commit on production runs, and where does every admission
+      die? Trigger: SN_A_s12_H10_Ni10_E07 5.00d converged it639
+      with jfnk_cmt=0. Evidence: all 42 ITER_LEDGER files on
+      disk + one admitted call traced end-to-end + the coupled
+      arms. Verdict: ~2060 admissions, 0 commits everywhere
+      (SN_A grid 870, m15 arms 1145, probes 48). Frozen tier is
+      inert by construction on lagged-field routes - the demand
+      gate admits exactly the J-pinned/stiff regime, and the
+      reach veto actually certifies the preconditioned
+      direction (z=M^-1F diag-only, |Jz|/|F|=1E13 from trace
+      rows) rather than residual unreachability; dominant |F|
+      rows (stiff HI, Fshare 0.95) are individually reachable
+      (Jz/F~0.9) but the step cannot isolate them. Coupled tier
+      only enters via reach-fail fallback and its stored-BA LU
+      cannot precondition the coupled operator (||Mz-v|| inf up
+      to 3.3E21; GMRES budget_stop/stagnation on every forced
+      attempt). New defects logged: jfnk_cpl misses reach-fail
+      CPL admissions; CPL_HITS/COR_GATE ladder dead on SOB;
+      ev/jvp counters count probes as solver work; probes draw
+      the Newton eval budget; converged its labeled JFNK-FRZ.
+      Options A-D (refuse DO_JFNK on SOB / fix accounting /
+      operator-consistent coupled preconditioner / e2e commit
+      test) in docs/audits/JFNK_PRODUCTION_NO_COMMIT_AUDIT.md.
+      Decision owed by user before any JFNK code work resumes.
