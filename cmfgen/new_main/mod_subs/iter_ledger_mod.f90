@@ -65,17 +65,19 @@
 !
       INTEGER :: LEDG_JEV0=0
       INTEGER :: LEDG_JJV0=0
+      INTEGER :: LEDG_JPRB0=0
 !
       CONTAINS
 !
 ! Arm the per-iteration accumulators. Called once per great
 ! iteration under the nonmono flags; WT is the caller's
-! OMP_GET_WTIME() so the module stays OpenMP-free, and JEV/JJV are
-! the JFNK interface's cumulative eval counters.
+! OMP_GET_WTIME() so the module stays OpenMP-free, and JEV/JJV/
+! JPRB are the JFNK interface's cumulative eval counters (JPRB =
+! diagnostic probes, reported separately since 01-Dec-2026).
 !
-      SUBROUTINE LEDG_ITER_RESET(WT,JEV,JJV)
+      SUBROUTINE LEDG_ITER_RESET(WT,JEV,JJV,JPRB)
       REAL(KIND=LDP) WT
-      INTEGER JEV,JJV
+      INTEGER JEV,JJV,JPRB
       LEDG_ACTIVE=.TRUE.
       LEDG_T0=WT
       LEDG_T_RAD=0.0_LDP
@@ -88,6 +90,7 @@
       LEDG_N_FRZ=0
       LEDG_JEV0=JEV
       LEDG_JJV0=JJV
+      LEDG_JPRB0=JPRB
       RETURN
       END SUBROUTINE LEDG_ITER_RESET
 !
@@ -186,6 +189,7 @@
       SUBROUTINE LEDG_WRITE_ITER(WT, &
            ITER,MODE_NOW,MODE_NEXT,BA_CH,REASON,FROZEN,HELD, &
            N_BA_BUILD,N_BA_REUSE,JADM,JCOUPLED,JEV_NOW,JJV_NOW, &
+           JPRB_NOW, &
            N_REJ,N_FROZEN,N_REL,N_RAW_REL, &
            MAXCH,MAXCH_APP,MAXATT,SE_RES,SE_RES2,TRUST, &
            NG_TRY,NG_OK,NG_DEF,NG_CLN,JFNK_CMT, &
@@ -197,7 +201,7 @@
       INTEGER ITER,N_BA_BUILD,N_BA_REUSE
       INTEGER N_REJ,N_FROZEN,N_REL
       INTEGER*8 N_RAW_REL
-      INTEGER JEV_NOW,JJV_NOW
+      INTEGER JEV_NOW,JJV_NOW,JPRB_NOW
       INTEGER NG_TRY,NG_OK,NG_DEF,NG_CLN,JFNK_CMT
       INTEGER*8 AA_APP,AA_SKIP,AA_SNG,AA_RST
       INTEGER*8 AAO_APP,AAO_REJ,AAO_SNG
@@ -249,12 +253,12 @@
         'aa_app,aa_skip,aa_sng,aa_rst,'// &
         'aao_app,aao_rej,aao_sng,aao_fail,freqm,'// &
         'aa_ran,aa_en,aao_en,'// &
-        'frc_eta,frc_rat,frc_sg,frc_tol'
+        'frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb'
 !
       WRITE(LU,'(I0,",",A,",",A,",",A,",",I0,",",I0,",",A,",",'// &
         '16(I0,","),6(ES12.4,","),4(F12.2,","),F12.1,",",'// &
         '5(I0,","),4(I0,","),3(I0,","),4(I0,","),I0,'// &
-        '",",ES12.4,",",ES12.4,",",I0,",",ES12.4)') &
+        '",",ES12.4,",",ES12.4,",",I0,",",ES12.4,",",I0)') &
         ITER,TRIM(MODE_NOW),TRIM(MODE_NEXT),TRIM(BA_CH),F_I,H_I, &
         TRIM(REASON), &
         LEDG_N_FG,LEDG_N_MOM,LEDG_N_RF,LEDG_NP_RF, &
@@ -268,7 +272,8 @@
         AA_APP,AA_SKIP,AA_SNG,AA_RST, &
         AAO_APP,AAO_REJ,AAO_SNG,AAO_FAIL,FREQM, &
         AA_RAN,AA_EN,AAO_EN, &
-        FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL
+        FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL, &
+        MAX(0,JPRB_NOW-LEDG_JPRB0)
       CLOSE(LU)
       RETURN
       END SUBROUTINE LEDG_WRITE_ITER
