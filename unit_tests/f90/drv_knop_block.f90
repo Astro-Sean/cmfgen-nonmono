@@ -201,7 +201,7 @@
 ! override).
 !
       FG_FREQ_MATCH=.TRUE.
-      FG_ORD_SWEEP=(NCASE .EQ. 5)
+      CALL SET_FG_ORD_SWEEP(NCASE .EQ. 5)
       FG_ORD_AITKEN=.FALSE.
       FG_ORD_AA=.FALSE.
       FG_ORD_P2DAMP=.FALSE.
