@@ -77,7 +77,8 @@
             fix does not transfer to the production lagged map.
             Arm still running; verdict owed on termination.
 
-- [~] Knop WP-8 gate: A/B arms prepared for submission (27-Nov-2026,
+- [x] Knop WP-8 gate: A/B arms submitted and scored FAIL; WP-8
+      stays closed (27-29-Nov-2026,
       user-directed "continue with the knop solver").
       WP-8 (Anderson acceleration, optional) is gated on
       WP-1..WP-6 merged AND measured. Merged state verified:
@@ -151,6 +152,17 @@
       Anderson would not address this defect class anyway.
       Owed: bounded investigation of the BA-step saturation on
       the KNOP route (V14 cliff vs coupled-solve defect).
+      Route status (30-Nov-2026 audit remediation): WP-0..WP-7
+      merged; inner field-refresh stability FIXED on the
+      production arms. The BA-step demand saturation stays an
+      OPEN DEFECT. KNOP remains diagnostic-only:
+      DO_KNOP_SPEC_GATE=T (default) blocks spectrum output from
+      non-converged KNOP models; JFNK admission requires
+      USE_LAM_ES=T plus a mature field. The v12/v13 KNOP decks
+      (configs/dessart_m15_2p82d_FRESH_knop_v1{2,3}.yaml) are
+      prepared-but-unsubmitted and must be scored as
+      law-plus-model when run (v12's parameterized composition
+      and non-hydro T path are inherent asymmetries vs v14).
 
 - [x] escatter.md checklist diagnosis (27-Nov-2026, user-directed
       via checklists/escatter.md).
