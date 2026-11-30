@@ -76,7 +76,7 @@ EXPECTED_COLS = (
     "aa_app,aa_skip,aa_sng,aa_rst,"
     "aao_app,aao_rej,aao_sng,aao_fail,freqm,"
     "aa_ran,aa_en,aao_en,"
-    "frc_eta,frc_rat,frc_sg,frc_tol"
+    "frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb"
 ).split(",")
 REP.check("header written once", len([l for l in text if l.startswith("#")]) == 1)
 REP.check("header columns", cols == EXPECTED_COLS,
@@ -100,6 +100,9 @@ if len(rows) == 2:
     REP.check("row1 jfnk idle", a["jfnk"] == "0" and a["jfnk_cpl"] == "0")
     REP.check("row1 jfnk eval deltas",
               a["jfnk_ev"] == "12" and a["jfnk_jvp"] == "12")
+    # jfnk_prb = diagnostic-probe eval delta vs reset snapshot
+    # (13 - 8): probes no longer land in jfnk_ev/jfnk_jvp.
+    REP.check("row1 jfnk probe delta", a["jfnk_prb"] == "5")
     REP.check("row1 demote counted", a["n_dem"] == "1")
     REP.check("row1 freeze edge", a["n_frz"] == "1")
     REP.check("row1 cumulative state", a["n_frozen"] == "3"
@@ -148,6 +151,7 @@ if len(rows) == 2:
               b["jfnk"] == "1" and b["jfnk_cpl"] == "1")
     REP.check("row2 jfnk eval deltas vs reset",
               b["jfnk_ev"] == "20" and b["jfnk_jvp"] == "18")
+    REP.check("row2 jfnk probe delta vs reset", b["jfnk_prb"] == "9")
     REP.check("row2 no demote token", b["n_dem"] == "0")
     REP.check("row2 reject counted", b["n_rej"] == "1")
     REP.check("row2 t_iter", abs(float(b["t_iter"]) - 260.0) < 0.5)
