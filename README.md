@@ -38,6 +38,11 @@ The observed-frame continuum rescue described below is enabled by default.
   all-ray census counts only rays that carry a transfer domain; a
   single-point ray certifies vacuously under `KN_NI1_FULL`
   (default T) and leaves the convergence verdict to the marched rays.
+  The inner field refresh is stable on the production A/B arms
+  (wpA/wpB: 84 rays FULL, zero stagnant or invalid); the open
+  defect is the outer BA-step population demand saturating the
+  1e7% cap, and the owed investigation is the V14 cliff versus a
+  coupled-solve defect (see `docs/CHECKLIST.md`).
 - **Non-monotonic Sobolev treatment** (Dessart, Audit & Hillier
   2015): the unclamped velocity gradient drives the line opacity in
   the compression zone and the optical-depth denominator is floored
