@@ -1225,8 +1225,9 @@
 	REAL(KIND=LDP) KN_RAY_OMEGA
 !
 ! FG_ORD_SWEEP: VADAT [KN_RAY_ORDERED] (VADAT default F since
-! WP-1; the .TRUE. DATA init below is only the driver-poke
-! sentinel, overwritten by the VADAT read via SET_FG_ORD_SWEEP).
+! WP-1; the DATA init below matched it on 30-Nov-2026 -- before
+! that the .TRUE. init was a driver-poke sentinel, so non-VADAT
+! drivers silently diverged from production; audit Finding B).
 ! Selects the ordered refresh march of
 ! SWEEP_FLD_ORD: rows are marched along the characteristic in space
 ! and the per-row wavelength direction follows sign(GAM) -- the
@@ -1239,6 +1240,24 @@
 ! F restores the alternating scheme for A/B testing.
 !
 	LOGICAL FG_ORD_SWEEP
+!
+! FG_ORD_SWEEP_SET (KNOP ray-solver source audit, Finding B,
+! 30-Nov-2026): provenance flag -- set only by SET_FG_ORD_SWEEP
+! (the VADAT KN_RAY_ORDERED read or an explicit driver call;
+! direct-poke drivers route through the setter). The -1
+! order-mode resolution reports it, so a solve that inherited the
+! DATA default is loud rather than silent. No abort: with the
+! default aligned to VADAT an unset flag resolves to the
+! production mode anyway, and the solve runs inside the OMP ray
+! loop where a stop is inappropriate.
+!
+	LOGICAL FG_ORD_SWEEP_SET
+!
+! FG_ORD_BANNER_DONE: one-shot guard for the resolution banner in
+! KNOP_RAY_SOLVE_V1 (per-ray under OpenMP; print once per
+! process).
+!
+	LOGICAL FG_ORD_BANNER_DONE
 !
 ! FG_ORD_MODE: VADAT [KN_RAY_ORDER_MODE] (default -1 = follow
 ! FG_ORD_SWEEP, set by SET_FG_ORD_MODE). Order-mode selector for
@@ -1326,6 +1345,14 @@
 !
 	LOGICAL FG_NI1_FULL
 !
+! FG_NI1_FULL_BANNER_DONE (KNOP ray-solver source audit, Finding
+! A, 30-Nov-2026): one-shot guard for the effective-value banner
+! at first use inside KNOP_RAY_SOLVE_V1 -- a driver that
+! bypassed the VADAT read inherits the DATA default, and the
+! banner surfaces what actually governs the solve.
+!
+	LOGICAL FG_NI1_FULL_BANNER_DONE
+!
 ! KN_RAY_STALL: VADAT [KN_RAY_STALL] (default 0.98, set by
 ! SET_FG_STALL_LIM). Same-direction residual ratio above which a
 ! pass counts toward the NSTALL early exit. The 0.90 setting
@@ -1366,7 +1393,9 @@
 	DATA KN_RAY_TOL /2.0E-03_LDP/
 	DATA KN_RAY_BULK_TOL /0.0_LDP/
 	DATA KN_RAY_OMEGA /1.0_LDP/
-	DATA FG_ORD_SWEEP /.TRUE./
+	DATA FG_ORD_SWEEP /.FALSE./
+	DATA FG_ORD_SWEEP_SET /.FALSE./
+	DATA FG_ORD_BANNER_DONE /.FALSE./
 	DATA FG_ORD_MODE /-1/
 	DATA FG_FRESH_DIAG /.FALSE./
 	DATA FG_ORD_AITKEN /.FALSE./
@@ -1374,7 +1403,8 @@
 	DATA FG_ORD_AA_M /2/
 	DATA FG_ORD_P2DAMP /.FALSE./
 	DATA FG_ORD_P2N /2/,FG_ORD_P2REL /3/
-	DATA FG_NI1_FULL /.FALSE./
+	DATA FG_NI1_FULL /.TRUE./
+	DATA FG_NI1_FULL_BANNER_DONE /.FALSE./
 	DATA KN_RAY_STALL /0.98_LDP/
 	DATA KN_AA_APP /0_8/,KN_AA_VETO /0_8/,KN_AA_REJ /0_8/,
 	1     KN_AA_SNG /0_8/
@@ -9114,11 +9144,16 @@ C
 	RETURN
 	END
 !
+! SET_FG_ORD_SWEEP: push the KN_RAY_ORDERED flag and record that
+! it was explicitly set (FG_ORD_SWEEP_SET) for the -1 order-mode
+! resolution provenance banner (audit Finding B, 30-Nov-2026).
+!
 	SUBROUTINE SET_FG_ORD_SWEEP(DO_ORD)
-	USE FG_J_CMF_NONMONO_MOD_V1, ONLY: FG_ORD_SWEEP
+	USE FG_J_CMF_NONMONO_MOD_V1, ONLY: FG_ORD_SWEEP,FG_ORD_SWEEP_SET
 	IMPLICIT NONE
 	LOGICAL DO_ORD
 	FG_ORD_SWEEP=DO_ORD
+	FG_ORD_SWEEP_SET=.TRUE.
 	RETURN
 	END
 !
@@ -11900,6 +11935,27 @@ C
 	  KN_NOP_NREC=0; KN_NOP_OVF=.FALSE.
 	END IF
 	LUER=ERROR_LU()
+!
+! KNOP ray-solver source audit, Finding A (30-Nov-2026): surface
+! the effective NI1_FULL once per process. A driver that bypassed
+! the VADAT read inherits the module DATA default; the banner
+! keeps that choice loud. CRITICAL -- the refresh's ray loop is
+! parallel.
+!
+!$OMP CRITICAL(NI1_BANNER_CRIT)
+	IF(.NOT. FG_NI1_FULL_BANNER_DONE)THEN
+	  FG_NI1_FULL_BANNER_DONE=.TRUE.
+	  IF(FG_NI1_FULL)THEN
+	    WRITE(LUER,'(A)')'  KNOP: NI1_FULL=T (default since'//
+	1    ' 26-Nov-2026; VADAT KN_NI1_FULL) - NI=1 rays'//
+	2    ' certify vacuous FULL'
+	  ELSE
+	    WRITE(LUER,'(A)')'  KNOP: NI1_FULL=F (VADAT'//
+	1    ' KN_NI1_FULL or driver override) - NI=1 rays'//
+	2    ' stay INV in the census'
+	  END IF
+	END IF
+!$OMP END CRITICAL(NI1_BANNER_CRIT)
 	KN_DUMP_N=0
 	NI=NI_RAY(LS)
 	NCF=KN_NCF
@@ -11911,7 +11967,8 @@ C
 ! field that was never built. NI=1 is a legitimate single-point
 ! geometry (no march is possible, but no transfer domain exists
 ! either) and stays in the plain unsolved census with RESID=0 --
-! or, under FG_NI1_FULL [KN_NI1_FULL, default F], certifies
+! or, under FG_NI1_FULL [KN_NI1_FULL, default T since
+! 26-Nov-2026, settable off via the VADAT key], certifies
 ! vacuous KN_CS_FULL with reason 0: nothing on the ray can
 ! converge, so nothing on it can hold the all-ray verdict down.
 !
@@ -12097,7 +12154,35 @@ C
 ! which reduces mode 2 to mode 1 exactly on expanding-only rays.
 !
 	MODE_EFF=FG_ORD_MODE
-	IF(MODE_EFF .LT. 0)MODE_EFF=MERGE(0,1,FG_ORD_SWEEP)
+	IF(MODE_EFF .LT. 0)THEN
+	  MODE_EFF=MERGE(0,1,FG_ORD_SWEEP)
+!
+! KNOP ray-solver source audit, Finding B (30-Nov-2026): report
+! the resolved mode and the flag's provenance once per process.
+! FG_ORD_SWEEP_SET marks an explicit push through SET_FG_ORD_SWEEP
+! (VADAT KN_RAY_ORDERED or a driver call); F means the DATA
+! default is in effect. With the default aligned to the VADAT
+! default, an unset flag still resolves to the production mode --
+! the banner makes it loud, not fatal.
+!
+!$OMP CRITICAL(ORD_BANNER_CRIT)
+	  IF(.NOT. FG_ORD_BANNER_DONE)THEN
+	    FG_ORD_BANNER_DONE=.TRUE.
+	    IF(FG_ORD_SWEEP_SET)THEN
+	      WRITE(LUER,'(A,I1,A,L1,A)')
+	1     '  KNOP: order-mode sentinel resolved to mode ',MODE_EFF,
+	2     ' from FG_ORD_SWEEP=',FG_ORD_SWEEP,
+	3     ' (explicitly set)'
+	    ELSE
+	      WRITE(LUER,'(A,I1,A,L1,A)')
+	1     '  KNOP: order-mode sentinel resolved to mode ',MODE_EFF,
+	2     ' from FG_ORD_SWEEP=',FG_ORD_SWEEP,
+	3     ' (module DATA default; never set via KN_RAY_ORDERED'//
+	4     ' or SET_FG_ORD_SWEEP)'
+	    END IF
+	  END IF
+!$OMP END CRITICAL(ORD_BANNER_CRIT)
+	END IF
 	LST_ASC=.TRUE.
 	IF(MODE_EFF .EQ. 2)LST_ASC=.NOT.
 	1  (ANY(GAM(1:NI,LS) .LT. 0.0_LDP) .AND.
