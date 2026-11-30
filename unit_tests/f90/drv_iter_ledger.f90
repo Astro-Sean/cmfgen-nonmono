@@ -24,7 +24,7 @@ program drv_iter_ledger
   call getarg(1,mode)
 !
   if (mode .eq. 'on') then
-    call ledg_iter_reset(100.0_LDP, 40, 12)
+    call ledg_iter_reset(100.0_LDP, 40, 12, 8)
     ledg_n_fg   = 1300
     ledg_n_mom  = 1300
     ledg_n_rf   = 1
@@ -37,7 +37,7 @@ program drv_iter_ledger
     call ledg_write_iter(wt1, &
          12,'LAMBDA_TFIX','FULL','LAMBDA', &
          'gs_immature_demote+hold_pops', &
-         .true.,.true., 1,0, .false.,.false., 52,24, 0, &
+         .true.,.true., 1,0, .false.,.false., 52,24, 13, 0, &
          3,2,1_8, &
          4.5E2_LDP,1.1E2_LDP,9.9E1_LDP, &
          3.2E4_LDP,1.7E3_LDP,0.5_LDP, &
@@ -50,7 +50,7 @@ program drv_iter_ledger
     call ledg_write_iter(wt2, &
          13,'FULL','FULL','HELD', &
          'untracked', &
-         .false.,.false., 0,1, .true.,.true., 60,30, 1, &
+         .false.,.false., 0,1, .true.,.true., 60,30, 17, 1, &
          0,4,2_8, &
          3.0E-1_LDP,2.5E-1_LDP,3.0E-1_LDP, &
          8.0E1_LDP,2.0E1_LDP,1.0_LDP, &
@@ -68,7 +68,7 @@ program drv_iter_ledger
     call ledg_write_iter(wt1, &
          1,'FULL','FULL','HELD', &
          ' ', &
-         .false.,.false., 0,0, .false.,.false., 0,0, 0, &
+         .false.,.false., 0,0, .false.,.false., 0,0, 0, 0, &
          0,0,0_8, &
          1.0_LDP,1.0_LDP,1.0_LDP, &
          1.0_LDP,1.0_LDP,1.0_LDP, &
