@@ -13,7 +13,8 @@
 	USE JFNK_CMFGEN_INT_MOD, ONLY: JFNK_REACH_SKIP_STREAK,
 	1    JFNK_FRZ_FAIL_STREAK,JFNK_BA_SRC_IT,
 	2    JFNK_SWEEP_CB,JFNK_CPL_SOB_DEAD,
-	3    JFNK_N_RESIDUAL_EVALS,JFNK_N_JVP_EVALS
+	3    JFNK_N_RESIDUAL_EVALS,JFNK_N_JVP_EVALS,
+	4    JFNK_COUPLED_LOC,JFNK_VETOED,JFNK_N_PROBE_EVALS
 	USE KNOP_STATUS_MOD
 	USE ITER_LEDGER_MOD
 	USE LAM_HANDOFF_MOD
@@ -2971,17 +2972,36 @@
 	1     '    coupled-SOB fallback armed (fires on reach fail)'
 	    END IF
 	  END IF
-	  IF(JFNK_COUPLED_THIS)THEN
-	    CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_cpl')
-	  ELSE
-	    CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_frz')
-	  END IF
 	  CALL JFNK_SOLVE_CORR_V1(SOL,POPS,POP_ATOM,DIAG_INDX,NT,NION,
 	1       NUM_BNDS,ND,MAXCH,MAXCH_APP,TEMP_CHAR,SUCCESS,SCALE_OPT,
 	2       LAM_SCALE_OPT,T1,MAX_dT_COR,T_MIN,
 	3       COMPUTE_BA,WR_BA_INV,WR_PART_OF_INV,LAMBDA_ITERATION,
 	4       MAIN_COUNTER,SET_POPS_D2_EQ_D1,LST_ITERATION,
 	5       JFNK_COUPLED_THIS)
+!
+! Mode tagging by outcome (no-commit audit WP 1.5): the reason token
+! was appended BEFORE the solve, so an admission vetoed inside the
+! driver (reach/census/budget gates, info=-2) still read 'jfnk_frz'
+! in the ledger -- on the audited run the converged iteration was
+! labelled a JFNK-FRZ step after Newton was skipped. Tag committed
+! calls with the tier actually run (JFNK_COUPLED_LOC reflects the
+! reach-fail CPL fallback), vetoed ones 'jfnk_veto', and solver
+! failures 'jfnk_fail'.
+!
+	  IF(JFNK_COMMITTED)THEN
+	    IF(JFNK_COUPLED_LOC)THEN
+	      CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_cpl')
+	    ELSE
+	      CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_frz')
+	    END IF
+	  ELSE IF(JFNK_VETOED)THEN
+	    CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_veto')
+	    WRITE(LUER,'(A,I5,A)')' ITER_TYPE it=',MAIN_COUNTER,
+	1     '  JFNK admission vetoed pre-Newton'//
+	2     ' -- SOLVEBA path ran this iteration'
+	  ELSE
+	    CALL APPEND_ITER_REASON(ITER_REASON,'jfnk_fail')
+	  END IF
 	ELSE
 !
 ! edited 27-Nov-2026 (checklist WP-9): release trust seed. The
@@ -4692,11 +4712,25 @@
 	1    'jfnk',MAXCH,MAX(JFNK_GATE_IN,0.0_LDP),JFNK_ST,
 	2    'hits frz=',JFNK_FRZ_HITS,'/',JFNK_GATE_NREQ,
 	3    'demand vs frz gate'
-	    WRITE(LUER,'(4X,A14,2(2X,ES10.3),7X,A,I3,A,I3,1X,A,1X,A3)')
-	1    'jfnk_cpl',MAXCH,MAX(JFNK_COR_GATE,0.0_LDP),
-	2    'hits cpl=',JFNK_CPL_HITS,'/',JFNK_GATE_NREQ,
-	3    'vs cpl gate; coupled ',
-	4    MERGE('yes','no ',JFNK_COUPLED_THIS)
+! Demand admission for the coupled tier is compiled out under
+! DO_NONMONO_SOB (JFNK_CPL_HITS can never reach the gate), so the
+! hits ladder is dead telemetry there; report the reach-fail
+! fallback state instead -- that is the only SOB path to JFNK-CPL.
+!
+	    IF(DO_NONMONO_SOB)THEN
+	      WRITE(LUER,'(4X,A14,2(2X,ES10.3),7X,A,1X,A3)')
+	1      'jfnk_cpl',MAXCH,MAX(JFNK_COR_GATE,0.0_LDP),
+	2      'cpl demand-admission off on SOB; fallback armed ',
+	3      MERGE('yes','no ',JFNK_COUPLED .AND. JFNK_COUPLED_SOB
+	4      .AND. .NOT. JFNK_CPL_SOB_DEAD
+	5      .AND. ASSOCIATED(JFNK_SWEEP_CB))
+	    ELSE
+	      WRITE(LUER,'(4X,A14,2(2X,ES10.3),7X,A,I3,A,I3,1X,A,1X,A3)')
+	1      'jfnk_cpl',MAXCH,MAX(JFNK_COR_GATE,0.0_LDP),
+	2      'hits cpl=',JFNK_CPL_HITS,'/',JFNK_GATE_NREQ,
+	3      'vs cpl gate; coupled ',
+	4      MERGE('yes','no ',JFNK_COUPLED_THIS)
+	    END IF
 	  END IF
 !
 ! Converged-exit verdict (edited 17-Oct-2026): the same
@@ -4856,8 +4890,9 @@
 	2      GS_FREEZE,GS_POPS_HELD,
 	3      MERGE(1,0,.NOT. LAMBDA_ENT .AND. COMPUTE_ENT),
 	4      MERGE(1,0,.NOT. LAMBDA_ENT .AND. .NOT. COMPUTE_ENT),
-	5      JFNK_THIS,JFNK_COUPLED_THIS,
+	5      JFNK_THIS,JFNK_THIS .AND. JFNK_COUPLED_LOC,
 	6      JFNK_N_RESIDUAL_EVALS,JFNK_N_JVP_EVALS,
+	7      JFNK_N_PROBE_EVALS,
 	7      MERGE(1,0,BA_REJ_THIS)+MERGE(1,0,BA_PART_WAS),
 	8      N_FROZEN,N_RELEASES_TOT,GS_RAW_RELEASES_TOT,
 	9      MAXCH,MAXCH_APP,GS_ATTEMPT_APP,
