@@ -999,6 +999,27 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       set to N' when tol crossed, terminal sweep, then
       LS loops + obs_fin_10 - exit before sweep 14 is the
       adaptive signature.
+      LEG-4-ADAPT RESULT (13854966, cancelled at ~1h30 after
+      6 passes): per-pass residuals on the obs grid:
+      0.028/0.033/0.012/0.020/0.012/0.020 - a ~2-period
+      oscillation in a ~0.012-0.033 band, NOT contracting to
+      the 2e-3 tol (model-grid map converged cleanly on r1).
+      Adaptive poll ran every pass, never fired (correct).
+      CERTIFICATION SEMANTICS (tol-hack test 13857244,
+      KN_RAY_TOL=5e-2): unconverged cells=0 and residual
+      max 4.97e-2 < tol, yet rf_all_conv=F - the all-ray
+      verdict requires every ray's inner refresh solve to
+      certify class FULL (full=52->72 of 85, worst ray had
+      5 inner passes), not merely the field residual under
+      tol. So the obs-grid convergence gate is doubly strict:
+      GS residual contraction AND per-ray FULL
+      certification. Test leg-2 (13858296) at KN_RAY_TOL=1.0
+      submitted to force allconv=T and exercise the
+      shrink+exit branch; leg-3 chain state backed up at
+      obs/FGINEXT_GS_leg3_res0042. Hacked tol builds are
+      scratch-only; KN_RAY_TOL reverts to 2e-3 after the
+      mechanism test and the exe md5 must return to
+      dafac4e9 (b6444ce3 build).
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
