@@ -3464,3 +3464,56 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       operator-consistent coupled preconditioner / e2e commit
       test) in docs/audits/JFNK_PRODUCTION_NO_COMMIT_AUDIT.md.
       Decision owed by user before any JFNK code work resumes.
+- [~] JFNK no-commit remediation work order (30-Nov-2026,
+      user-directed): the audit's options B+C+D plus the
+      mode-tagging and gate-logging defects, executed as one
+      batch (parent AGENTS.md 17 permits batched changes with a
+      full recompile at the end).
+      Sec 1 telemetry/budget: jfnk_cpl ledger column now counts
+      the tier actually run (JFNK_THIS .AND. JFNK_COUPLED_LOC,
+      which the reach-fail CPL fallback also sets) instead of
+      demand-admitted calls only; the dead hits-cpl ITER_SUM row
+      reports fallback-armed state under DO_NONMONO_SOB;
+      JFNK_EVAL_PROBE/JFNK_N_PROBE_EVALS split diagnostic probes
+      (HSCAN, COLPROBE, reach-FD, h-scan JVPs, consistency and
+      commit-verify evals) off JFNK_N_RESIDUAL_EVALS so probes no
+      longer spend the Newton eval budget or inflate jfnk_ev/
+      jfnk_jvp -- the ledger gains a jfnk_prb column;
+      JFNK_VETOED marks admissions that exit pre-Newton and
+      SOLVE_FOR_POPS tags them 'jfnk_veto' (was 'jfnk_frz' on
+      committed-mode labeling -- the converged-it639 mislabel).
+      Sec 2.1: reach veto and census deferral logs now say
+      'preconditioned-step veto: near-null trace amplification'
+      (the veto certifies the direction, not the residual).
+      Sec 3.1: the pre-existing rank-r secant/Broyden
+      preconditioner (JFNK_SEC_U/JV/D/G, JFNK_SEC_R default 0)
+      auto-arms at rank 16 under the coupled operator via
+      JFNK_SEC_R_EFF() -- explicit JFNK_SEC_R still wins; the
+      lazy D/G build is extracted into JFNK_SEC_SYNC_V1, called
+      after LU factorization+enrich, and JFNK_SEC_FROZEN holds
+      the operator fixed inside NEWTON_HOOK_V1 so pairs recorded
+      mid-Arnoldi cannot change M under the Krylov model.
+      Sec 3.2: JFNK_EVAL_PERT marks FD-perturbed evals; the
+      perturbed state clamps per-ion populations to
+      JFNK_POP_FL*ion_total before the perturbed residual
+      (baseline F(0) stays unclamped for the identity test);
+      JFNK_N_POPFL_CLAMP reports clamped-row count. Audit
+      correction: the 'repaired bad entries=128730' lines in
+      cplsob_ab were the wall-budget sentinel (Y=1e20, nbad=N),
+      not per-row floor crossings -- the clamp is retained as
+      cheap insurance, the original mechanism claim was wrong.
+      Sec 4.1: unit_tests/python/test_jfnk_commit.py -- ledger
+      acceptance gate, auto-discovered by run_all_tests.py;
+      asserts jfnk_cmt >= 1 plus the new telemetry invariants
+      when JFNK_EXPECT_COMMIT=1, skips gracefully otherwise.
+      Files: jfnk_cmfgen_int_mod.f, jfnk_cmfgen_interface_v1.f,
+      jfnk_solve_corr_v1.f, iter_ledger_mod.f90,
+      solve_for_pops.f, cmfgen_sub.f, drv_iter_ledger.f90,
+      test_iter_ledger.py, test_jfnk_commit.py.
+      Verification: iter_ledger 35/35, opint 36/36,
+      jfnk_regressions + t_fixed + get_pops_v5 clean, tests/f90
+      green; run_all_tests 108/121 with 13 pre-existing/
+      environmental failures (none in the edit set; B2 in
+      test_stag_graded fails on HEAD too -- the binary links
+      none of the touched objects). Owed: a live jfnk_cplsob
+      re-arm to test the auto-armed secant tier on a real model.
