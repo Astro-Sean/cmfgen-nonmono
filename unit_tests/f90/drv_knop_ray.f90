@@ -535,7 +535,7 @@
       KN_HOT_SPENT=0_8
 !
       FG_FREQ_MATCH=(NCASE .EQ. 3)
-      FG_ORD_SWEEP=(NCASE .EQ. 2 .OR. NCASE .EQ. 35 .OR. &
+      CALL SET_FG_ORD_SWEEP(NCASE .EQ. 2 .OR. NCASE .EQ. 35 .OR. &
         NCASE .EQ. 89 .OR. CNAME .EQ. 'gposo' .OR. &
         CNAME .EQ. 'gnego' .OR. CNAME .EQ. 'gzzo')
       FG_ORD_AITKEN=.FALSE.
@@ -919,7 +919,7 @@
 ! 59-61 are >=39 so they must exit here before the rfsh block.
 !
       IF(NCASE .GE. 59 .AND. NCASE .LE. 62)THEN
-        IF(NCASE .EQ. 60)FG_ORD_SWEEP=.TRUE.
+        IF(NCASE .EQ. 60)CALL SET_FG_ORD_SWEEP(.TRUE.)
         IF(NCASE .LE. 60)THEN
           KN_RAY_TOL=1.0E-14_LDP
           KN_RAY_MAXPASS=14
@@ -1400,7 +1400,7 @@
 ! alternating SWEEP_FLD path so the same operator is compared under
 ! both sweep strategies.
 !
-      FG_ORD_SWEEP=ORDSW
+      CALL SET_FG_ORD_SWEEP(ORDSW)
       DO_KNOP_REFRESH=.TRUE.
       FREEZE_I_NEXT=.FALSE.
       FG_ORD_AITKEN=.FALSE.
@@ -1658,7 +1658,7 @@
       NC_A=0
 !
       FG_FREQ_MATCH=.TRUE.
-      FG_ORD_SWEEP=.TRUE.
+      CALL SET_FG_ORD_SWEEP(.TRUE.)
       DO_KNOP_REFRESH=.TRUE.
       FREEZE_I_NEXT=.FALSE.
       FG_ORD_AITKEN=.FALSE.
@@ -2688,7 +2688,7 @@
       NC_A=0
 !
       FG_FREQ_MATCH=.TRUE.
-      FG_ORD_SWEEP=.TRUE.
+      CALL SET_FG_ORD_SWEEP(.TRUE.)
       DO_KNOP_REFRESH=.TRUE.
       FREEZE_I_NEXT=.FALSE.
 !
@@ -3498,7 +3498,7 @@
       NRAYS=1
 !
       FG_FREQ_MATCH=.TRUE.
-      FG_ORD_SWEEP=.TRUE.
+      CALL SET_FG_ORD_SWEEP(.TRUE.)
       DO_KNOP_REFRESH=.TRUE.
       FREEZE_I_NEXT=.FALSE.
       KNOP_DIAG_NO_REGRID=.TRUE.
@@ -4091,7 +4091,7 @@
       NRAYS=1
 !
       FG_FREQ_MATCH=.TRUE.
-      FG_ORD_SWEEP=.TRUE.
+      CALL SET_FG_ORD_SWEEP(.TRUE.)
       DO_KNOP_REFRESH=.TRUE.
       FREEZE_I_NEXT=.FALSE.
       KNOP_DIAG_NO_REGRID=.TRUE.
