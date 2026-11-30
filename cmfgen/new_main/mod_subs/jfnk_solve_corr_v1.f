@@ -265,6 +265,9 @@
 	JFNK_LAG_FACTORS_READY=.FALSE.
 	VERIF_REJECT=.FALSE.
 	JFNK_REACH_SKIP=.FALSE.
+! JFNK_VETOED flags "admitted but Newton never ran" for the caller's
+! mode tagging; reset per activation, set on the info=-2 gate exits.
+	JFNK_VETOED=.FALSE.
 ! One coupled-SOB fallback admission per activation -- the flag also
 ! guards the site against future restructuring that reaches it twice.
 	CPL_FB_FIRED=.FALSE.
@@ -1020,10 +1023,12 @@
 ! admission it is measuring. The wall-clock cap is bypassed too; the
 ! battery cost is the explicit price of enabling JFNK_HSCAN.
 	      JFNK_EVAL_BYPASS=.TRUE.
+	      JFNK_EVAL_PROBE=.TRUE.
 	      CALL JFNK_OP_PROBE_V1(LUER, JFNK_N, jfnk_x, jfnk_fx,
 	1         JFNK_NT, JFNK_ND, JFNK_RESIDUAL_V1, JFNK_OP_JVPA_V1,
 	2         JFNK_OP_BAMV_V1, JFNK_DOT_V1, OPP_MODE)
 	      JFNK_EVAL_BYPASS=OPP_BYP_SAV
+	      JFNK_EVAL_PROBE=.FALSE.
 	      jfnk_resid_nbad=OPP_NBAD
 	      JFNK_N_NEW_CLIP=OPP_NCLIP
 	      JFNK_EVAL_BROKEN=OPP_EVB
@@ -1088,8 +1093,9 @@
 	1         '  JFNK: census deferral (stiff frac, pin |F| share)=',
 	2         JFNK_CEN_SFR,JFNK_CEN_PFSH
 	        WRITE(LUER,'(A)')
-	1         '  (frozen-J rows are radiation-pinned; LAMBDA/BA step'
-	2         //' advances the outer lag instead)'
+	1         '  (preconditioned-step veto class: near-null trace'//
+	2         ' rows dominate the step; LAMBDA/BA step advances the'//
+	3         ' outer lag instead)'
 	      END IF
 	    END IF
 	    IF(JFNK_REACH_OK .AND.
@@ -1293,7 +1299,9 @@
 	      Z_BLK(I_ZMAX) = 1.0_LDP
 	      IF(NEV_CAP .LE. 0 .OR.
 	1    JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+	        JFNK_EVAL_PROBE=.TRUE.
 	        CALL JFNK_JVP_V1(JFNK_N, Z_BLK, JV_SAV)
+	        JFNK_EVAL_PROBE=.FALSE.
 	        L_EVR_PTZ=.TRUE.
 	        WRITE(LUER,'(A,I8,A,ES12.4)')
 	1        '  COLPROBE pristine topZ idx=',I_ZMAX,
@@ -1313,7 +1321,9 @@
 !
 	      IF(NEV_CAP .LE. 0 .OR.
 	1    JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+	      JFNK_EVAL_PROBE=.TRUE.
 	      CALL JFNK_JVP_V1(JFNK_N, Z_CLIP, JV_FD)
+	      JFNK_EVAL_PROBE=.FALSE.
 	      L_EVR_FDOP=.TRUE.
 	      FJZ_FD=JFNK_DOT_V1(JFNK_N,jfnk_fx,JV_FD)
 	      JJZ_FD=JFNK_DOT_V1(JFNK_N,JV_FD,JV_FD)
@@ -1482,7 +1492,9 @@
           ELSE IF(NEV_CAP .LE. 0 .OR.
      1        JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
             JFNK_PROBE_HSCALE=HS_D(IHS2)
+            JFNK_EVAL_PROBE=.TRUE.
             CALL JFNK_JVP_V1(JFNK_N,Z_CLIP,JV_FD2)
+            JFNK_EVAL_PROBE=.FALSE.
             JFNK_PROBE_HSCALE=1.0_LDP
             L_EVP(IHS2)=.NOT. jfnk_jvp_failed
           ELSE
@@ -1525,7 +1537,9 @@
         END DO
         IF(NEV_CAP .LE. 0 .OR.
      1      JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+          JFNK_EVAL_PROBE=.TRUE.
           CALL JFNK_JVP_V1(JFNK_N,Z_CHK,JV_FD2)
+          JFNK_EVAL_PROBE=.FALSE.
           JFNK_PROBE_HSCALE=1.0_LDP
           IF(.NOT. jfnk_jvp_failed)THEN
             FJZ_FD=JFNK_DOT_V1(JFNK_N,jfnk_fx,JV_FD2)
@@ -1571,7 +1585,9 @@
               JFNK_PROBE_HSCALE=HS_D(IHS2)
               Z_BLK=0.0_LDP
               Z_BLK(I_TOPF)=1.0_LDP
+              JFNK_EVAL_PROBE=.TRUE.
               CALL JFNK_JVP_V1(JFNK_N,Z_BLK,JV_FD2)
+              JFNK_EVAL_PROBE=.FALSE.
               JFNK_PROBE_HSCALE=1.0_LDP
               IF(.NOT. jfnk_jvp_failed)THEN
                 WRITE(LUER,'(A,ES10.2,2(A,ES14.6))')
@@ -1760,7 +1776,9 @@
 	      Z_BLK(I_TOPF) = 1.0_LDP
 	      IF(NEV_CAP .LE. 0 .OR.
 	1    JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+	        JFNK_EVAL_PROBE=.TRUE.
 	        CALL JFNK_JVP_V1(JFNK_N, Z_BLK, JV_FD2)
+	        JFNK_EVAL_PROBE=.FALSE.
 	        L_EVR_TOPF=.TRUE.
 	      ELSE
 	        JV_FD2=0.0D0
@@ -1862,7 +1880,9 @@
 	          JFNK_PROBE_HSCALE=HS_ARR(IHS)
 	          Z_BLK=0.0_LDP
 	          Z_BLK(I_TOPF)=1.0_LDP
+	          JFNK_EVAL_PROBE=.TRUE.
 	          CALL JFNK_JVP_V1(JFNK_N,Z_BLK,JV_FD2)
+	          JFNK_EVAL_PROBE=.FALSE.
 	          WRITE(LUER,'(A,ES10.2,A,ES14.6)')
 	1            '    h x',HS_ARR(IHS),' FD=',JV_FD2(I_TOPF)
 	        ELSE IF(CONV_DIAG_LVL .GE. 2)THEN
@@ -1889,7 +1909,9 @@
 	      Z_BLK(I_ZMAX) = 1.0_LDP
 	      IF(NEV_CAP .LE. 0 .OR.
 	1    JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+	        JFNK_EVAL_PROBE=.TRUE.
 	        CALL JFNK_JVP_V1(JFNK_N, Z_BLK, JV_FD2)
+	        JFNK_EVAL_PROBE=.FALSE.
 	        L_EVR_TZ2=.TRUE.
 	      ELSE
 	        JV_FD2=0.0D0
@@ -1994,7 +2016,9 @@
 	          JFNK_PROBE_HSCALE=HS_ARR(IHS)
 	          Z_BLK=0.0_LDP
 	          Z_BLK(I_ZMAX)=1.0_LDP
+	          JFNK_EVAL_PROBE=.TRUE.
 	          CALL JFNK_JVP_V1(JFNK_N,Z_BLK,JV_FD2)
+	          JFNK_EVAL_PROBE=.FALSE.
 	          WRITE(LUER,'(A,ES10.2,A,ES14.6)')
 	1            '    h x',HS_ARR(IHS),' FD=',JV_FD2(I_ZMAX)
 	        ELSE IF(CONV_DIAG_LVL .GE. 2)THEN
@@ -2014,7 +2038,9 @@
 	      END DO
 	      IF(NEV_CAP .LE. 0 .OR.
 	1    JFNK_N_RESIDUAL_EVALS+2 .LE. NEV_CAP)THEN
+	      JFNK_EVAL_PROBE=.TRUE.
 	      CALL JFNK_JVP_V1(JFNK_N, Z_BLK, JV_FD2)
+	      JFNK_EVAL_PROBE=.FALSE.
 	      FJZ_FD=JFNK_DOT_V1(JFNK_N,jfnk_fx,JV_FD2)
 	      JJZ_FD=JFNK_DOT_V1(JFNK_N,JV_FD2,JV_FD2)
 	      BAFD_DP=JFNK_DOT_V1(JFNK_N,JZ_VEC,JV_FD2)
@@ -2049,11 +2075,13 @@
 	        JFNK_REACH_OK=.FALSE.
 	        JFNK_REACH_SKIP=.TRUE.
 	        WRITE(LUER,'(A,ES10.2,A)')
-	1        '  JFNK: residual unreachable by population step',
-	2        REAL(JFNK_REACH_GATE),' gate -- skipping Newton'
+	1        '  JFNK: preconditioned-step veto: near-null trace'//
+	2        ' amplification, reach<',REAL(JFNK_REACH_GATE),
+	3        ' gate -- skipping Newton'
 	        WRITE(LUER,'(A)')
-	1        '  (frozen-J rows are radiation-pinned; LAMBDA/BA step'
-	2        //' advances the outer lag instead)'
+	1        '  (|Jz|/|F| blows up on dead trace rows, not the'//
+	2        ' dominant residual; LAMBDA/BA step advances the'//
+	3        ' outer lag instead)'
 	        jfnk_fx_fresh=.FALSE.
 	      END IF
 	      DEALLOCATE(Z_CHK, JZ_VEC, Z_CLIP)
@@ -2121,7 +2149,9 @@
 	        DOUBLE PRECISION FB_X(JFNK_N),FB_Y(JFNK_N),FB_D(JFNK_N)
 	        FB_X=0.0D0
 	        JFNK_COUPLED_LOC=.TRUE.
+	        JFNK_EVAL_PROBE=.TRUE.
 	        CALL JFNK_RESIDUAL_V1(JFNK_N,FB_X,FB_Y)
+	        JFNK_EVAL_PROBE=.FALSE.
 	        CALL JFNK_MASK_FIXED_UNKNOWNS(JFNK_N,FB_Y)
 !
 ! A3 consistency gate: the coupled eval at x=0 must reproduce the
@@ -2242,7 +2272,10 @@
 	        END IF
 	      END BLOCK
 	    END IF
-	    IF(.NOT. JFNK_REACH_OK)JFNK_INFO=-2
+	    IF(.NOT. JFNK_REACH_OK)THEN
+	      JFNK_INFO=-2
+	      JFNK_VETOED=.TRUE.
+	    END IF
 !
 ! WP-3.3 (audit jfnk.md): affordability gate before paying for the
 ! LU. The minimum viable solve is one GMRES restart cycle plus the
@@ -2256,6 +2289,7 @@
 	2     JFNK_EVAL_CAP)THEN
 	      JFNK_REACH_OK=.FALSE.
 	      JFNK_INFO=-2
+	      JFNK_VETOED=.TRUE.
 	      WRITE(LUER,'(A,I5,A,I5,A)')
 	1     '  JFNK: admission denied -- eval budget (',
 	2     JFNK_EVAL_CAP-JFNK_N_RESIDUAL_EVALS,
@@ -2280,6 +2314,11 @@
 ! the plain LU apply runs unchanged.
 !
 	      CALL JFNK_ASSEMBLE_ENRICH_V1(LUER)
+! Materialize recorded (u,J*u) pairs into the rank-r secant
+! correction now that the LU exists. Pairs recorded during the
+! solve below stay pending until the next admission's sync --
+! JFNK_SEC_FROZEN stops a mid-Arnoldi operator change.
+	      CALL JFNK_SEC_SYNC_V1(JFNK_N)
 	    END IF
 	    TW_PH=OMP_GET_WTIME()
 	    FLUSH(LUER)
@@ -2337,6 +2376,9 @@
 	      END IF
 	      JFNK_INFO=1
 	      FLUSH(LUER)
+! Hold the secant preconditioner fixed for this solve: JVPs inside
+! GMRES record pairs that must not rebuild M mid-Arnoldi.
+	      JFNK_SEC_FROZEN=.TRUE.
 	      CALL NEWTON_HOOK_V1(
 	1          JFNK_RESIDUAL_V1,
 	2          JFNK_JVP_V1,
@@ -2353,6 +2395,7 @@
 	3          JFNK_MAX_NEWTON_LOC,
 	4          JFNK_INFO,
 	5          LUER)
+	      JFNK_SEC_FROZEN=.FALSE.
 	      FLUSH(LUER)
 	      F_W=SQRT(JFNK_DOT_V1(JFNK_N,jfnk_fx,jfnk_fx))
 	      F_INF=0.0D0
@@ -2707,8 +2750,10 @@
 ! |F|_w~1e46 under RSCALE^2 weighting and rolls back steps the line
 ! search already verified .
 	          JFNK_EVAL_BYPASS=.TRUE.
+	          JFNK_EVAL_PROBE=.TRUE.
 	          CALL JFNK_RESIDUAL_V1(JFNK_N,X_APP,Y_APP)
 	          JFNK_EVAL_BYPASS=.FALSE.
+	          JFNK_EVAL_PROBE=.FALSE.
 	          CALL JFNK_MASK_FIXED_UNKNOWNS(JFNK_N,Y_APP)
 	          CALL jfnk_ptc_strip_v1(JFNK_N,X_APP,Y_APP)
 	          F_APP=SQRT(JFNK_DOT_V1(JFNK_N,Y_APP,Y_APP))
@@ -3153,6 +3198,7 @@
 ! JFNK_EVAL_BYPASS is commit-verification scope only; an interrupted
 ! activation must not hand it to the next one.
 	JFNK_EVAL_BYPASS=.FALSE.
+	JFNK_EVAL_PROBE=.FALSE.
 !
 ! Coupled-SOB fallback state ([JFNK_COUPLED_SOB], 23-Oct-2026): the
 ! consistency verdict was measured against the previous model's
