@@ -417,6 +417,8 @@
 !
 	JFNK_N_RESIDUAL_EVALS = 0
 	JFNK_EVAL_BROKEN = .FALSE.
+	JFNK_EVAL_PROBE = .FALSE.
+	JFNK_EVAL_PERT = .FALSE.
 	JFNK_T_START = OMP_GET_WTIME()
 	JFNK_SEC_HIT = .FALSE.
 	JFNK_EVAL_BUDGET_HIT = .FALSE.
@@ -1710,10 +1712,10 @@
 	1     jfnk_ptc_active, jfnk_ptc_dtau, jfnk_ptc_scale,
 	2     jfnk_ptc_scale_ready, jfnk_ptc_x0, jfnk_ptc_anchor_ready,
 	3     jfnk_resid_nbad, jfnk_maxch_est, jfnk_eval_cap_v1
-	USE MOD_CMFGEN, ONLY: ED, T
+	USE MOD_CMFGEN, ONLY: ED, T, ATM, NUM_IONS
 	USE STEQ_DATA_MOD
 	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_MAX_EVALS, JFNK_MAX_SEC,
-	1     JFNK_EVAL_BROKEN
+	1     JFNK_EVAL_BROKEN, JFNK_POP_FLOOR
 	IMPLICIT NONE
 !
 	INTEGER, INTENT(IN) :: N
@@ -1773,8 +1775,15 @@
 !
 	NEV_CAP=JFNK_EVAL_CAP_V1(JFNK_EVAL_LIM, JFNK_MAX_EVALS)
 	JFNK_EVAL_CAP=NEV_CAP
+! JFNK_EVAL_PROBE (01-Dec-2026): diagnostic probes bypass the eval-count
+! sentinel and charge JFNK_N_PROBE_EVALS instead -- the budget bounds
+! GMRES residual work, and probes spending it left admissions dead at
+! the cap with zero Newton evals (no-commit audit). Wall cap still
+! applies: it bounds total burn, not Newton work.
+!
 	IF(NEV_CAP .GT. 0 .AND. .NOT. JFNK_EVAL_BYPASS .AND.
-	1     JFNK_N_RESIDUAL_EVALS .GE. NEV_CAP)THEN
+	1     .NOT. JFNK_EVAL_PROBE .AND.
+	2     JFNK_N_RESIDUAL_EVALS .GE. NEV_CAP)THEN
 	  IF(JFNK_N_RESIDUAL_EVALS .EQ. NEV_CAP)THEN
 	    WRITE(LUER,'(A,I6,A)')
 	1     '  JFNK: eval budget (',NEV_CAP,
@@ -1806,7 +1815,11 @@
 	  JFNK_EVAL_BUDGET_HIT=.TRUE.
 	  Y=1.0D20
 	  jfnk_resid_nbad=N
-	  JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	  IF(JFNK_EVAL_PROBE)THEN
+	    JFNK_N_PROBE_EVALS = JFNK_N_PROBE_EVALS + 1
+	  ELSE
+	    JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	  END IF
 	  RETURN
 	END IF
 !
@@ -1825,7 +1838,11 @@
 	2   ' registered -- eval impossible, forcing fallback'
 	  FLUSH(LUER)
 	  jfnk_resid_nbad=N
-	  JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	  IF(JFNK_EVAL_PROBE)THEN
+	    JFNK_N_PROBE_EVALS = JFNK_N_PROBE_EVALS + 1
+	  ELSE
+	    JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	  END IF
 	  Y=1.0D20
 	  RETURN
 	END IF
@@ -1884,7 +1901,7 @@
 ! The POPS(NT,K) entry stores T in the same array as populations, so
 ! we apply the log-transform to POPS(NT,K) as well.
 !
-!$OMP PARALLEL DO PRIVATE(J, T_BASE_UNCL, X_TRY, X_BASE) REDUCTION(+:N_NEW_CLIP_LOC)
+!$OMP PARALLEL DO PRIVATE(J, T_BASE_UNCL, X_TRY, X_BASE, ID_ION, MCE_DJ) REDUCTION(+:N_NEW_CLIP_LOC)
 	DO K = 1, JFNK_ND
 ! Populations (J=1..NT-2) and Ne (J=NT-1).
 ! [JFNK_LOGX] (default T): x = ln(n/n0), so n = n0*exp(x).
@@ -1913,6 +1930,39 @@
 	      END IF
 	    END IF
 	  END DO
+!
+! [JFNK_POP_FL] perturbed-eval floor (no-commit audit, 01-Dec-2026):
+! the x->n map is relative (n0*exp(x) / n0*(1+x)), so a perturbed
+! population at or below the per-ion floor stays sub-floor and a zero
+! or denormal base leaves n_i ~ 0 -- the coupled sweep and the rate
+! assembly then return non-finite entries wholesale. Clamp the
+! PERTURBED state to the same JFNK_POP_FL*ion-total bound the
+! factorization regularizes, before the perturbed residual is
+! evaluated. Solver-numerics bound only: the production SE solve
+! treats sub-floor rows as degenerate, the baseline eval is never
+! clamped (the F(0) identity test compares the caller's unclamped
+! state), and the commit path re-verifies F at the applied state.
+! JFNK_N_POPFL_CLAMP reports the clamped-row count to the JVP log.
+!
+	  IF(JFNK_EVAL_PERT .AND. JFNK_POP_FLOOR .GT. 0.0_LDP)THEN
+	    DO ID_ION = 1, NUM_IONS
+	      IF(.NOT. ATM(ID_ION)%XzV_PRES)CYCLE
+	      MCE_DJ = 0.0_LDP
+	      DO J = ATM(ID_ION)%EQXzV,
+	1          MIN(ATM(ID_ION)%EQXzV+ATM(ID_ION)%NXzV-1, JFNK_NT-2)
+	        IF(J .GE. 1)MCE_DJ = MCE_DJ + POPS_WORK(J,K)
+	      END DO
+	      IF(MCE_DJ .LE. 0.0_LDP)CYCLE
+	      DO J = ATM(ID_ION)%EQXzV,
+	1          MIN(ATM(ID_ION)%EQXzV+ATM(ID_ION)%NXzV-1, JFNK_NT-2)
+	        IF(J .GE. 1 .AND.
+	1           POPS_WORK(J,K) .LT. JFNK_POP_FLOOR*MCE_DJ)THEN
+	          POPS_WORK(J,K) = JFNK_POP_FLOOR*MCE_DJ
+	          JFNK_N_POPFL_CLAMP = JFNK_N_POPFL_CLAMP + 1
+	        END IF
+	      END DO
+	    END DO
+	  END IF
 ! ED correction (J=NT-1): skip when FIX_NE (singular BA row otherwise).
 	  IF(JFNK_FIXED_NE_LOC)THEN
 	    POPS_WORK(JFNK_NT-1, K) = POPS_BASE(JFNK_NT-1, K)
@@ -2262,7 +2312,11 @@
 !
 	CALL JFNK_SYNC_ATM_FROM_POPS(POPS_WORK)
 !
-	JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	IF(JFNK_EVAL_PROBE)THEN
+	  JFNK_N_PROBE_EVALS = JFNK_N_PROBE_EVALS + 1
+	ELSE
+	  JFNK_N_RESIDUAL_EVALS = JFNK_N_RESIDUAL_EVALS + 1
+	END IF
 !
 	END SUBROUTINE JFNK_RESIDUAL_V1
 
@@ -2738,8 +2792,7 @@
 	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_MAX_EVALS, JFNK_MAX_SEC,
 	1                           JFNK_FD_COMPLEX, JFNK_EVAL_BROKEN,
 	2                           JFNK_JVP_NDIR, JFNK_BA_JVP,
-	3                           JFNK_LINTEST, JFNK_HSCAN, JFNK_HADAPT,
-	4                           JFNK_SEC_R
+	3                           JFNK_LINTEST, JFNK_HSCAN, JFNK_HADAPT
 	USE MOD_CMFGEN, ONLY: ATM, ION_ID
 	IMPLICIT NONE
 !
@@ -3187,7 +3240,13 @@
 	DO I = 1, N
 	  JFNK_W_X_PERT(I) = jfnk_x(I) + H_STEP * JFNK_W_V_USE(I)
 	END DO
+! JFNK_EVAL_PERT marks this eval as the FD-perturbed state so the
+! residual applies the JFNK_POP_FL floor clamp to the perturbed
+! populations only -- never to the baseline F(0) eval.
+!
+	JFNK_EVAL_PERT = .TRUE.
 	CALL JFNK_RESIDUAL_V1(N, JFNK_W_X_PERT, JFNK_W_F_PERT)
+	JFNK_EVAL_PERT = .FALSE.
 ! A repaired sentinel is finite and can look plausible after division,
 ! so fail closed before forming the directional derivative.
 ! [USE_JFNK_SOLVER] defaults to F.
@@ -3201,7 +3260,7 @@
 	  JFNK_N_JVP_FAILURES = JFNK_N_JVP_FAILURES + 1
 	  RETURN
 	END IF
-	IF((JFNK_MAX_EVALS .GT. 0 .AND.
+	IF((JFNK_MAX_EVALS .GT. 0 .AND. .NOT. JFNK_EVAL_PROBE .AND.
 	1     JFNK_N_RESIDUAL_EVALS .GT. JFNK_MAX_EVALS) .OR.
 	2     (JFNK_MAX_SEC .GT. 0.0_LDP .AND.
 	3     OMP_GET_WTIME()-JFNK_T_START .GT. JFNK_MAX_SEC))THEN
@@ -3908,7 +3967,7 @@
 !
 	CALL JFNK_SEC_RECORD_V1(N, JFNK_W_V_USE, JV)
 !
-	JFNK_N_JVP_EVALS = JFNK_N_JVP_EVALS + 1
+	IF(.NOT. JFNK_EVAL_PROBE)JFNK_N_JVP_EVALS = JFNK_N_JVP_EVALS + 1
 !
 	END SUBROUTINE JFNK_JVP_V1
 
@@ -3929,24 +3988,24 @@
 	USE SET_KIND_MODULE
 	USE JFNK_CMFGEN_INT_MOD
 	USE JFNK_SOLVER_V1_MOD, ONLY: jfnk_jvp_failed
-	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_SEC_R
 	IMPLICIT NONE
 !
 	INTEGER, INTENT(IN) :: N
 	DOUBLE PRECISION, INTENT(IN) :: U(N), JV(N)
-	INTEGER IOS, LUER, ERROR_LU
+	INTEGER IOS, LUER, ERROR_LU, JFNK_SEC_R_EFF
 	EXTERNAL ERROR_LU
+	EXTERNAL JFNK_SEC_R_EFF
 !
-	IF(JFNK_SEC_R .LE. 0)RETURN
+	IF(JFNK_SEC_R_EFF() .LE. 0)RETURN
 	IF(jfnk_jvp_failed)RETURN
-	IF(JFNK_SEC_N .GE. JFNK_SEC_R)RETURN
+	IF(JFNK_SEC_N .GE. JFNK_SEC_R_EFF())RETURN
 !
 	IF(.NOT. ALLOCATED(JFNK_SEC_U))THEN
-	  ALLOCATE(JFNK_SEC_U(N,JFNK_SEC_R),
-	1    JFNK_SEC_JV(N,JFNK_SEC_R),
-	2    JFNK_SEC_D(N,JFNK_SEC_R),
-	3    JFNK_SEC_G(JFNK_SEC_R,JFNK_SEC_R),
-	4    JFNK_SEC_IPIV(JFNK_SEC_R), STAT=IOS)
+	  ALLOCATE(JFNK_SEC_U(N,JFNK_SEC_R_EFF()),
+	1    JFNK_SEC_JV(N,JFNK_SEC_R_EFF()),
+	2    JFNK_SEC_D(N,JFNK_SEC_R_EFF()),
+	3    JFNK_SEC_G(JFNK_SEC_R_EFF(),JFNK_SEC_R_EFF()),
+	4    JFNK_SEC_IPIV(JFNK_SEC_R_EFF()), STAT=IOS)
 	  IF(IOS .NE. 0)THEN
 	    LUER=ERROR_LU()
 	    WRITE(LUER,'(A)')' JFNK_SEC: allocation failed --'//
@@ -3961,6 +4020,74 @@
 	JFNK_SEC_JV(1:N,JFNK_SEC_N)=JV(1:N)
 	RETURN
 	END SUBROUTINE JFNK_SEC_RECORD_V1
+!
+!
+!
+! JFNK_SEC_R_EFF (01-Dec-2026, no-commit audit WP 3.1): effective
+! secant rank. [JFNK_SEC_R, default 0] wins when set; under the
+! coupled operator (JFNK_COUPLED_LOC) an unset key auto-arms rank 16
+! because the stored-BA preconditioner provably cannot model the
+! pops->opacity->J->rates chain (|M^-1 Jv - v| ~ 9E11 measured on the
+! coupled operator): the Broyden update IS the coupled tier's
+! operator-consistent preconditioner. Explicit SEC_R <= 0 under the
+! coupled tier is overridden -- a coupled admission without it was
+! measured to stagnate unconditionally.
+!
+	INTEGER FUNCTION JFNK_SEC_R_EFF()
+	USE JFNK_CMFGEN_INT_MOD, ONLY: JFNK_COUPLED_LOC
+	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_SEC_R
+	IMPLICIT NONE
+	JFNK_SEC_R_EFF = JFNK_SEC_R
+	IF(JFNK_SEC_R_EFF .LE. 0 .AND. JFNK_COUPLED_LOC)
+	1   JFNK_SEC_R_EFF = 16
+	RETURN
+	END FUNCTION JFNK_SEC_R_EFF
+!
+!
+!
+! JFNK_SEC_SYNC_V1 (01-Dec-2026): build the pending D columns and the
+! factored Gram for the rank-r secant update. Extracted from the lazy
+! build inside JFNK_PRECOND_V1 so the driver can materialize recorded
+! pairs at solver-boundary sync points: under JFNK_SEC_FROZEN the
+! apply path cannot build, which keeps M fixed inside a GMRES cycle.
+! The D columns need the factored base map, so call only after the
+! LU exists (deferred factorization fires on the first apply -- a
+! sync before then leaves the pairs pending harmlessly).
+!
+	SUBROUTINE JFNK_SEC_SYNC_V1(N)
+	USE SET_KIND_MODULE
+	USE JFNK_CMFGEN_INT_MOD
+	IMPLICIT NONE
+!
+	INTEGER, INTENT(IN) :: N
+	INTEGER IS, JFNK_SEC_R_EFF
+	EXTERNAL JFNK_SEC_R_EFF
+!
+	IF(JFNK_SEC_R_EFF() .LE. 0)RETURN
+	IF(JFNK_SEC_BASE)RETURN
+	IF(JFNK_SEC_N .LE. JFNK_SEC_BUILT_N)RETURN
+	IF(.NOT. JFNK_LU_READY .AND. .NOT. JFNK_FACTOR_DONE)RETURN
+!
+	JFNK_SEC_BASE = .TRUE.
+	BLOCK
+	  DOUBLE PRECISION, ALLOCATABLE :: WTMP(:)
+	  ALLOCATE(WTMP(N))
+	  DO IS = JFNK_SEC_BUILT_N+1, JFNK_SEC_N
+	    WTMP(1:N) = JFNK_SEC_JV(1:N,IS)
+	    CALL JFNK_PRECOND_V1(N, WTMP)
+	    JFNK_SEC_D(1:N,IS) = JFNK_SEC_U(1:N,IS) - WTMP(1:N)
+	  END DO
+	END BLOCK
+	JFNK_SEC_BASE = .FALSE.
+	JFNK_SEC_BUILT_N = JFNK_SEC_N
+	CALL JFNK_SECANT_GRAM_V1(N, JFNK_SEC_N, JFNK_SEC_JV, N,
+	1    JFNK_SEC_G, JFNK_SEC_R_EFF(), JFNK_SEC_IPIV, IS)
+	JFNK_SEC_READY = (IS .EQ. 0)
+	IF(JFNK_LUER .GT. 0)WRITE(JFNK_LUER,'(A,I4,A,I4,A,L1)')
+	1   '  JFNK: secant update built r=', JFNK_SEC_BUILT_N,
+	2   '/', JFNK_SEC_N, ' ready=', JFNK_SEC_READY
+	RETURN
+	END SUBROUTINE JFNK_SEC_SYNC_V1
 
 
 
@@ -5774,8 +5901,7 @@
 	USE JFNK_SOLVER_V1_MOD, ONLY: jfnk_n_zmax_hit, jfnk_n_reg_proj,
 	1     jfnk_pc_clip_event, jfnk_x, jfnk_log_unknown, jfnk_ptc_active,
 	2     jfnk_ptc_dtau, jfnk_ptc_scale, jfnk_ptc_scale_ready
-	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_BA_RIDGE_FAC, JFNK_PRECOND_TYPE,
-	1     JFNK_SEC_R
+	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_BA_RIDGE_FAC, JFNK_PRECOND_TYPE
 	IMPLICIT NONE
 !
 	INTEGER, INTENT(IN) :: N
@@ -5791,6 +5917,8 @@
 	LOGICAL BANDED_APPLIED
 	CHARACTER(LEN=1) NO_TRANS
 	REAL(KIND=LDP) WI_LSQ
+	INTEGER JFNK_SEC_R_EFF
+	EXTERNAL JFNK_SEC_R_EFF
 	REAL(KIND=LDP), ALLOCATABLE :: W_LSQ(:,:)
 ! Per-depth apply delegated to jfnk_pc_apply_block_v1 so the unit
 ! tests run the identical production code; these carry the caller-side
@@ -5827,7 +5955,7 @@
 ! [JFNK_SEC_R]: the correction JV^T v acts on the apply's argument,
 ! so snapshot the masked input before the base solve overwrites V.
 !
-	IF(JFNK_SEC_R .GT. 0 .AND. .NOT. JFNK_SEC_BASE .AND.
+	IF(JFNK_SEC_R_EFF() .GT. 0 .AND. .NOT. JFNK_SEC_BASE .AND.
 	1   JFNK_SEC_N .GT. 0)THEN
 	  IF(.NOT. ALLOCATED(JFNK_W_SEC_VIN))
 	1   ALLOCATE(JFNK_W_SEC_VIN(N))
@@ -6361,33 +6489,24 @@
 ! under JFNK_SEC_BASE so they return the uncorrected B and cannot
 ! re-enter this block. Linear in v, so Krylov consistency is kept.
 !
-	IF(JFNK_SEC_R .GT. 0 .AND. .NOT. JFNK_SEC_BASE)THEN
-	  IF(JFNK_SEC_N .GT. JFNK_SEC_BUILT_N)THEN
-	    JFNK_SEC_BASE = .TRUE.
-	    BLOCK
-	      DOUBLE PRECISION, ALLOCATABLE :: WTMP(:)
-	      ALLOCATE(WTMP(N))
-	      DO IS = JFNK_SEC_BUILT_N+1, JFNK_SEC_N
-	        WTMP(1:N) = JFNK_SEC_JV(1:N,IS)
-	        CALL JFNK_PRECOND_V1(N, WTMP)
-	        JFNK_SEC_D(1:N,IS) = JFNK_SEC_U(1:N,IS) - WTMP(1:N)
-	      END DO
-	    END BLOCK
-	    JFNK_SEC_BASE = .FALSE.
-	    JFNK_SEC_BUILT_N = JFNK_SEC_N
-	    CALL JFNK_SECANT_GRAM_V1(N, JFNK_SEC_N, JFNK_SEC_JV, N,
-	1       JFNK_SEC_G, JFNK_SEC_R, JFNK_SEC_IPIV, IS)
-	    JFNK_SEC_READY = (IS .EQ. 0)
-	    IF(JFNK_LUER .GT. 0)WRITE(JFNK_LUER,'(A,I4,A,I4,A,L1)')
-	1      '  JFNK: secant update built r=', JFNK_SEC_BUILT_N,
-	2      '/', JFNK_SEC_N, ' ready=', JFNK_SEC_READY
+	IF(JFNK_SEC_R_EFF() .GT. 0 .AND. .NOT. JFNK_SEC_BASE)THEN
+! JFNK_SEC_FROZEN (01-Dec-2026): the driver holds this during a Newton
+! solve so pairs recorded mid-Arnoldi cannot rebuild the D columns
+! and change M between applies -- a mid-cycle operator change breaks
+! the Krylov least-squares model. Pending pairs materialize at the
+! next unfrozen apply (next admission / post-solve sync).
+!
+	  IF(JFNK_SEC_N .GT. JFNK_SEC_BUILT_N .AND.
+	1     .NOT. JFNK_SEC_FROZEN)THEN
+	    CALL JFNK_SEC_SYNC_V1(N)
 	  END IF
 	  IF(JFNK_SEC_READY .AND. JFNK_SEC_BUILT_N .GT. 0)THEN
 	    BLOCK
 	      DOUBLE PRECISION C_SEC(JFNK_SEC_BUILT_N)
 	      CALL JFNK_SECANT_APPLY_V1(N, JFNK_SEC_BUILT_N,
 	1         JFNK_SEC_JV, N, JFNK_SEC_D, N, JFNK_SEC_G,
-	2         JFNK_SEC_R, JFNK_SEC_IPIV, JFNK_W_SEC_VIN, V, C_SEC)
+	2         JFNK_SEC_R_EFF(), JFNK_SEC_IPIV, JFNK_W_SEC_VIN, V,
+	3         C_SEC)
 	    END BLOCK
 	    CALL JFNK_MASK_FIXED_UNKNOWNS(N, V)
 	  END IF
