@@ -1055,6 +1055,21 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       side verdict path reopens (then decide a runtime knob);
       still bands -> strengthens BLOCKED + the defect is not
       the outer map's relaxation.
+      LEG-5 RESULT (13872418, cancelled ~65min): per-pass
+      residuals 0.104/0.033/0.012/0.020 - descended to the
+      same ~0.012 floor then bounced, nearly reproducing
+      leg-4's undamped values (0.0120/0.0201); full certs
+      dropped to 36-43/85. Verdict: damping does NOT break
+      the band - the floor is intrinsic to the obs-grid map
+      (inner-solve/ray-class churn), not an outer-map limit
+      cycle. Constants reverted (INEXT_RELAX=0.5,
+      KN_ADAPT_RELAX=T), exe md5 back to dafac4e9; chain
+      dump intact at leg-3's 0.042 (no mid-run dump). The
+      render-side verdict stands PARTIAL-BLOCKED; remaining
+      honest options are oscillation-mean field or
+      accept-and-flag, or folding the obs-grid map defect
+      into the KNOP route queue (same bounded non-
+      contraction class as the m15 moment-path FAIL).
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
