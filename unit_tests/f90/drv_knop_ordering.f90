@@ -281,7 +281,7 @@
 !
       FG_FREQ_MATCH=(NCASE .NE. 5 .AND. NCASE .NE. 6 .AND. &
         NCASE .NE. 9 .AND. NCASE .NE. 10)
-      FG_ORD_SWEEP=(NCASE .EQ. 1 .OR. NCASE .EQ. 3 .OR. &
+      CALL SET_FG_ORD_SWEEP(NCASE .EQ. 1 .OR. NCASE .EQ. 3 .OR. &
         NCASE .EQ. 5 .OR. NCASE .EQ. 7 .OR. &
         NCASE .EQ. 14 .OR. NCASE .EQ. 15 .OR. &
         NCASE .EQ. 16 .OR. NCASE .EQ. 17)
