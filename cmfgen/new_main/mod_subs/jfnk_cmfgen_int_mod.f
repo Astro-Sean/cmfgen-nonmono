@@ -625,6 +625,47 @@
 	INTEGER, SAVE :: JFNK_N_RESIDUAL_EVALS=0
 	INTEGER, SAVE :: JFNK_N_RESIDUAL_NAN=0    ! residual evals with NaN/Inf
 	INTEGER, SAVE :: JFNK_N_JVP_EVALS=0
+!
+! JFNK_EVAL_PROBE / JFNK_N_PROBE_EVALS (01-Dec-2026, no-commit audit
+! WP): diagnostic probes -- HSCAN battery, COLPROBE/reach-FD/h-scan
+! JVPs, the coupled-fallback consistency eval and the commit-verify
+! eval -- run JFNK_RESIDUAL_V1/JFNK_JVP_V1 outside the Newton loop.
+! Under JFNK_EVAL_PROBE the eval routes its count to
+! JFNK_N_PROBE_EVALS and skips the eval-count sentinel, so probes
+! can neither spend the GMRES residual budget nor inflate the
+! ledger's jfnk_ev/jfnk_jvp solver-work columns (they read 444/443
+! vs 0 Newton-level F evals on the audited run). The wall-clock cap
+! still applies: it bounds total burn, not Newton work.
+!
+	LOGICAL, SAVE :: JFNK_EVAL_PROBE=.FALSE.
+	INTEGER, SAVE :: JFNK_N_PROBE_EVALS=0
+!
+! JFNK_EVAL_PERT: set by JFNK_JVP_V1 around its perturbed residual
+! eval so the residual can apply perturbed-state-only guards
+! (JFNK_POP_FL floor clamp) that must NOT touch the baseline F(0)
+! eval -- the F(0) identity test compares against the caller's
+! unclamped outer residual.
+!
+	LOGICAL, SAVE :: JFNK_EVAL_PERT=.FALSE.
+	INTEGER, SAVE :: JFNK_N_POPFL_CLAMP=0
+!
+! JFNK_VETOED: set by JFNK_SOLVE_CORR_V1 when an admitted call exits
+! before the Newton loop (reach/census/DIRCHK/consistency gates and
+! the eval-broken paths). SOLVE_FOR_POPS reads it at ledger write so
+! a bypassed admission is tagged 'jfnk_veto' instead of 'jfnk_frz'/
+! 'jfnk_cpl' -- the converged iteration on the audited run printed
+! 'JFNK-FRZ ITERATION' after skipping Newton, mislabelling the mode.
+!
+	LOGICAL, SAVE :: JFNK_VETOED=.FALSE.
+!
+! JFNK_SEC_FROZEN: holds the rank-r secant preconditioner fixed during
+! a Newton solve. JFNK_JVP_V1 records (u,J*u) pairs inside the GMRES
+! Arnoldi loop; if the lazy D-column build ran at the next apply it
+! would change M mid-cycle and invalidate the Krylov least-squares
+! model. The driver sets this around solver calls so pairs collected
+! during a solve materialize at the next sync point instead.
+!
+	LOGICAL, SAVE :: JFNK_SEC_FROZEN=.FALSE.
 	INTEGER, SAVE :: JFNK_N_JVP_NAN=0         ! NaN/Inf entries in last JVP
 	INTEGER, SAVE :: JFNK_N_JVP_FAILURES=0    ! JVP calls with excessive NaN
 	INTEGER, SAVE :: JFNK_N_NEW_CLIP=0        ! constraints newly crossed in
