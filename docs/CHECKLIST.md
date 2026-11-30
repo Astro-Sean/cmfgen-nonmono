@@ -1043,6 +1043,18 @@ Working the six work packages in `checklists/SOB_check.md` (review of
       stricter than field residual. Open fix: damped/under-
       relaxed refresh (classic limit-cycle remedy), user
       decision whether to open that bounded investigation.
+      BOUNDED EXPERIMENT (user-directed continue): the OBS
+      path already runs adaptive damping (SET_FG_KN_OPTS is
+      VADAT-only; obs exe holds DATA defaults INEXT_RELAX=0.5,
+      KN_ADAPT_RELAX=T) and the band persists. Test fixed
+      strong damping: scratch DATA build INEXT_RELAX=0.15 +
+      KN_ADAPT_RELAX=F, leg-5 on the leg-3 dump (0.042).
+      Question: is the ~2-period band an outer-map limit
+      cycle (w<0.5 should converge) or inner-solve noise
+      (damping-insensitive)? Exit: converges -> real render-
+      side verdict path reopens (then decide a runtime knob);
+      still bands -> strengthens BLOCKED + the defect is not
+      the outer map's relaxation.
 - [x] WP2 tau-floor coefficient: clean arXiv e-print
       (`arxiv.org/e-print/1503.05463`, ms.tex) confirms
       `max(|1+sigma*mu^2|, -0.2(1+sigma))`; verbatim quote and the
