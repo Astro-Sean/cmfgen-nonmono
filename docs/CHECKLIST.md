@@ -107,6 +107,31 @@
       so SCR_READ_V2 fails -> NITSF=0 -> NEWMOD path reads the
       *_IN seed. Checkpoint files moved to 5.00days/.stale_ckpt/;
       chain resubmitted 13898723-13898736.
+      Second resubmission (13898723): clean cold start confirmed
+      (NITSF=1, *_IN read via REGRID_LOG_DC_V1, no rescale warning
+      since the proxy writes the hydro grid itself) but still died
+      in 12 s - now at it-1, first continuum frequency, same
+      COMP_OBS guard (NEW_IPLUS(1)=NaN, NEW_NU=200, ~15 A edge).
+      File forensics: all CONTINUATION *_IN well-formed (the 0.0
+      slots are discarded T1/T2 fields per regrid_log_dc_v1.f, all
+      DCs > 0, DI ranges match 1d converged values). The content
+      defect: the proxy flat-clamps DCs past the old grid edge
+      (verified: cont FeIV_IN depths 1 and 100 are byte-identical
+      to 1d depth 1) while CMFGEN's native verbatim path extends
+      DCs/DI beyond the old grid with an atom-density-scaled,
+      ionization-preserving formula (DHEN(J,I)=DHEN(J,NX_ST)+
+      T2*log(POPATOM ratio), T2=min(1,|DHEN(J)/DHEN(1)|), and
+      DI(I)=POPATOM(I)*DI(NX_ST)/POPATOM(NX_ST)). For the
+      1d -> 5d hop the clamped zone covers R > ~4.1e15 cm - the
+      outer ~160 of 313 depths, including depths 1-17 that feed
+      the extrapolated outer-atmosphere opacities. The verbatim
+      seed passed it-1 COMP_OBS; the flat-clamped seed does not.
+      Fix direction (not yet landed): do not write extended-region
+      values - truncate the proxy output at the rescaled old-grid
+      outer edge so CMFGEN's own extension handles outer depths,
+      or replicate the POPATOM-scaled extension in the proxy.
+      The other epochs' seed steps would inherit the fix.
+      Status: open; fix pending user decision on approach.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
