@@ -53,10 +53,50 @@
       Production verdict (job 13898288, 01-Dec): the 5d FINAL
       survived the fatal point -- pivot repairs fired at its 3, 4,
       5 (ED row x192, depths 4/2/2, the same depopulated-ion
-      collapse) then cleared; its 6+ pin-free and pops demand
-      fell 1.1e41 -> 3.6e25. Crash point passed; convergence to
-      handoff still open. Resubmitted chain 13898287-13898301
-      (seed 5d -> OBS 30d).
+      collapse) then cleared; its 6+ pin-free. But the verbatim
+      seed was degenerate: pops demand held 1e37-1e57% for ten
+      straight iterations (Nov-29 converged run contracted to ~20
+      by it15 with zero repairs needed) and COMP_OBS hard-stopped
+      on `non-finite CMF intensity, NEW_IPLUS(1)=NaN` at it13
+      (comp_obs_v2.f:201). Pin-repair converts the crash into a
+      reported restricted solve but cannot cure a divergent seed;
+      the remaining pathology moved upstream into seed quality.
+
+- [~] Snapshot-to-snapshot seed regrid (01-Dec-2026,
+      user-directed; serves the same warm-restart epoch chains
+      as the pin-repair above).
+      Trigger: the verbatim *_IN copy seeds the previous epoch's
+      departure coefficients at identical depth indices, which
+      map to different material on the new epoch's hydro grid
+      (ejecta expands between snapshots); on the E07 1d -> 5d
+      jump the inherited DCs produced the depopulated-ion
+      collapse above - singular BA block (fixed) then a
+      divergent seed (not fixable in the solve).
+      Question: can each epoch's species *_IN seed be rebuilt
+      against its own structure so snapshot transitions are
+      smooth rather than index-matched?
+      Design: pipeline change, not solver change -
+      `cmfgen.seed_via_proxy: true` in run_model_grid.py makes
+      generated seed slurms run proxy_populations_v2.py
+      --strategy CONTINUATION --prev-model <prev_epoch> after the
+      verbatim copy. CONTINUATION regrids the prev epoch's DCs in
+      log space onto the new hydro grid (x=-log R, edge-clamped),
+      rescales DI to the new element density, and applies the
+      min-ion-frac floor; symlink farm is borrowed from the prev
+      epoch via cp -d. VADAT/RVTJ/GAMMAS/EDDFACTOR and
+      non-species *_IN still come from the copy. Default off
+      keeps verbatim seeding; no production source touched.
+      Evidence plan: scratch validation on the real 1d -> 5d
+      data produced 12 species *_IN with the 5d epoch's own
+      T/ED/R headers (T=66846 K vs the verbatim copy's stale
+      9734 K) and regridded DCs - physically consistent seed.
+      Exit criterion: E07 chain resubmitted with CONTINUATION
+      seeds (5d FINAL 13898595; seeds 10/15/20/30d each run the
+      regrid) - 5d reaches the BA/JFNK handoff without the
+      ten-iteration demand plateau, and the series completes
+      OBS for each epoch. Note the Nov-29 converged states for
+      10/15/20/30d were pruned from disk (OUTGEN logs only), so
+      those epochs rerun CMFGEN rather than OBS-only.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
