@@ -1,5 +1,53 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] DIAG singular-depth pin-repair (01-Dec-2026, user-directed;
+      serves Pillar 5 DIAG/TRIDIAG robustness and the SOB+LAM_ES
+      production route's warm-restart epoch chains).
+      Trigger: two production aborts with the same defect class -
+      SN_A_s12_H10_Ni10_E07 5d FINAL (job 13877953) died at it3
+      with `CMF_BLKBAND_V3 / Unable to get solution at depth 5 /
+      IFAIL=192 / DIAG solve failed at 1 of 120 depths` (exit 6,
+      killed the 5-30d afterok chain); warmtest_10d died at it8,
+      depth 76 with `DGECON failed / INFO=-5` (illegal ANORM ->
+      NaN in the block).
+      Mechanism (reproduced from the BA_ASCI_N_D5 dump): under a
+      4-day warm-restart seed the early LAMBDA_TFIX corrections
+      collapsed the Fe ladder at depth 5 (outer ejecta; FeV g.s.
+      ~1.9e-94, FeIV ~1e-40). The charge-conservation row
+      (STEQ index NT-1=192) then became linearly dependent on the
+      preceding rows - the eliminated pivot underflowed to an
+      exact 0.0 -> DGETRF INFO=192. WP-7b's solve contract
+      (FLAG=(NDFAIL==0)) correctly refuses to certify that solve,
+      but SOLVEBA_V13 turns it into a fatal STOP, so one
+      transient depth kills the whole series. Upstream CMFGEN
+      instead returns FLAG=T with a zeroed STEQ column (soft
+      fail, silently).
+      Question: can a singular depth block be repaired in place
+      so the run continues with a defined, reported correction
+      instead of either aborting (WP-7b contract) or silently
+      zeroing the whole depth (upstream)?
+      Design: bounded pin-repair inside CMF_DIAG_SOLVE -
+      (a) pre-scan each depth block for non-finite rows/RHS and
+      pin them (the warmtest NaN signature), (b) on DGETRF
+      IFAIL=j (zero pivot at column j = unconstrained variable),
+      restore the pre-factorization block, replace the dependent
+      equation at permuted position j with the pin x_j=0, retry;
+      cap 8 pins per depth, beyond which the depth still counts
+      NDFAIL -> FLAG=F -> SOLVEBA STOP (contract preserved for
+      unrepairable blocks). Repaired depths report to LUER and
+      do NOT count NDFAIL: they solved in a restricted space.
+      Non-flag-gated: the change can only convert a crash into a
+      reported restricted solve; no run that completes today is
+      altered.
+      Evidence plan: drv_cmf_diag.f90 new 'deped' case (ED row
+      made a dependent charge-weighted combination of level rows
+      at one depth) -> expect FLAG=T, pinned variable's
+      correction exactly 0, other depths untouched; existing
+      'ok'/'badrow' cases must keep their verdicts.
+      Exit criterion: dependent-row block solves with pin report;
+      unrepairable/inconsistent blocks still fail honestly;
+      E07 series resubmitted from 5d passes the crash point.
+
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
       Question (use_lam_es_eq_f.md isolation arm): does removing
