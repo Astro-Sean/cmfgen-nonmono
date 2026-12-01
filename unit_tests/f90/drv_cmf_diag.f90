@@ -14,6 +14,10 @@
 !            with a nonzero residual -> DGEEQU returns IFAIL=3,
 !            the depth is counted failed and FLAG=F (pre-WP-7b the
 !            depth zeroed STEQ and still returned ok=T).
+!   deped  : the ED row at depth 2 duplicates the T row -> the
+!            block is rank deficient, DGETRF's zero pivot triggers
+!            the pin-repair (dependent equation replaced by x_j=0),
+!            and FLAG=T with the pinned correction exactly zero.
 !
       PROGRAM DRV_CMF_DIAG
       USE SET_KIND_MODULE
@@ -98,6 +102,14 @@
 ! residual stays nonzero -> DGEEQU reports row 3 exactly zero.
 !
       IF(CASE .EQ. 'badrow')SE(1)%BA(3,:,DI,2)=0.0_LDP
+!
+! deped: the ED row at depth 2 is made a verbatim duplicate of the
+! T row, so the block is rank deficient and DGETRF reports a zero
+! pivot -> the pin-repair replaces the dependent equation with
+! x_j=0 and the solve still returns FLAG=T. Mirrors the E07 5d
+! charge-conservation collapse (checklist 01-Dec-2026).
+!
+      IF(CASE .EQ. 'deped')BA_ED(:,DI,2)=BA_T(:,DI,2)
 !
       STEQ=0.0_LDP
       CALL CMF_BLKBAND_V3(STEQ,POPS,'DIAG',FLAG,DI,NT,NION,NB,ND, &
