@@ -267,6 +267,19 @@
 	REAL(KIND=LDP) CN_T1,CN_UMIN,CN_UMAX,CN_ANORM,CN_RCOND
 	REAL(KIND=LDP), ALLOCATABLE :: CN_WORK(:)
 	INTEGER, ALLOCATABLE :: CN_IWORK(:)
+!
+! edited 01-Dec-2026 (checklist: DIAG singular-depth pin-repair):
+! storage for the in-place repair of a singular depth block.
+! C_MAT0/STEQ0 snapshot the equilibrated block so a zero DGETRF
+! pivot can be answered by pinning the unconstrained unknown
+! and refactoring; INDX reconstructs the original row index at
+! the permuted failure position; MAX_PIN_REP caps the pins per
+! depth so a broadly degenerate block still fails honestly.
+!
+	INTEGER NREPAIR,NPREP,N_NAN,JROW,ITMP,II
+	INTEGER, PARAMETER :: MAX_PIN_REP=8
+	INTEGER, ALLOCATABLE :: INDX(:)
+	REAL(KIND=LDP), ALLOCATABLE :: C_MAT0(:,:),STEQ0(:)
         INTEGER IOS,IFAIL
 	CHARACTER*10 DESC
 	LOGICAL ANONZERO,ENONZERO
@@ -912,13 +925,22 @@ C
 ! or back-substitution failed, and the routine returns FLAG=.FALSE.
 ! when any depth failed (previously FLAG stayed .TRUE. with a zeroed
 ! STEQ column, so ok=T could not certify a valid whole-grid solve).
+! edited 01-Dec-2026 (checklist: DIAG singular-depth pin-repair):
+! before the failed-depth contract applies, the block is repaired in
+! place -- non-finite rows are pinned and a singular trailing
+! submatrix gets one pinned unknown per DGETRF trip, the dependent
+! equation replaced by x_j=0. A repaired depth solved in a
+! restricted space, so it is reported but does not count NDFAIL.
 !
 	  FIRST_MATRIX=.TRUE.
 	  LAST_MATRIX=.FALSE.
 	  USE_PASSED_REP=.FALSE.
 	  NDFAIL=0
+	  NREPAIR=0
           ALLOCATE (C_MAT(N,N),STAT=IOS)
           ALLOCATE (RUB(N,N),STAT=IOS)
+          ALLOCATE (C_MAT0(N,N),STAT=IOS)
+          ALLOCATE (STEQ0(N),INDX(N),STAT=IOS)
           IF(IOS .NE. 0)THEN
             WRITE(LUER,*)'Error in CMF_BLKBAND'
             WRITE(LUER,*)'Unable to allocate C_MAT etc'
@@ -1023,6 +1045,41 @@ C
 ! lives in SOLVEBA_V13 as a post-solve correction/demand mask,
 ! which cannot perturb the factorisation. This block is inert.
 !
+! edited 01-Dec-2026 (checklist: DIAG singular-depth pin-repair):
+! a block holding non-finite entries can never factor -- LAPACK's
+! first tripwire in the warmtest_10d crash was DGECON's
+! illegal-ANORM INFO=-5 well past this point. Pin each garbage
+! equation row (diagonal 1, zero RHS -> that unknown's correction
+! is held at zero) so the surviving equations still solve; the
+! pin count is capped and a widely non-finite block keeps the
+! failed-depth contract. Not flag-gated: finite blocks are
+! untouched, and no healthy solve changes.
+!
+	    N_NAN=0
+	    DO I=1,N
+	      IF(ANY(.NOT.(ABS(C_MAT(I,1:N)) .LE. HUGE(1.0_LDP)))
+	1       .OR. .NOT.(ABS(STEQ(I,K)) .LE. HUGE(1.0_LDP)))THEN
+	        C_MAT(I,1:N)=0.0_LDP
+	        C_MAT(I,I)=1.0_LDP
+	        STEQ(I,K)=0.0_LDP
+	        N_NAN=N_NAN+1
+	        NREPAIR=NREPAIR+1
+	      END IF
+	    END DO
+	    IF(N_NAN .GT. 0)WRITE(LUER,'(A,I4,A,I4)')
+	1    ' CMF_BLKBAND: pinned',N_NAN,
+	2    ' non-finite rows at depth ',K
+	    IF(N_NAN .GT. MAX_PIN_REP)THEN
+	      DESC='NANBLK_DIAG'
+	      WRITE(LUER,*)'Error in CMF_BLKBAND_V3'
+	      WRITE(LUER,*)'Non-finite block at depth',K
+	      WRITE(LUER,*)'Setting fractional corrections to zero'
+	      WRITE(LUER,*)'rows=',N_NAN
+	      STEQ(:,K)=0.0_LDP
+	      NDFAIL=NDFAIL+1
+	      GOTO 500
+	    END IF
+!
 	    CALL TUNE(1,'DGEEQU')
 	    CALL DGEEQU(N,N,C_MAT,N,ROW_SF,COL_SF,
 	1               ROW_CND,COL_CND,MAX_VAL,IFAIL)
@@ -1063,6 +1120,27 @@ C
 ! on every factored depth so the reciprocal condition estimate
 ! exists as solve-contract evidence, not only as diagnostics.
 !
+!
+! edited 01-Dec-2026 (checklist: DIAG singular-depth pin-repair):
+! snapshot the equilibrated block, then retry DGETRF after pinning.
+! A zero pivot at column j means unknown j is unconstrained and the
+! dependent equation sits in the unprocessed trailing rows; the pin
+! replaces that equation (the row INDX(j) maps back to in the
+! pristine block) with x_j=0 and the factorisation is retried.
+! This is the depopulated-ion rank deficiency behind the E07 5d
+! it3 abort (charge-conservation row linearly dependent once the
+! Fe ladder collapsed at depth 5) -- x_j=0 is the correction the
+! null direction can honestly hold, and each pin is reported.
+! MAX_PIN_REP pins per depth, then the failed-depth contract
+! below applies unchanged. Not flag-gated: a nonsingular block
+! never enters the repair, so no healthy solve is altered.
+! CN_ANORM moves inside the loop so DGECON's 1-norm belongs to
+! the pinned block DGECON actually sees.
+!
+	    C_MAT0=C_MAT
+	    STEQ0=STEQ(1:N,K)
+	    NPREP=0
+ 480	    CONTINUE
 	    CN_ANORM=0.0_LDP
 	    DO JC=1,N
 	      CN_T1=SUM(ABS(C_MAT(:,JC)))
@@ -1072,6 +1150,29 @@ C
 	    CALL DGETRF(N,N,C_MAT,N,IPIVOT,IFAIL)
 	    CALL TUNE(2,'DGERTF')
 	    IF(IFAIL .NE. 0)THEN
+	      IF(NPREP .LT. MAX_PIN_REP)THEN
+	        NPREP=NPREP+1
+	        NREPAIR=NREPAIR+1
+	        DO II=1,N
+	          INDX(II)=II
+	        END DO
+	        DO II=1,IFAIL-1
+	          J=IPIVOT(II)
+	          ITMP=INDX(II)
+	          INDX(II)=INDX(J)
+	          INDX(J)=ITMP
+	        END DO
+	        JROW=INDX(IFAIL)
+	        C_MAT0(JROW,1:N)=0.0_LDP
+	        C_MAT0(JROW,IFAIL)=1.0_LDP
+	        STEQ0(JROW)=0.0_LDP
+	        C_MAT=C_MAT0
+	        STEQ(1:N,K)=STEQ0
+	        WRITE(LUER,'(A,I4,A,I4,A,I4)')
+	1       ' CMF_BLKBAND: pivot repair pinned x',IFAIL,
+	2       ' at row',JROW,' depth',K
+	        GOTO 480
+	      END IF
 	      DESC='DGETRF_DIAG'
 	      WRITE(LUER,*)'Error in CMF_BLKBAND_V3'
 	      WRITE(LUER,*)'Unable to get solution at depth',K
@@ -1160,7 +1261,15 @@ C
 	  IF(NDFAIL .GT. 0)WRITE(LUER,'(A,I6,A,I6)')
 	1   ' CMF_BLKBAND_V3: DIAG solve failed at',NDFAIL,
 	2   ' of',ND,' depths'
-          DEALLOCATE (C_MAT,RUB)
+!
+! edited 01-Dec-2026: pin-repaired unknowns are reported so the
+! restricted solves stay visible in OUTGEN without tripping the
+! failed-depth contract.
+!
+	  IF(NREPAIR .GT. 0)WRITE(LUER,'(A,I6,A)')
+	1   ' CMF_BLKBAND_V3: DIAG solve pin-repaired',NREPAIR,
+	2   ' unknown(s) across depths'
+          DEALLOCATE (C_MAT,C_MAT0,STEQ0,INDX,RUB)
 	  CALL WR2D_V2(STEQ_STORE,N,ND,'STEQ_ARRAY','*',L_TRUE,16)
 	  RETURN
 	END SUBROUTINE CMF_DIAG_SOLVE
