@@ -126,12 +126,19 @@
       outer ~160 of 313 depths, including depths 1-17 that feed
       the extrapolated outer-atmosphere opacities. The verbatim
       seed passed it-1 COMP_OBS; the flat-clamped seed does not.
-      Fix direction (not yet landed): do not write extended-region
-      values - truncate the proxy output at the rescaled old-grid
-      outer edge so CMFGEN's own extension handles outer depths,
-      or replicate the POPATOM-scaled extension in the proxy.
-      The other epochs' seed steps would inherit the fix.
-      Status: open; fix pending user decision on approach.
+      Fix landed (prepare_PROXY_POPULATIONS, untracked helper
+      package): build_continuation_species now sets r_write_max =
+      rescaled outer edge of the previous model's grid (same
+      inner-match scale regrid_log_dc applies), and write_in_file
+      omits depths beyond it - CMFGEN's own extension supplies the
+      outer region, identical to the verbatim path that passed
+      it-1. Regenerated 5d species files carry NDOLD=156 (R <=
+      4.12e15 cm) instead of 313 flat-clamped rows.
+      Third chain resubmitted: 13899951 (5d FINAL) -> 13899952
+      (OBS) -> seed/FINAL/OBS 13899960-13899971 for 10/15/20/30d;
+      the epoch seed slurms re-run the fixed proxy per hop.
+      Status: fix landed, chain queued; watch it-1 COMP_OBS pass
+      and the demand trajectory vs the old 1e37-1e57% plateau.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
