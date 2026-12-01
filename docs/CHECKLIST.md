@@ -50,8 +50,13 @@
       Status: FIX landed (commits 0b8b06ff source, db6a7599 driver,
       1b2a49de test) -- drv_cmf_diag deped passes (FLAG=T, pinned
       x6=0, other depths untouched), ok/badrow unchanged.
-      Resubmitted E07 chain 13898287-13898301 (seed 5d -> OBS 30d);
-      awaiting 5d FINAL past it3 for the exit criterion.
+      Production verdict (job 13898288, 01-Dec): the 5d FINAL
+      survived the fatal point -- pivot repairs fired at its 3, 4,
+      5 (ED row x192, depths 4/2/2, the same depopulated-ion
+      collapse) then cleared; its 6+ pin-free and pops demand
+      fell 1.1e41 -> 3.6e25. Crash point passed; convergence to
+      handoff still open. Resubmitted chain 13898287-13898301
+      (seed 5d -> OBS 30d).
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
