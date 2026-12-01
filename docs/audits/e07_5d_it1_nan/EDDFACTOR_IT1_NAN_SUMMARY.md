@@ -125,3 +125,40 @@ the same way before resubmission.
   field solve completed, run iterating through the LAMBDA warmup.
 - Seed-copy fix: `scripts/run_model_grid.py` commit `20b56260`.
 - Operating record: `docs/CHECKLIST.md` entry of 01-Dec-2026.
+
+## Follow-up: seed-spacing restructure (01-Dec-2026)
+
+After the EDDFACTOR fix the verbatim-seeded 5d run passed it1 but then
+sat in a bounded oscillation (control demand flipping 1e20-1e25 per
+iteration, outer-depth SkI spikes growing 1e58 -> 1e86 percent at
+depths 6-15) instead of contracting, and the job failed after 37 min.
+Root cause: the 0.7825d -> 5d seed hop is a x6.4 expansion - the donor
+inner boundary is 78,500 K versus 9,700 K at 5d, the atmosphere
+recombines in between, and the outer half of the 313-depth grid had no
+donor coverage at all (extrapolated seed). The CMFGEN manual
+(full_descr, "Continuing a SN sequence") recommends ~10% time steps;
+empirically x1.3-2 hops converge in this chain while x6.4 does not.
+
+Second scheduling defect: directory labels did not match hydro times.
+The config requested day 1.0 but no STELLA epoch exists near 1.0d, so
+the converter silently picked 0.7825d while the directory stayed
+"1.00days" (epoch_tolerance unset).
+
+Fixes:
+
+1. scripts/run_model_grid.py commit b11951c6: new
+   cmfgen_conversion.max_seed_time_ratio inserts real STELLA
+   stepping-stone epochs between requested days so no seed hop exceeds
+   the ratio; stones are full chain members (converted, converged,
+   produce spectra).
+2. config_resolved.yaml: snapshot day 1.0 replaced by the real epoch
+   1.226, epoch_tolerance 0.1, max_seed_time_ratio 2.0.
+3. Seed slurms now also delete any EDDFACTOR/EDDFACTOR_INFO already in
+   the target dir (stale or nonconverged state), not just avoid copying
+   the donor pair.
+
+Restructured chain submitted 01-Dec-2026 ~15:00:
+0.78d (converged, in legacy "1.00days" dir) -> 1.226d -> 2.528d -> 5d
+-> 10d -> 15d -> 20d -> 30d; every hop at most x2.06 in time.
+Job ids: 1.23d FINAL 13901332, 2.53d FINAL 13901335, 5d FINAL 13901338,
+then 10/15/20/30d 13901341/44/47/50, each with seed+OBS companions.
