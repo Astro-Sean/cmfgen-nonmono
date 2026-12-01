@@ -162,3 +162,40 @@ Restructured chain submitted 01-Dec-2026 ~15:00:
 -> 10d -> 15d -> 20d -> 30d; every hop at most x2.06 in time.
 Job ids: 1.23d FINAL 13901332, 2.53d FINAL 13901335, 5d FINAL 13901338,
 then 10/15/20/30d 13901341/44/47/50, each with seed+OBS companions.
+
+## Follow-up: seeding-path audit (01-Dec-2026)
+
+Audit of the epoch-to-epoch seed ingestion in CMFGEN
+(set_new_model_estimates.f -> subs/regrid_log_dc_v1.f), question:
+is verbatim snapshot feeding robust and optimized?
+
+Verdict: VERIFIED sound in mechanics. Key findings:
+
+1. The verbatim seed is NOT an index copy. With DC_METH=R,
+   REGRID_LOG_DC_V1 rescales the donor radius grid by the core-radius
+   ratio before interpolating in log(R). In homologous expansion the
+   core radius scales ~linearly with time, so this is effectively
+   velocity-space interpolation: donor material maps onto target
+   material at the same velocity, the correct coordinate.
+2. Outer uncovered depths are extended with frozen ionization scaled
+   by the atom-density ratio (constant-ionization extrapolation), not
+   left constant. The code itself warns this assumes ED proportional
+   to POP_ATOM and may break down with composition gradients - the
+   approximation lives exactly in the outer depths where the 5d
+   oscillation amplified (depths 6-15).
+3. The core-radius rescaling is approximate because the inner
+   boundary is tau-based (tau_es~100), not fixed-velocity, and the
+   photospheric velocity recedes with time. The distortion grows with
+   hop ratio - one more reason the x6.4 hop failed and x1.5-2 hops
+   are fine.
+4. prepare_VADAT regenerates SN_AGE/RSTAR/RMAX/VINF/mass per epoch
+   from the new hydro; T and ED come from USE_HYDRO, so the seed
+   supplies only departure coefficients. EDDFACTOR reuse on requeue
+   is safe (same-dir, same-grid). RVTJ is effectively unread in this
+   chain (SUB_GUESS_DC_V2 never fires; species set is constant).
+5. Correction of record: the seed_via_proxy comment claiming verbatim
+   seeds are depth-index copies was wrong. The proxy regrid is an
+   unvalidated alternative, not a fix for a defect that does not
+   exist. The wrong-regime ionization structure across large hops is
+   inherent and cannot be fixed by any copy-side machinery - the
+   spacing cap is the correct remedy.
