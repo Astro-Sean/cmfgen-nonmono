@@ -91,12 +91,22 @@
       T/ED/R headers (T=66846 K vs the verbatim copy's stale
       9734 K) and regridded DCs - physically consistent seed.
       Exit criterion: E07 chain resubmitted with CONTINUATION
-      seeds (5d FINAL 13898595; seeds 10/15/20/30d each run the
-      regrid) - 5d reaches the BA/JFNK handoff without the
+      seeds - 5d reaches the BA/JFNK handoff without the
       ten-iteration demand plateau, and the series completes
       OBS for each epoch. Note the Nov-29 converged states for
       10/15/20/30d were pruned from disk (OUTGEN logs only), so
       those epochs rerun CMFGEN rather than OBS-only.
+      Status: first resubmission (13898595) failed in 12 s --
+      SCR_READ_V2 opened the crashed run's leftover
+      SCRATCH/POINT1,POINT2,SCRTEMP checkpoint, restored
+      NITSF=13 and resumed the diverged it-13 trajectory,
+      hitting the same COMP_OBS NaN. The CONTINUATION *_IN
+      seed was never read. Run-procedure lesson: reseeding a
+      crashed dir requires clearing the SCRATCH checkpoint
+      (POINT1/POINT2/SCRTEMP/STEQ_VALS/BAMATPNT/ADIABAT_CHK)
+      so SCR_READ_V2 fails -> NITSF=0 -> NEWMOD path reads the
+      *_IN seed. Checkpoint files moved to 5.00days/.stale_ckpt/;
+      chain resubmitted 13898723-13898736.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
