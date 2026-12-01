@@ -168,6 +168,32 @@ def main():
         or "DIAG solve failed" in out,
     )
 
+    # DIAG singular-depth pin-repair (01-Dec-2026): 'deped' makes
+    # the ED row a verbatim duplicate of the T row at depth 2, so
+    # DGETRF's zero pivot triggers the repair -- the dependent
+    # equation is replaced by the pin x_j=0 and the depth still
+    # solves, so FLAG stays T and no depth is counted failed.
+    out = run(diag, "deped").stdout
+    rep.check(
+        "diag deped: pin-repaired depth returns FLAG=T",
+        "FLAG= T" in out,
+        out[-400:],
+    )
+    rep.check(
+        "diag deped: the pin is reported",
+        "pivot repair pinned x" in out,
+    )
+    rep.check(
+        "diag deped: no depth counted as failed",
+        "DIAG solve failed" not in out,
+    )
+    steq_lines = out.splitlines()[out.splitlines().index("STEQ") + 1 :][:2]
+    deped_vals = [float(x) for x in steq_lines[1].split()]
+    rep.check(
+        "diag deped: pinned unknown holds a zero correction",
+        any(v == 0.0 for v in deped_vals),
+    )
+
     return rep.summary()
 
 
