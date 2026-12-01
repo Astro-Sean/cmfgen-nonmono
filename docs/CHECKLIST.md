@@ -137,8 +137,40 @@
       Third chain resubmitted: 13899951 (5d FINAL) -> 13899952
       (OBS) -> seed/FINAL/OBS 13899960-13899971 for 10/15/20/30d;
       the epoch seed slurms re-run the fixed proxy per hop.
-      Status: fix landed, chain queued; watch it-1 COMP_OBS pass
-      and the demand trajectory vs the old 1e37-1e57% plateau.
+      Truncated-CONT resubmission (13899951) died identically at
+      it-1 - the flat-clamp hypothesis refuted as the sole cause.
+      ROOT CAUSE FOUND (01-Dec-2026, interactive-partition
+      bisection with the -O0 -check bounds exe_dbg binary routed
+      through a shadow cmfdist): the it-1 NaN tracked the presence
+      of EDDFACTOR + EDDFACTOR_INFO copied from the previous epoch
+      (1.23d: ND=120) into the 313-depth 5d dir. A/B with the
+      verbatim seed on the same binary: pair present -> it-1
+      NEW_IPLUS(1)=NaN at NEW_NU=200 every time (production and
+      debug binaries alike, CONTINUATION and verbatim seeds alike);
+      pair absent -> it-1 field solve passes and the run iterates
+      (production run 13900053 at it-16+, LAMBDA warmup, 80% conv).
+      Restoring the 1d RVTJ alone did not break it-1 (run reached
+      it-6); GAMMAS is write-only in the main path. Mechanism: the
+      FINAL slurm flips COMP_F to F whenever EDDFACTOR +
+      EDDFACTOR_INFO exist (intended for same-dir requeue reuse),
+      so a cross-epoch copy with a different grid layout seeds the
+      it-1 formal solve with misaligned Eddington factors. The
+      00:43 run passed it-1 because the dir then held a consistent
+      EDDFACTOR from the converged Nov-30 run; the 10:57 verbatim
+      reseed overwrote it with the 1.23d pair, and every cold
+      start after that died at it-1 regardless of seed content or
+      binary. Fix landed in the pipeline generator
+      (run_model_grid.py, commit 20b56260 on knop/wp4-store-ls):
+      the epoch seed copy no longer carries EDDFACTOR /
+      EDDFACTOR_INFO across epochs; COMP_F=T computes them fresh
+      on the new grid, correct for a cold start. Same-dir requeue
+      reuse is unaffected (the files stay in place there). Chain
+      resubmitted 13900547-13900559 anchored on the healthy 5d
+      run 13900053: OBS(5d) then seed/FINAL/OBS for 10/15/20/30d
+      with patched seed slurms. Note: the CONTINUATION regrid was
+      never independently convicted - its it-1 deaths were the
+      EDDFACTOR poison, so the proxy strategy remains a live
+      option for smoother epoch transitions.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
