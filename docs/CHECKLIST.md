@@ -47,6 +47,11 @@
       Exit criterion: dependent-row block solves with pin report;
       unrepairable/inconsistent blocks still fail honestly;
       E07 series resubmitted from 5d passes the crash point.
+      Status: FIX landed (commits 0b8b06ff source, db6a7599 driver,
+      1b2a49de test) -- drv_cmf_diag deped passes (FLAG=T, pinned
+      x6=0, other depths untouched), ok/badrow unchanged.
+      Resubmitted E07 chain 13898287-13898301 (seed 5d -> OBS 30d);
+      awaiting 5d FINAL past it3 for the exit criterion.
 
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
