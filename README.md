@@ -84,6 +84,17 @@ The observed-frame continuum rescue described below is enabled by default.
   LAMBDA calls are parked so their corrections stop churning the
   exit census; each parking is reported and bounded by
   `BA_QUAR_MAX`.
+- **Singular depth-block repair in the DIAG solve**
+  (`CMF_DIAG_SOLVE` in `cmfgen/new_main/subs/cmf_blkband_v3.f`):
+  under a rough warm-restart seed an ionisation ladder can
+  collapse at a boundary depth and leave the diagonal block
+  rank-deficient. Non-finite rows are pinned before
+  equilibration, and a zero pivot in the factorisation replaces
+  the dependent equation with a pinned zero correction and
+  retries, up to eight pins per depth. Repaired depths solve in
+  a restricted space and are reported to LUER rather than
+  counted as failures; blocks beyond the cap still fail under
+  the WP-7b solve contract.
 - **Staged solver handoff and exit gating**: a gated LAMBDA warmup
   hands off to the BA/JFNK step only when field-convergence gates
   pass, and the converged exit runs a multi-gate census
