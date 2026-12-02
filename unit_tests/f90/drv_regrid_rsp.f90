@@ -12,8 +12,14 @@
 ! stays strictly decreasing.
 !
 ! Input: argv(1) = donor species file written by the python test.
+!          argv(2) = mode: 'grad' target T gradient (default),
+!                    'iso' target T constant 1.5 matching the
+!                    isothermal donor fixture, so the correct RSP
+!                    temperature correction is exactly zero.
 ! Prints RESULT_OK when the call returns with all departure
 ! coefficients finite; aborts upstream never return here.
+! Also prints the level-2 log departure coefficients on one line
+! (tag DHEN_L2) so the python test can measure the correction.
 !
       PROGRAM DRV_REGRID_RSP
       USE SET_KIND_MODULE
@@ -26,10 +32,12 @@
       REAL(KIND=LDP) CHIBF,CHIFF,HDKT,TWOHCSQ
       COMMON/CONSTANTS/ CHIBF,CHIFF,HDKT,TWOHCSQ
       CHARACTER(LEN=256) FN
+      CHARACTER(LEN=16) MODE
       INTEGER I,J,LU_IN
       LOGICAL ALL_FINITE
 !
       CALL GETARG(1,FN)
+      CALL GETARG(2,MODE)
       LU_IN=15
 !
 ! CONSTANTS common: only HDKT enters the RSP temperature correction;
@@ -47,7 +55,11 @@
      &           (I-1.0_LDP)/(ND-1.0_LDP))
       END DO
       DO I=1,ND
-        T(I)=1.0_LDP+0.5_LDP*(I-1.0_LDP)/(ND-1.0_LDP)
+        IF(MODE .EQ. 'iso')THEN
+          T(I)=1.5_LDP
+        ELSE
+          T(I)=1.0_LDP+0.5_LDP*(I-1.0_LDP)/(ND-1.0_LDP)
+        END IF
         ED(I)=1.0E+13_LDP
         DI(I)=1.0E+14_LDP
         CLUMP_FAC(I)=1.0_LDP
@@ -75,4 +87,5 @@
       ELSE
         WRITE(6,'(A)')'RESULT_NAN'
       END IF
+      WRITE(6,'(A,50(1X,E14.6))')'DHEN_L2',(DHEN(2,J),J=1,ND)
       END PROGRAM DRV_REGRID_RSP
