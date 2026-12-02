@@ -8,6 +8,9 @@
 	USE SET_KIND_MODULE
 	IMPLICIT NONE
 !
+! Altered 02-Dec-2026 - RSP stretch is now an affine map in log R matching both
+!                           endpoints exactly; the upstream shift inverted grid
+!                           ordering for large epoch-to-epoch radius mismatches.
 ! Aletred 18-Nov-2023 - Fixed issue with TR option.
 ! Altered 21-Aug-2023 - Fixed issue with TR option and rounding.
 ! Altered 20-Aug-2022 - Error/warning messages improved for TR option.
@@ -255,11 +258,26 @@
 	  IF( ABS(R(1)-OLD_R(1)) .LT. 1.0E-10_LDP )THEN
 	    OLD_R(1)=R(1)
 	  ELSE
-	    T1=LOG(R(1)/OLD_R(1))/(OLD_R(1)/OLD_R(NDOLD)-1)
-	    DO I=2,NDOLD-1
-	      OLD_R(I)=OLD_R(I)*EXP(T1*(OLD_R(I)/OLD_R(1)-RONE))
+!
+! Bug fix (not flag gated; touches the RSP branch only, and RSP is
+! opt-in via DC_METH so the default path is unchanged). The upstream
+! multiplicative shift pinned the outer endpoint to R(1) while its
+! exponent vanishes near the boundary, so interior points barely
+! moved. For epoch-to-epoch regrids with a radius mismatch larger
+! than the first cell width the grid ordering inverted at the outer
+! boundary and LINPOP/LIN_INTERP stopped the run ("U values must be
+! strictly decreasing"). Replaced with an affine map in log R that
+! matches both endpoints exactly and is strictly monotonic for any
+! mismatch. The map only repositions the interpolation coordinate;
+! the departure coefficients themselves are unchanged.
+!
+	    T1=LOG(R(1)/R(ND))/LOG(OLD_R(1)/OLD_R(NDOLD))
+	    T2=LOG(R(ND))-T1*LOG(OLD_R(NDOLD))
+	    DO I=1,NDOLD
+	      OLD_R(I)=EXP(T1*LOG(OLD_R(I))+T2)
 	    END DO
 	    OLD_R(1)=R(1)
+	    OLD_R(NDOLD)=R(ND)
 	  END IF
 	  NX_ST=1; NX=ND
 	  OLD_X=LOG(OLD_R)
