@@ -304,6 +304,19 @@
 ! edited by Sean Brennan
 	INTEGER, SAVE :: FREQ_IDX_ITER=0
 !
+! KN_GRID_CHECKED (edited 02-Dec-2026): sweep-scoped gate for the
+! compression-set detector in FG_J_CMF_NONMONO_V1. V, R and
+! SIGMA_TRUE_IN cannot change inside a frequency sweep, so the set
+! can only change between sweeps; without the gate the detector
+! re-ran on every INIT re-entry (the ES-ALI passes on frequency 1
+! and each JFNK eval sweep) and every hysteresis creep step rebuilt
+! the whole ray grid. The flag sets on the first compression check
+! of a sweep and clears when a non-INIT NEW_FREQ call proves the
+! sweep moved past frequency 1. The R/V/SIGMA_TRUE drift checks are
+! not gated: they are the backstop for genuine structural change.
+!
+	LOGICAL, SAVE :: KN_GRID_CHECKED=.FALSE.
+!
 ! HAS_COMPRESSING: .TRUE. if any input SIGMA_TRUE_IN < -1 (compression zones).
 ! When .FALSE., the large (ND,NP,NCF) Gauss-Seidel intensity arrays are NOT
 ! allocated (saving up to ~40 GB for ND=300), and all points use the
@@ -3639,6 +3652,52 @@
 	RETURN
 	END
 !
+! KN_COMP_MASK_V1 (edited 02-Dec-2026): single source for the
+! compressing-depth membership map shared by the NEW_R_GRID
+! detector and the COMP_DEPTH_IDX rebuild in
+! FG_J_CMF_NONMONO_V1 [DO_NONMONO_KNOP and DO_SOB_FG_KNOP routes;
+! the default path never reaches this solver]. MASK(I) is the
+! padded membership the detector wants at depth I: the OR over
+! J in {I-1,I,I+1} of the raw candidacy REQ(J). REQ applies the
+! one-sided hysteresis deadband (COMP_SIG_HYST/COMP_V_HYST)
+! against OLD_MAP membership: a depth already in the set stays
+! required until SIGMA_TRUE rises above -1+COMP_SIG_HYST AND V
+! rises above COMP_V_HYST; a depth outside enters on the plain
+! SIGMA_TRUE < -1 / V < 0 test. OLD_MAP absent (first build)
+! reduces REQ to the strict test, reproducing the original
+! pad(strict) map exactly. Running detector and rebuild on this
+! one routine removes the boundary-cell disagreement that
+! rebuilt the ray grid ~20x per iteration and pinned
+! GS_SW_MAXCHG at 1.0 (checklists/knop_solver_fix.md).
+!
+	SUBROUTINE KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,MASK,OLD_MAP)
+	INTEGER, INTENT(IN) :: ND
+	REAL(KIND=LDP), INTENT(IN) :: SIGMA_TRUE_IN(ND),V(ND)
+	LOGICAL, INTENT(OUT) :: MASK(ND)
+	INTEGER, INTENT(IN), OPTIONAL :: OLD_MAP(ND)
+	LOGICAL :: REQ(ND)
+	LOGICAL :: L_IN_SET
+	INTEGER :: I,J
+	DO J=1,ND
+	  L_IN_SET=.FALSE.
+	  IF(PRESENT(OLD_MAP))THEN
+	    IF(OLD_MAP(J) .GT. 0)L_IN_SET=.TRUE.
+	  END IF
+	  IF(L_IN_SET)THEN
+	    REQ(J)=SIGMA_TRUE_IN(J) .LT. -1.0_LDP+COMP_SIG_HYST .OR.
+	1      V(J) .LT. COMP_V_HYST
+	  ELSE
+	    REQ(J)=SIGMA_TRUE_IN(J) .LT. -1.0_LDP .OR. V(J) .LT. 0.0_LDP
+	  END IF
+	END DO
+	DO I=1,ND
+	  MASK(I)=REQ(I)
+	  IF(I .GT. 1)MASK(I)=MASK(I) .OR. REQ(I-1)
+	  IF(I .LT. ND)MASK(I)=MASK(I) .OR. REQ(I+1)
+	END DO
+	RETURN
+	END
+!
 	END MODULE FG_J_CMF_NONMONO_MOD_V1
 !
 ! 
@@ -3801,8 +3860,31 @@
 	COMMON /FG_J_CMF_ERR/FG_ERR_ON_FREQ(N_ERR_MAX),
 	1                    FG_ERR_TYPE(N_ERR_MAX),FG_ERR_CNT
 	LOGICAL NEG_AV_VALUE
-	LOGICAL COMP_REQUIRED
-	LOGICAL L_IN_SET
+!
+! Compression-set rebuild state (edited 02-Dec-2026):
+!   KN_MASK_VALID     .TRUE. when KN_COMP_MASK holds the
+!                      hysteresis-aware desired membership snapshotted
+!                      before the teardown deallocates COMP_DEPTH_IDX.
+!   KN_STRUCTURAL_REBUILD .TRUE. when NEW_R_GRID was raised by the
+!                      R/VDOP/V/SIGMA_TRUE drift checks rather than the
+!                      compression-set check; the lagged GS store is
+!                      then cold-started as before (the depth-indexed
+!                      intensities belong to a different velocity
+!                      field).
+!   KN_REMAP_OK       .TRUE. when the pre-teardown snapshots needed
+!                      for the store remap were all captured.
+!   KN_COMP_MASK(ND)  desired padded membership from
+!                      KN_COMP_MASK_V1.
+!
+	LOGICAL KN_MASK_VALID
+	LOGICAL KN_STRUCTURAL_REBUILD
+	LOGICAL KN_REMAP_OK
+	LOGICAL KN_COMP_MASK(ND)
+	REAL(KIND=LDP), ALLOCATABLE :: KN_IP_OLD(:,:,:)
+	REAL(KIND=LDP), ALLOCATABLE :: KN_IM_OLD(:,:,:)
+	REAL(KIND=LDP), ALLOCATABLE :: KN_SP_OLD(:,:)
+	REAL(KIND=LDP), ALLOCATABLE :: KN_SM_OLD(:,:)
+	INTEGER, ALLOCATABLE :: KN_CIDX_OLD(:)
 !
 	INTEGER LUER,ERROR_LU
 	EXTERNAL ERROR_LU
@@ -4057,6 +4139,17 @@
 ! changd. This can only happen when INIT is TRUE.
 !
 	NEW_R_GRID=.FALSE.
+!
+! edited 02-Dec-2026: KN_GRID_CHECKED clears when a non-INIT
+! NEW_FREQ call arrives, i.e. the sweep has moved past frequency 1
+! and the next INIT belongs to a new sweep. KN_MASK_VALID,
+! KN_STRUCTURAL_REBUILD and KN_REMAP_OK are per-call state for the
+! compression-set snapshot/remap below.
+!
+	IF(.NOT. INIT .AND. NEW_FREQ)KN_GRID_CHECKED=.FALSE.
+	KN_MASK_VALID=.FALSE.
+	KN_STRUCTURAL_REBUILD=.FALSE.
+	KN_REMAP_OK=.FALSE.
 	IF(INIT .AND. .NOT. FIRST_TIME)THEN
 	  DO I=1,ND
 !
@@ -4069,6 +4162,7 @@
 	    IF(ABS(R(I)-R_EXT(ND_ADD+I)) .GT. 1.0E-8_LDP*
 	1      MAX(ABS(R(I)),ABS(R_EXT(ND_ADD+I)),1.0_LDP))THEN
 	      NEW_R_GRID=.TRUE.
+	      KN_STRUCTURAL_REBUILD=.TRUE.
 	      J=ERROR_LU()
 	      WRITE(J,*)'Warning: Updating RGRID in FG_J_CMF_NONMONO_V1'
 	      EXIT
@@ -4076,7 +4170,10 @@
 	  END DO
 	  IF(ABS(VDOP_FRAC-VDOP_FRAC_SAV) .GT.
 	1       1.0E-12_LDP*MAX(1.0_LDP,ABS(VDOP_FRAC))
-	1       .OR.  OLD_SOLUTION_OPTIONS .NE. SOLUTION_OPTIONS)NEW_R_GRID=.TRUE.
+	1       .OR.  OLD_SOLUTION_OPTIONS .NE. SOLUTION_OPTIONS)THEN
+	    NEW_R_GRID=.TRUE.
+	    KN_STRUCTURAL_REBUILD=.TRUE.
+	  END IF
 !
 ! V / SIGMA_TRUE fingerprints (05-Oct-2026). The build block copies
 ! V and SIGMA_TRUE_IN into the main-grid segment of V_EXT/SIGMA_EXT,
@@ -4096,6 +4193,7 @@
 	      IF(ABS(V(I)-V_EXT(ND_ADD+I)) .GT. 1.0E-6_LDP*
 	1        MAX(ABS(V(I)),ABS(V_EXT(ND_ADD+I)),1.0_LDP))THEN
 	        NEW_R_GRID=.TRUE.
+	        KN_STRUCTURAL_REBUILD=.TRUE.
 	        J=ERROR_LU()
 	        WRITE(J,'(A,I5,A,2ES16.8)')
 	1          'Warning: V drift at depth',I,
@@ -4107,6 +4205,7 @@
 	1        1.0E-6_LDP*MAX(ABS(SIGMA_TRUE_IN(I)),
 	2        ABS(SIGMA_EXT(ND_ADD+I)),1.0_LDP))THEN
 	        NEW_R_GRID=.TRUE.
+	        KN_STRUCTURAL_REBUILD=.TRUE.
 	        J=ERROR_LU()
 	        WRITE(J,'(A,I5,A,2ES16.8)')
 	1          'Warning: SIGMA_TRUE drift at depth',I,
@@ -4116,48 +4215,92 @@
 	      END IF
 	    END DO
 	  END IF
-	  IF(.NOT. NEW_R_GRID .AND. .NOT. KNOP_DIAG_NO_REGRID)THEN
-	    DO I=1,ND
-	      COMP_REQUIRED=.FALSE.
-	      DO J=MAX(1,I-1),MIN(ND,I+1)
+	  IF(.NOT. NEW_R_GRID .AND. .NOT. KNOP_DIAG_NO_REGRID .AND.
+	1    .NOT. KN_GRID_CHECKED)THEN
 !
-! edited 29-Sep-2026: one-sided deadband on the compression
-! set. Depths enter the set on the unchanged SIGMA_TRUE < -1 / V < 0
-! test, but a depth already inside the set (COMP_DEPTH_IDX(J) > 0)
-! leaves only on a decisive exit -- SIGMA_TRUE above -1+COMP_SIG_HYST
-! or V above +COMP_V_HYST. Without it, a depth sitting near sigma=-1
-! or V=0 flaps the set every time NG acceleration or a grid revision
-! perturbs V; each flap rebuilt the ray geometry and re-zeroed
-! I_P/I_M_DEPTH_NEXT, so the GS field could never mature.
+! edited 02-Dec-2026: the detector now asks KN_COMP_MASK_V1 for the
+! full desired padded membership map and compares it cell-by-cell
+! against COMP_DEPTH_IDX, replacing the inline hysteresis loop. The
+! rebuild below constructs the new map from the same routine via the
+! pre-teardown snapshot, so the two can no longer disagree on
+! boundary cells inside the hysteresis band. KN_GRID_CHECKED limits
+! the check to the first INIT of each sweep: V/R/SIGMA_TRUE cannot
+! change inside a sweep, so a per-INIT re-check could only ever
+! re-derive the same map (or, before this fix, re-fire the same
+! false-positive rebuild on every ES-ALI re-entry of frequency 1).
 !
-	        L_IN_SET=.FALSE.
-	        IF(ALLOCATED(COMP_DEPTH_IDX))THEN
-	          IF(COMP_DEPTH_IDX(J) .GT. 0)L_IN_SET=.TRUE.
-	        END IF
-	        IF(L_IN_SET)THEN
-	          IF(SIGMA_TRUE_IN(J) .LT. -1.0_LDP+COMP_SIG_HYST .OR.
-	1            V(J) .LT. COMP_V_HYST)COMP_REQUIRED=.TRUE.
-	        ELSE
-	          IF(SIGMA_TRUE_IN(J) .LT. -1.0_LDP .OR.
-	1            V(J) .LT. 0.0_LDP)COMP_REQUIRED=.TRUE.
-	        END IF
-	      END DO
-	      IF(ALLOCATED(COMP_DEPTH_IDX))THEN
-	        IF(COMP_REQUIRED .NEQV. (COMP_DEPTH_IDX(I) .GT. 0))THEN
+	    KN_GRID_CHECKED=.TRUE.
+	    IF(ALLOCATED(COMP_DEPTH_IDX))THEN
+	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
+	1        COMP_DEPTH_IDX)
+	      DO I=1,ND
+	        IF(KN_COMP_MASK(I) .NEQV. (COMP_DEPTH_IDX(I) .GT. 0))THEN
 	          NEW_R_GRID=.TRUE.
 	          J=ERROR_LU()
-	          WRITE(J,'(A,I6,A)')'FG_J_CMF_NONMONO_V1: compression'//
-	1            ' set changed at depth',I,' -- rebuilding ray grid'
+	          WRITE(J,'(A,I6,A,2ES16.8)')
+	1            'FG_J_CMF_NONMONO_V1: compression set'//
+	2            ' changed at depth',I,
+	3            ' -- rebuilding ray grid (sigma,V)=',
+	4            SIGMA_TRUE_IN(I),V(I)
 	          EXIT
 	        END IF
-	      ELSE IF(COMP_REQUIRED)THEN
+	      END DO
+	    ELSE
+	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
+	      IF(ANY(KN_COMP_MASK))THEN
 	        NEW_R_GRID=.TRUE.
 	        J=ERROR_LU()
-	        WRITE(J,'(A)')'FG_J_CMF_NONMONO_V1: compression set'//
-	1          ' appeared -- rebuilding ray grid'
-	        EXIT
+	        WRITE(J,'(A,I6)')'FG_J_CMF_NONMONO_V1: compression set'//
+	1          ' appeared -- rebuilding ray grid; members=',
+	2          COUNT(KN_COMP_MASK)
 	      END IF
-	    END DO
+	    END IF
+	  END IF
+	END IF
+!
+! edited 02-Dec-2026: snapshot the hysteresis-aware compression mask
+! and (for compression-set-only rebuilds) the lagged GS store BEFORE
+! the teardown below deallocates COMP_DEPTH_IDX and
+! I_P/I_M_DEPTH_NEXT. The rebuild constructs the new map from the
+! same KN_COMP_MASK_V1 routine the detector just used; building it
+! from the strict predicate instead is what made the two disagree
+! on band-edge cells and churn the grid every call. KN_STRUCTURAL_
+! REBUILD stays .FALSE. only when the compression-set check alone
+! raised NEW_R_GRID, so the store remap never carries intensities
+! computed on a different R/V/SIGMA field.
+!
+	IF(NEW_R_GRID .AND. ALLOCATED(R_EXT))THEN
+	  KN_MASK_VALID=.TRUE.
+	  IF(ALLOCATED(COMP_DEPTH_IDX))THEN
+	    CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
+	1      COMP_DEPTH_IDX)
+	  ELSE
+	    CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
+	  END IF
+	  IF(.NOT. KN_STRUCTURAL_REBUILD .AND.
+	1    ALLOCATED(I_P_DEPTH_NEXT) .AND.
+	2    ALLOCATED(I_M_DEPTH_NEXT) .AND.
+	3    ALLOCATED(SNP_P) .AND. ALLOCATED(SNP_M) .AND.
+	4    ALLOCATED(COMP_DEPTH_IDX))THEN
+	    ALLOCATE(KN_IP_OLD,SOURCE=I_P_DEPTH_NEXT,STAT=IOS)
+	    IF(IOS .EQ. 0)ALLOCATE(KN_IM_OLD,SOURCE=I_M_DEPTH_NEXT,
+	1      STAT=IOS)
+	    IF(IOS .EQ. 0)ALLOCATE(KN_SP_OLD,SOURCE=SNP_P,STAT=IOS)
+	    IF(IOS .EQ. 0)ALLOCATE(KN_SM_OLD,SOURCE=SNP_M,STAT=IOS)
+	    IF(IOS .EQ. 0)THEN
+	      ALLOCATE(KN_CIDX_OLD(ND),STAT=IOS)
+	      IF(IOS .EQ. 0)KN_CIDX_OLD=COMP_DEPTH_IDX
+	    END IF
+	    KN_REMAP_OK=ALLOCATED(KN_IP_OLD) .AND. ALLOCATED(KN_IM_OLD)
+	1      .AND. ALLOCATED(KN_SP_OLD) .AND. ALLOCATED(KN_SM_OLD)
+	2      .AND. ALLOCATED(KN_CIDX_OLD)
+	    IF(.NOT. KN_REMAP_OK)THEN
+	      IF(ALLOCATED(KN_IP_OLD))DEALLOCATE(KN_IP_OLD)
+	      IF(ALLOCATED(KN_IM_OLD))DEALLOCATE(KN_IM_OLD)
+	      IF(ALLOCATED(KN_SP_OLD))DEALLOCATE(KN_SP_OLD)
+	      IF(ALLOCATED(KN_SM_OLD))DEALLOCATE(KN_SM_OLD)
+	      IF(ALLOCATED(KN_CIDX_OLD))DEALLOCATE(KN_CIDX_OLD)
+	    END IF
 	  END IF
 	END IF
 	
@@ -4778,8 +4921,20 @@
 ! GAM=(V/R)(1+sigma*mu^2): V<0 makes GAM<0 at every mu regardless of
 ! sigma, so backflow cells need the same GS store as sigma<-1 cells.
 !
-	    HAS_COMPRESSING=ANY(SIGMA_TRUE_IN(1:ND) .LT. -1.0_LDP) .OR.
-	1                    ANY(V(1:ND) .LT. 0.0_LDP)
+! edited 02-Dec-2026: the membership map now comes from
+! KN_COMP_MASK_V1, the same routine the NEW_R_GRID detector uses.
+! On a rebuild KN_MASK_VALID carries the pre-teardown snapshot
+! (hysteresis-aware, built against the outgoing COMP_DEPTH_IDX);
+! on a first build the routine runs with no OLD_MAP and reduces to
+! the original strict pad(strict) map, so the default construction
+! is bit-identical to before. The mask already includes the
+! one-cell padding the old code applied around each strict point.
+!
+	    IF(.NOT. KN_MASK_VALID)THEN
+	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
+	    END IF
+	    KN_MASK_VALID=.FALSE.
+	    HAS_COMPRESSING=ANY(KN_COMP_MASK(1:ND))
 	    N_COMP=0
 	    IF(HAS_COMPRESSING)THEN
 	      ALLOCATE(COMP_DEPTH_IDX(ND),STAT=IOS)
@@ -4789,13 +4944,7 @@
 	      END IF
 	      COMP_DEPTH_IDX=0
 	      DO I=1,ND
-	        IF(SIGMA_TRUE_IN(I) .LT. -1.0_LDP .OR.
-	1          V(I) .LT. 0.0_LDP)THEN
-	          COMP_DEPTH_IDX(MAX(1,I-1):MIN(ND,I+1))=1
-	        END IF
-	      END DO
-	      DO I=1,ND
-	        IF(COMP_DEPTH_IDX(I) .GT. 0)THEN
+	        IF(KN_COMP_MASK(I))THEN
 	          N_COMP=N_COMP+1
 	          COMP_DEPTH_IDX(I)=N_COMP
 	        END IF
@@ -4906,6 +5055,44 @@
 	      CALL RESTORE_FG_INEXT_OBS(R,V,SIGMA,ND,NP,GS_NU_OBS,NCF_IN)
 	    ELSE
 	      CALL RESTORE_FG_INEXT_GS(R,V,SIGMA,ND,NP,NCF_IN)
+	    END IF
+!
+! edited 02-Dec-2026: carry the lagged GS store across a
+! compression-set-only rebuild instead of cold-starting it.
+! KN_REMAP_OK is set only when NEW_R_GRID came from the
+! compression-set check alone (R/V/SIGMA_TRUE/VDOP untouched),
+! so the ray geometry and depth grid are identical and the stored
+! intensities remain the correct lagged state -- only the sparse
+! depth indexing changed. Each surviving member depth K receives
+! the old store slot KN_CIDX_OLD(K); depths that newly entered the
+! set stay zeroed and rebuild through the normal sweeps. This runs
+! AFTER RESTORE_FG_INEXT_GS on purpose: that routine zeroes
+! I_P/I_M_DEPTH_NEXT whenever its COMP_DEPTH_IDX fingerprint
+! rejects the checkpoint, which is exactly the set-change case
+! this remap covers; when the fingerprint does pass the maps are
+! identical and the copy is a self-assignment no-op. Without this
+! every genuine rebuild re-zeroed the field and pinned
+! GS_SW_MAXCHG at 1.0 until the store re-matured.
+!
+	    IF(KN_REMAP_OK)THEN
+	      IF(ALLOCATED(I_P_DEPTH_NEXT))THEN
+	        DO I=1,ND
+	          IF(COMP_DEPTH_IDX(I) .GT. 0 .AND.
+	1          KN_CIDX_OLD(I) .GT. 0)THEN
+	            I_P_DEPTH_NEXT(COMP_DEPTH_IDX(I),:,:)=
+	1          KN_IP_OLD(KN_CIDX_OLD(I),:,:)
+	            I_M_DEPTH_NEXT(COMP_DEPTH_IDX(I),:,:)=
+	1          KN_IM_OLD(KN_CIDX_OLD(I),:,:)
+	            SNP_P(COMP_DEPTH_IDX(I),:)=
+	1          KN_SP_OLD(KN_CIDX_OLD(I),:)
+	            SNP_M(COMP_DEPTH_IDX(I),:)=
+	1          KN_SM_OLD(KN_CIDX_OLD(I),:)
+	          END IF
+	        END DO
+	      END IF
+	      DEALLOCATE(KN_IP_OLD,KN_IM_OLD,KN_SP_OLD,KN_SM_OLD,
+	1      KN_CIDX_OLD)
+	      KN_REMAP_OK=.FALSE.
 	    END IF
 !
 	  END IF
