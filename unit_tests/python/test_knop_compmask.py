@@ -7,9 +7,12 @@ Before the fix the detector used hysteresis while the rebuild
 used the strict predicate plus one-cell padding, so a boundary
 cell inside the sigma band (-1 < sigma < -0.98) made the two
 disagree on every call and rebuilt the ray grid ~20x per outer
-iteration. The driver reproduces that profile and asserts the
-new pairing reaches a fixed point while the legacy pairing
-does not.
+iteration. A second defect (found on the gfix arm, 02-Dec-2026)
+fed the PADDED mask back as the hysteresis state, so with
+V < COMP_V_HYST every fringe cell was retained unconditionally
+and the set crept one cell per sweep. The driver reproduces
+both mechanisms: the unified CORE-state mask must reach a fixed
+point while the padded-feedback pairing keeps growing.
 """
 
 import sys
@@ -68,47 +71,48 @@ def main():
         parts = l.split()
         if len(parts) == 2:
             vals[parts[0]] = parts[1]
-        elif len(parts) == 3:
-            vals[parts[0]] = (parts[1], parts[2])
 
-    # A1: no OLD_MAP -> mask equals pad(strict predicate) exactly.
+    # A1: no CORE -> mask equals pad(strict predicate) exactly.
     rep.check("A1 first-build mask == pad(strict)",
               vals.get("A1_NDIFF") == "0", f"A1_NDIFF={vals.get('A1_NDIFF')}")
 
-    # A2: hysteresis detector disagrees with strict rebuild map
-    # (the pre-fix oscillation seed).
-    rep.check("A2 detector vs strict rebuild disagree",
-              vals.get("A2_NDIFF") not in (None, "0"),
-              f"A2_NDIFF={vals.get('A2_NDIFF')}")
+    # A2: padded fringe cell 113 must not be promoted into CORE;
+    # the padded mask is {109..113} but candidacy stays {110..112}.
+    rep.check("A2 padded mask on core state",
+              vals.get("A2_NDIFF") == "0", f"A2_NDIFF={vals.get('A2_NDIFF')}")
+    rep.check("A2 core stays unpadded",
+              vals.get("A2_NCORE") == "3", f"A2_NCORE={vals.get('A2_NCORE')}")
 
-    # A3: iterating member <- mask(member) reaches a fixed point.
-    nit, conv = vals.get("A3_NIT", (None, None))
-    rep.check("A3 mask iteration converges",
-              conv == "T" and nit is not None and int(nit) < 50,
-              f"A3_NIT={nit} conv={conv}")
+    # A3: persistent CORE reaches a fixed point on the first
+    # re-check (no growth, no oscillation).
+    rep.check("A3 mask fixed point",
+              vals.get("A3_NIT") == "1" and vals.get("A3_NMISM") == "0",
+              f"A3_NIT={vals.get('A3_NIT')} A3_NMISM={vals.get('A3_NMISM')}")
 
-    # A4: legacy strict-rebuild pairing never converges - every
-    # detector pass still disagrees.
-    nmism5 = vals.get("A4_NMIS5")
-    rep.check("A4 legacy pairing stays divergent",
-              nmism5 is not None and int(nmism5) > 0,
-              f"A4_NMIS5={nmism5}")
+    # A4: padded-feedback simulation must keep growing (the
+    # production creep mechanism), proving the test can see it.
+    grow = int(vals.get("A4_GROW", "0"))
+    rep.check("A4 padded feedback creeps",
+              grow > 0, f"A4_GROW={vals.get('A4_GROW')}")
 
     # B1: V<0 backflow cell is compressing on the strict test.
     rep.check("B1 backflow strict mask",
               vals.get("B1_NDIFF") == "0",
               f"B1_NDIFF={vals.get('B1_NDIFF')}")
 
-    # B2: member with 0 < V < 1e5 stays required via V hysteresis.
-    rep.check("B2 V-band member retained",
+    # B2: member with 0 < V < 1e5 stays required via V hysteresis;
+    # a non-member with identical V stays out (one-sided).
+    rep.check("B2 V-band member retained, non-member excluded",
               vals.get("B2_NDIFF") == "0",
               f"B2_NDIFF={vals.get('B2_NDIFF')}")
 
-    # C: empty compression -> empty mask, stable under iteration.
+    # C: empty compression -> empty mask and empty core, stable.
     rep.check("C1 empty mask", vals.get("C1_NMEM") == "0",
               f"C1_NMEM={vals.get('C1_NMEM')}")
-    rep.check("C2 empty mask with map", vals.get("C2_NMEM") == "0",
+    rep.check("C2 empty mask with core", vals.get("C2_NMEM") == "0",
               f"C2_NMEM={vals.get('C2_NMEM')}")
+    rep.check("C2 empty core", vals.get("C2_NCORE") == "0",
+              f"C2_NCORE={vals.get('C2_NCORE')}")
 
     return rep.summary()
 
