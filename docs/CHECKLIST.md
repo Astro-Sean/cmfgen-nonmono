@@ -59,6 +59,24 @@
       including a padded-feedback creep regression (mask grows
       +8 cells/5 passes under the old pairing, fixed point under
       CORE). Resubmitted as job 13917028 (OBS 13917029).
+      Update (02-Dec-2026, late evening): arm 13917028 validates
+      the fix. Zero "compression set changed" rebuilds across 15+
+      iterations (vs 5184 in job 13902261, vs 7-with-creep in arm
+      1); `compressing points= 6 of ND= 120` stable every sweep.
+      fg_swd decayed 1.0 -> 0.378 at it2 (below GS_UNSAFE_TOL=0.5)
+      -> 0.035 by it15, below GS_MATURE_TOL=0.05 since ~it10;
+      fg_rfdel 0.44 -> 0.018; all GS_MAX_ALL channels under tol,
+      N_MATURE >= GS_REL_STABLE=2, frozen=F/held=F since it2.
+      MAXCH_APP (=MAXCH_CTRL under KNOP) below LAM_EXIT=50 for 8
+      consecutive its (47.7 -> 16.7); conv exit 60% -> 80% with
+      f-cap-exits and lam-field-not-ready gates cleared; only
+      `lambda-state ex_maxch>=eps` remains. The LAMBDA->BA
+      handoff had not fired by it15 -- the hold is upstream
+      warmup gating (JFNK_GATE_REC "LAMBDA-designated
+      iteration"), not the ray-grid defect; job continues.
+      Verdict on the defect under repair: FIXED and validated;
+      rebuild churn eliminated, GS field reaches and holds the
+      mature-tolerance regime for the first time on this deck.
 
 - [~] DIAG singular-depth pin-repair (01-Dec-2026, user-directed;
       serves Pillar 5 DIAG/TRIDIAG robustness and the SOB+LAM_ES
