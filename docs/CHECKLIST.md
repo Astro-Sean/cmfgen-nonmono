@@ -220,6 +220,47 @@
       EDDFACTOR poison, so the proxy strategy remains a live
       option for smoother epoch transitions.
 
+- [~] E07 5d depopulated-ion whole-block pin repair (02-Dec-2026,
+      serves the same 5d FINAL unblock as the pin-repair and
+      seed-regrid items above).
+      Trigger: 5d FINAL kept dying `NANBLK_DIAG` in
+      CMF_DIAG_SOLVE - "DIAG solve failed at 2 of 120 depths"
+      with non-finite C_MAT/STEQ rows.
+      Diagnosis (jobs 13915418, 13916115): the non-finite rows
+      are NaN rate coefficients arriving as a whole depopulated
+      ion's contiguous equation block - rows 172-187 = all 16
+      FeIII superlevels at depths 73/74 (STEQ_LINKS map), with
+      recurring rows 172/181 and coupling columns 171 (last
+      FeII level) and 192/193 (ionization/conservation eqs).
+      The entries are NaN (0/0 in rate assembly), not Inf; the
+      saved SCRTEMP populations scan clean, so the NaN is
+      generated fresh each solve from finite-but-depopulated
+      state. MAX_PIN_REP=8 was sized for scattered singular
+      rows and aborted a single-ion collapse.
+      Fix (commit 5da1289f): the pin cap is now MAX(8,N/4) - a
+      depopulated ion is always a minority of a depth's
+      equations, while a mostly non-finite block still fails
+      honestly; diagnostic print trimmed to a compact row-index
+      list. Verified on job 13916115: survived the it43 FeIII
+      crash point and iterated to it53, pin-repairing whole
+      FeIII/FeII blocks (180 -> 1115 unknowns across depths).
+      Verdict: PASS WITH LIMITATIONS - the solver repair is
+      correct and honest, but it cannot cure the diverged
+      restart state. By it53 non-finite rows had spread to
+      nearly every depth (3-120) and a 29-row FeII block at
+      depth 120 exceeded N/4 -> honest NANBLK_DIAG exit (job
+      ended exit 6:0, not requeued). The 5d restart chain has
+      been diverging since the 01-Dec reseeding/bisection
+      experiments; the epoch itself converged cleanly Nov-30
+      (it639, .bisect/OUTGEN_pre_bisect) from the same verbatim
+      2.53d seed now in place. Recovery path: fresh FINAL
+      restart from the converged 2.53d *_IN seed with the
+      SCRATCH checkpoint cleared (the documented
+      SCR_READ_V2/NITSF=0 procedure), letting the N/4 repair
+      absorb localized collapses en route to convergence.
+      BA_SYM_PIN (WP-7c, default F) remains an untested-on-model
+      alternative for floor-pinned levels; not armed here.
+
 - [x] DO_ES_ALI=F isolation arm on the USE_LAM_ES=F route -
       verdict recorded, jobs cancelled (27-Nov-2026).
       Question (use_lam_es_eq_f.md isolation arm): does removing
