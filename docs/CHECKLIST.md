@@ -1,5 +1,39 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] Active KNOP runtime investigation (02-Dec-2026, user-directed;
+      serves Pillar 3 formal transfer with `USE_LAM_ES=T`,
+      `SOL_METH=DIAG`, plus the optional Pillar 4 JFNK gate).
+      Target: the live 10-day SN_A E07 KNOP run, job 13902261.
+      Question: what keeps the model in slow LAMBDA/GS iterations,
+      and is the time spent in normal formal sweeps or repeated ray
+      grid rebuilds?
+      Evidence plan: read live OUTGEN, ITER_HISTORY/ITER_LEDGER,
+      TIMING, VADAT, job accounting, executable provenance, and the
+      matching Knop rebuild and GS/JFNK gate paths. Do not submit a
+      comparison run or alter the live job.
+      Verdict (02-Dec-2026): the run is still advancing at iteration
+      259, but the GS field maturity gate has held for 253 iterations.
+      Raw population max correction fell from 1.0E+7% at it1 to
+      0.730% at it259; the applied correction was 0.737%. Each recent
+      iteration takes about 175 s; radiation transfer and its refresh
+      take about 167 s together. The active
+      `DO_KNOP_REFRESH` call runs once per iteration. A literal search
+      for `FG_KNOP_REFRESH` did not count successful calls.
+      The live log has 5184 compression-set rebuilds, all reported at
+      depth 114, and no radius, velocity, or sigma drift warnings.
+      Each recent sweep reports `GS_SW_MAXCHG=1.0`. Since the maturity
+      gate includes that metric and `GS_UNSAFE_TOL=0.5`, it stays
+      immature, blocks the LAMBDA handoff, and defers JFNK. The source
+      check uses hysteresis for existing compression points, while
+      ray-grid construction rebuilds a strict threshold map. This
+      mismatch is the leading cause of the repeated resets; the exact
+      sigma at depth 114 was not logged separately.
+      Decision: defer a source fix until a focused production-object
+      test checks that the topology check and rebuild agree on a fixed
+      profile. No code or config change, comparison run, or job
+      cancellation was made. The live job remains active.
+      Audit: `docs/audits/ACTIVE_KNOP_RUNTIME_2026-12-02.md`.
+
 - [~] DIAG singular-depth pin-repair (01-Dec-2026, user-directed;
       serves Pillar 5 DIAG/TRIDIAG robustness and the SOB+LAM_ES
       production route's warm-restart epoch chains).
