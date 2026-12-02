@@ -167,6 +167,8 @@ COVERAGE = {
         UT + "test_comp_obs_v3_retain.py"]),
     "subs/lin_interp.f": ("exec", [
         UT + "test_interp_guards.py"]),
+    "subs/regrid_log_dc_v1.f": ("exec", [
+        UT + "test_regrid_rsp.py"]),
     "subs/mon_interp.f": ("exec", [
         UT + "test_interp_guards.py"]),
     "subs/mon_interp_fast.f": ("exec", [
@@ -406,6 +408,8 @@ COVERAGE = {
     "pgplt/Makefile": ("exempt", "build system; make all must stay clean"),
     "plane/Makefile": ("exempt", "build system; make all must stay clean"),
     "subs/Makefile": ("exempt", "build system; make all must stay clean"),
+    "subs/two/Makefile": ("exempt",
+        "build system; make all must stay clean"),
 }
 
 
