@@ -33,6 +33,20 @@
       profile. No code or config change, comparison run, or job
       cancellation was made. The live job remains active.
       Audit: `docs/audits/ACTIVE_KNOP_RUNTIME_2026-12-02.md`.
+      Update (02-Dec-2026, later): job 13902261 has since FAILED
+      (17 h wall). The deferred fix then landed per
+      `checklists/knop_solver_fix.md`: `KN_COMP_MASK_V1` is the
+      single hysteresis-aware membership source for the detector,
+      the pre-teardown snapshot and the `COMP_DEPTH_IDX` rebuild;
+      the check is gated to the first INIT of each sweep
+      (`KN_GRID_CHECKED`); and compression-set-only rebuilds remap
+      the lagged `I_P/I_M_DEPTH_NEXT`+`SNP` store by depth identity
+      after `RESTORE_FG_INEXT_GS` (which zeroes it on fingerprint
+      reject). Commits f1c43beb..a4eac4f5 on origin/main;
+      `test_knop_compmask.py` 8/8 reproduces the oscillation
+      offline and proves fixed-point convergence. Validation arm
+      `SN_A_s12_H10_Ni10_E07_KNOP_gfix` (identical deck, job
+      13915873) submitted to test rebuild count and GS maturity.
 
 - [~] DIAG singular-depth pin-repair (01-Dec-2026, user-directed;
       serves Pillar 5 DIAG/TRIDIAG robustness and the SOB+LAM_ES
