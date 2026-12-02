@@ -2,9 +2,11 @@
 ! Exercises the shared hysteresis-aware mask used by the
 ! NEW_R_GRID detector and the COMP_DEPTH_IDX rebuild in
 ! FG_J_CMF_NONMONO_V1. Prints KEY=value lines for the python
-! harness. The profiles reproduce the depth-114 grid-churn
-! mechanism: a compressing core whose padded edge cell sits in
-! the sigma hysteresis band (-1 < sigma < -0.98).
+! harness. Case A reproduces the 02-Dec-2026 grid-creep defect:
+! with V below COMP_V_HYST the retention test never fails, so
+! feeding the PADDED mask back as the hysteresis state promotes
+! one fringe cell per iteration; the unpadded CORE state must
+! instead reach a fixed point immediately.
 !
       PROGRAM DRV_KNOP_COMPMASK
       USE SET_KIND_MODULE
@@ -12,86 +14,82 @@
       IMPLICIT NONE
       INTEGER, PARAMETER :: ND=200
       REAL(KIND=LDP) :: SIG(ND),V(ND)
-      INTEGER :: MAP(ND),K,NIT,NMISM
-      LOGICAL :: MASK(ND),MASKD(ND),MCONV,L_IN
+      LOGICAL :: MASK(ND),CORE(ND),MASKP(ND)
+      INTEGER :: K,NIT,NMISM,NMEM0,NMEM5
 !
-! Case A: compressing core at 110-112 (sigma=-1.5), gap cell 113
-! (sigma=-0.99, inside the band), clean cell 114 (sigma=-0.5).
+! Case A: production-like creep profile. Compressing core at
+! 110-112 (sigma=-1.5), band cell 113 (sigma=-0.99, inside the
+! -1..-0.98 hysteresis gap), clean cells elsewhere (sigma=-0.5).
+! V=5E3 everywhere: below COMP_V_HYST=1e5, so under padded
+! feedback every member is retained unconditionally -- exactly
+! the SN_A_s12_H10_Ni10_E07_KNOP_gfix regime where the mask
+! crept one cell per sweep (depths 114->108).
 !
-      SIG=0.0_LDP; V=1.0E9_LDP
+      SIG=0.0_LDP; V=5.0E3_LDP
       SIG(110:112)=-1.5_LDP
       SIG(113)=-0.99_LDP
-      SIG(114)=-0.5_LDP
+      DO K=1,ND
+        IF(K .LT. 110 .OR. K .GT. 113)SIG(K)=-0.5_LDP
+      END DO
 !
-! A1: first build (no OLD_MAP) must equal pad(strict predicate).
+! A1: first build (no CORE) must equal pad(strict predicate).
 !
       CALL KN_COMP_MASK_V1(ND,SIG,V,MASK)
-      MAP=0
-      DO K=1,ND
-        IF(SIG(K) .LT. -1.0_LDP .OR. V(K) .LT. 0.0_LDP) &
-          MAP(MAX(1,K-1):MIN(ND,K+1))=1
-      END DO
       NMISM=0
       DO K=1,ND
-        IF(MASK(K) .NEQV. (MAP(K) .GT. 0))NMISM=NMISM+1
+        IF(MASK(K) .NEQV. ((K .GE. 109 .AND. K .LE. 113)))NMISM=NMISM+1
       END DO
       PRINT '(A,I6)','A1_NDIFF',NMISM
 !
-! A2: detector desired map vs the strict rebuild map on the
-! strict-padded membership. The gap cell 113 is a padded member
-! with sigma=-0.99, so hysteresis keeps it required and the
-! desired map reaches one cell further (114) than the strict
-! rebuild produces. This is the disagreement that fired
-! NEW_R_GRID every call before the fix.
+! A2: with CORE = strict candidacy {110,111,112}, one call must
+! produce the padded mask {109..113} while CORE stays the
+! unpadded core: fringe cell 113 is padding, not candidacy, so
+! it must NOT be promoted (CORE(113)=F, COUNT(CORE)=3).
 !
-      CALL KN_COMP_MASK_V1(ND,SIG,V,MASKD,MAP)
+      CORE=.FALSE.; CORE(110:112)=.TRUE.
+      CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,CORE)
       NMISM=0
       DO K=1,ND
-        IF(MASKD(K) .NEQV. (MAP(K) .GT. 0))NMISM=NMISM+1
+        IF(MASK(K) .NEQV. ((K .GE. 109 .AND. K .LE. 113)))NMISM=NMISM+1
       END DO
       PRINT '(A,I6)','A2_NDIFF',NMISM
+      PRINT '(A,I6)','A2_NCORE',COUNT(CORE)
 !
-! A3: iterating member <- mask(member) must reach a fixed point
-! (the rebuild now builds exactly what the detector wants).
+! A3: iterating with the persistent CORE must be a fixed point
+! on the first re-check: the mask cannot grow because fringe
+! cells re-qualify on the strict test alone.
 !
       NIT=0
-      MCONV=.FALSE.
-      DO K=1,ND
-        IF(MASKD(K))THEN
-          MAP(K)=1
-        ELSE
-          MAP(K)=0
-        END IF
-      END DO
-      DO WHILE(.NOT. MCONV .AND. NIT .LT. 50)
-        CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,MAP)
+      NMISM=1
+      DO WHILE(NMISM .GT. 0 .AND. NIT .LT. 50)
+        MASKP=MASK
+        CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,CORE)
         NMISM=0
         DO K=1,ND
-          IF(MASK(K) .NEQV. (MAP(K) .GT. 0))NMISM=NMISM+1
-          MAP(K)=MERGE(1,0,MASK(K))
+          IF(MASK(K) .NEQV. MASKP(K))NMISM=NMISM+1
         END DO
         NIT=NIT+1
-        IF(NMISM .EQ. 0)MCONV=.TRUE.
       END DO
-      PRINT '(A,I6,L2)','A3_NIT',NIT,MCONV
+      PRINT '(A,I6)','A3_NIT',NIT
+      PRINT '(A,I6)','A3_NMISM',NMISM
 !
-! A4: legacy pairing stays divergent: strict rebuild reproduces
-! the same map every call while the hysteresis detector keeps
-! asking for depth 114. Count mismatches over 5 detector passes.
+! A4: creep regression. Simulate the pre-fix feedback -- CORE
+! overwritten with the PADDED mask after each call -- and count
+! mask growth over 5 iterations. With V<COMP_V_HYST retention
+! never fails, so the buggy pairing must keep growing; the
+! production run crept 114->108 over 7 sweeps.
 !
-      NMISM=0
-      MAP=0
-      DO K=1,ND
-        IF(SIG(K) .LT. -1.0_LDP .OR. V(K) .LT. 0.0_LDP) &
-          MAP(MAX(1,K-1):MIN(ND,K+1))=1
-      END DO
+      CORE=.FALSE.; CORE(110:112)=.TRUE.
+      NMEM0=0
       DO NIT=1,5
-        CALL KN_COMP_MASK_V1(ND,SIG,V,MASKD,MAP)
-        DO K=1,ND
-          IF(MASKD(K) .NEQV. (MAP(K) .GT. 0))NMISM=NMISM+1
-        END DO
+        CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,CORE)
+        IF(NIT .EQ. 1)NMEM0=COUNT(MASK)
+        CORE=MASK
       END DO
-      PRINT '(A,I6)','A4_NMIS5',NMISM
+      NMEM5=COUNT(MASK)
+      PRINT '(A,I6)','A4_NMEM0',NMEM0
+      PRINT '(A,I6)','A4_NMEM5',NMEM5
+      PRINT '(A,I6)','A4_GROW',NMEM5-NMEM0
 !
 ! Case B: backflow cell V(50)=-100 with sigma=0 is compressing on
 ! the strict test; slow cell V(60)=5E4 sits in the V hysteresis
@@ -100,19 +98,25 @@
       SIG=0.0_LDP; V=1.0E9_LDP
       V(50)=-100.0_LDP
       V(60)=5.0E4_LDP
+      V(70)=5.0E4_LDP
       CALL KN_COMP_MASK_V1(ND,SIG,V,MASK)
       NMISM=0
       DO K=1,ND
         IF(MASK(K) .NEQV. (K .GE. 49 .AND. K .LE. 51))NMISM=NMISM+1
       END DO
       PRINT '(A,I6)','B1_NDIFF',NMISM
-      MAP=0; MAP(49:51)=1; MAP(59:61)=1
-      CALL KN_COMP_MASK_V1(ND,SIG,V,MASKD,MAP)
+!
+! B2: CORE members at 50 (backflow) and 60 (V-band) pad to
+! {49-51,59-61}; cell 70 has the same V but is not a member, so
+! it must stay out -- hysteresis is one-sided.
+!
+      CORE=.FALSE.; CORE(50)=.TRUE.; CORE(60)=.TRUE.
+      CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,CORE)
       NMISM=0
       DO K=1,ND
-        L_IN=MASKD(K) .NEQV. ((K .GE. 49 .AND. K .LE. 51) .OR. &
-          (K .GE. 59 .AND. K .LE. 61))
-        IF(L_IN)NMISM=NMISM+1
+        IF(MASK(K) .NEQV. (((K .GE. 49 .AND. K .LE. 51) .OR. &
+     &      (K .GE. 59 .AND. K .LE. 61)) .AND. .NOT. &
+     &      (K .GE. 69 .AND. K .LE. 71)))NMISM=NMISM+1
       END DO
       PRINT '(A,I6)','B2_NDIFF',NMISM
 !
@@ -122,9 +126,10 @@
       CALL KN_COMP_MASK_V1(ND,SIG,V,MASK)
       NMISM=COUNT(MASK)
       PRINT '(A,I6)','C1_NMEM',NMISM
-      MAP=0
-      CALL KN_COMP_MASK_V1(ND,SIG,V,MASKD,MAP)
-      NMISM=COUNT(MASKD)
+      CORE=.FALSE.
+      CALL KN_COMP_MASK_V1(ND,SIG,V,MASK,CORE)
+      NMISM=COUNT(MASK)
       PRINT '(A,I6)','C2_NMEM',NMISM
+      PRINT '(A,I6)','C2_NCORE',COUNT(CORE)
 !
       END
