@@ -1,5 +1,37 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [x] regrid_log_dc_v1 RSP endpoint-stretch fix (02-Dec-2026;
+      serves the E07 warm spectral chain). The 0.21d warm start
+      (job 13920716) stopped 12 s in: "U values must be strictly
+      decreasing" from LINPOP during the species regrid. Question:
+      is the RSP donor-grid stretch valid for epoch-to-epoch
+      radius mismatches? Finding: no. The upstream multiplicative
+      shift pins the outer endpoint to the target radius while
+      its exponent vanishes near the boundary, so interior points
+      barely move; once the endpoint mismatch exceeds the first
+      cell width the ordering inverts at the outer boundary.
+      Reproduced numerically on the failing geometry (donor shell
+      1250.5-1398.7 vs target shell 2096.8-2178.5 in 1e10 cm):
+      one inverted interval at the outer edge. Fix: the stretch
+      is now an affine map in log R matching both endpoints
+      exactly, strictly monotonic for any mismatch. RSP-branch
+      only; RSP is opt-in so the default path is unchanged.
+      Verification: unit test test_regrid_rsp.py 4/4 (geometry
+      reproduction, production object returns finite DCs on the
+      crashing input, source pin); live validation in job
+      13922336 - the resubmitted 0.21d warm start passed the
+      regrid and reached it59 within the hour with MAXCH 0.35%
+      and the exemption margin contracting (0.85 dex), far ahead
+      of the parallel LTE cold starts. COVERAGE registered; the
+      pre-existing subs/two/Makefile alteration (26-Nov
+      reorganisation INSTALL_DIR path) is now registered exempt,
+      so test_alteration_coverage is green. Stepping-stone chain
+      resubmitted with correct afterok ordering: 0.21d FINAL
+      13922336, seed+FINAL 0.44d 13922338/39, seed+FINAL 0.78d
+      13922341/42, OBS after each FINAL. 5d/20d cold starts
+      running clean (it199/it146, zero pin repairs).
+      Verdict: FIXED, validated in production.
+
 - [x] E07 spectral-series resubmission hardening (02-Dec-2026,
       user-directed; serves the production spectral chain for
       SN_A_s12_H10_Ni10_E07). Question: why did the warm-seeded 5d
