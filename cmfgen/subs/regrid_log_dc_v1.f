@@ -11,6 +11,8 @@
 ! Altered 02-Dec-2026 - RSP stretch is now an affine map in log R matching both
 !                           endpoints exactly; the upstream shift inverted grid
 !                           ordering for large epoch-to-epoch radius mismatches.
+!                           Also fixed the RSP T correction: 1.5*LOG(TA/OLD_T),
+!                           not the bare ratio (log-space departure coefficients).
 ! Aletred 18-Nov-2023 - Fixed issue with TR option.
 ! Altered 21-Aug-2023 - Fixed issue with TR option and rounding.
 ! Altered 20-Aug-2022 - Error/warning messages improved for TR option.
@@ -497,7 +499,18 @@
 	    IF(T(J) .NE. T(J))WRITE(6,*)'T error',T(J)
 	    DO I=1,NZ
 	      IF(ABS(DPOP(I,J)) .GT. 0.3_LDP)THEN
-	        DPOP(I,J)=DPOP(I,J)+1.5_LDP*(TA(J)/OLD_T(J))+HDKT*EDGE(I)*(RONE/OLD_T(J)-RONE/TA(J))
+!
+! Bug fix (not flag gated; RSP branch only, opt-in via DC_METH, so the
+! default path is unchanged). DPOP is the LOG departure coefficient,
+! so the Saha T**1.5 factor enters as 1.5*LOG(TA/OLD_T). The upstream
+! form 1.5*(TA/OLD_T) added 1.5 even when the temperature was
+! unchanged (b inflated x4.5 for every corrected level) and had the
+! wrong sign for a cooling target. RSP is undispatched on the
+! upstream non-GRID path, so the term had effectively never run.
+! Matters most for non-monotonic Type IIn decks, where the CDS
+! inversion makes TA/OLD_T ratios large.
+!
+	        DPOP(I,J)=DPOP(I,J)+1.5_LDP*LOG(TA(J)/OLD_T(J))+HDKT*EDGE(I)*(RONE/OLD_T(J)-RONE/TA(J))
 	      END IF
 	    END DO
 	  END DO
