@@ -1,5 +1,40 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [x] E07 spectral-series resubmission hardening (02-Dec-2026,
+      user-directed; serves the production spectral chain for
+      SN_A_s12_H10_Ni10_E07). Question: why did the warm-seeded 5d
+      FINAL diverge, and is the epoch chain seeding only from
+      converged donors? Findings: (1) the T "monotonicity" detector
+      in prepare_VADAT.py and both submit_cmfgen.sh heredocs counted
+      directional increases in both array orderings, so every
+      monotonic profile scored ~100% "non-monotonic" and forced
+      DC_METH=R (temperature-blind); replaced with adjacent-slope
+      sign changes. (2) The `final` warm profile lacked LIN_INT=T,
+      so warm restarts fell on the non-GRID LTE branch and DC_METH
+      was ignored; added LIN_INT=T plus a conditional DC_METH=RSP
+      stamp (log-R regrid with Boltzmann T-ratio correction, full
+      target-grid coverage, no T-monotonicity requirement) when the
+      user set no explicit DC_METH. (3) LIN_INT/DC_METH were being
+      clobbered back to F/LTE by the orchestrator _force, the
+      enforce_sn_iin_physics forced table, and
+      NON_MONO_SOB_RECOMMENDED; removed from all three so the
+      warm profile survives to VADAT. (4) run_model_grid.py day
+      loop now gates seed donors on actual OUTGEN convergence
+      (last FINAL section marker) plus species *_IN presence,
+      excludes EDDFACTOR/aux files, skips epochs that are both
+      converged and have OBSFLUX, honors cmfgen.cold_start_days,
+      and treats same-run predecessors as ordered-by-dependency
+      rather than checking their disk state. Verified: warm VADAT
+      emits COMP_F=T LIN_INT=T LTE_EST=F DC_METH=RSP; cold emits
+      LTE_EST=T DC_METH=TR. Resubmitted the full chain: conversion
+      13920714; 0.1/1.23/2.53/10/15d skipped as converged;
+      0.21/0.44/0.78d stepping stones warm-chain from 0.10d;
+      5d (13920724) and 20d (13920726) cold per cold_start_days;
+      30d warm-chained afterok:13920726. Stale epoch dirs moved
+      to cmfgen/.attic/, diverged 5d checkpoint + EDDFACTOR pair
+      archived under .stale_ckpt_diverged/.
+      Verdict: resubmitted; pending convergence of the new chain.
+
 - [~] Active KNOP runtime investigation (02-Dec-2026, user-directed;
       serves Pillar 3 formal transfer with `USE_LAM_ES=T`,
       `SOL_METH=DIAG`, plus the optional Pillar 4 JFNK gate).
