@@ -1,5 +1,25 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [x] regrid_log_dc_v1 RSP temperature-correction fix (02-Dec-2026,
+      follow-up to the endpoint-stretch fix; serves correctness of
+      warm chaining for non-monotonic Type IIn decks). Audit
+      finding: the RSP Saha correction read 1.5*(TA/OLD_T) while
+      DPOP holds LOG departure coefficients. The correct form is
+      1.5*LOG(TA/OLD_T). The upstream term added 1.5 even when the
+      temperature was unchanged (every corrected level inflated by
+      x4.5) and had the wrong sign for a cooling target. RSP is
+      undispatched on the upstream non-GRID branch, so the term had
+      effectively never run anywhere; the CDS temperature inversion
+      in IIn decks is exactly where the ratios grow large.
+      Verification: test_regrid_rsp.py extended with an isothermal
+      donor/target case - output log DCs now stay inside the donor
+      range (0.693..1.022, matching the input exactly) where the
+      old form shifted them past 2.1. 5/5 passing. Vault note
+      [[Epoch chaining and warm restarts]] written: chain design,
+      what RSP does to the seed, IIn caveats (shell migration,
+      CDS correction accuracy, depopulated-ion carry-over).
+      Verdict: FIXED with regression coverage; documentation in place.
+
 - [x] regrid_log_dc_v1 RSP endpoint-stretch fix (02-Dec-2026;
       serves the E07 warm spectral chain). The 0.21d warm start
       (job 13920716) stopped 12 s in: "U values must be strictly
