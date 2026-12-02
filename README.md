@@ -155,6 +155,19 @@ The observed-frame continuum rescue described below is enabled by default.
   insertion at velocity reversals and density spikes (VEL_LAW=14).
   The `RV_SN_MODEL_SNIIN` reader was repaired so VEL_LAW=12 again
   runs on the standard seven-column `input_hydro.dat`.
+- **Epoch-chaining regrid repairs** (`REGRID_LOG_DC_V1` RSP
+  branch): spectral time series seed each epoch's populations from
+  the previous converged epoch. Two upstream defects broke or
+  corrupted that handoff. The donor radius stretch inverted the
+  grid ordering whenever the epoch-to-epoch radius mismatch
+  exceeded the first cell width, aborting the run in LINPOP; the
+  stretch is now an affine map in log R matching both endpoints
+  exactly. And the Boltzmann temperature correction used the bare
+  ratio `1.5*(TA/OLD_T)` where the log departure coefficients
+  require `1.5*LOG(TA/OLD_T)` (the form the TR branch of the same
+  routine already uses), inflating every corrected level by a
+  factor near 4.5 even at unchanged temperature. Both fixes are
+  covered by `unit_tests/python/test_regrid_rsp.py`.
 - General correctness fixes in the population solve, the
   observed-frame tools and the build.
 
