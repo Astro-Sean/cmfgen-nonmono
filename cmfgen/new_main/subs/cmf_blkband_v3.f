@@ -279,6 +279,8 @@
 	INTEGER NREPAIR,NPREP,N_NAN,JROW,ITMP,II
 	INTEGER, PARAMETER :: MAX_PIN_REP=8
 	INTEGER, ALLOCATABLE :: INDX(:)
+	INTEGER, ALLOCATABLE :: NAN_IDX(:)
+	LOGICAL, ALLOCATABLE :: NMAT(:,:),NSTEQ_BAD(:)
 	REAL(KIND=LDP), ALLOCATABLE :: C_MAT0(:,:),STEQ0(:)
         INTEGER IOS,IFAIL
 	CHARACTER*10 DESC
@@ -940,7 +942,8 @@ C
           ALLOCATE (C_MAT(N,N),STAT=IOS)
           ALLOCATE (RUB(N,N),STAT=IOS)
           ALLOCATE (C_MAT0(N,N),STAT=IOS)
-          ALLOCATE (STEQ0(N),INDX(N),STAT=IOS)
+          ALLOCATE (STEQ0(N),INDX(N),NAN_IDX(N),STAT=IOS)
+          ALLOCATE (NMAT(N,N),NSTEQ_BAD(N),STAT=IOS)
           IF(IOS .NE. 0)THEN
             WRITE(LUER,*)'Error in CMF_BLKBAND'
             WRITE(LUER,*)'Unable to allocate C_MAT etc'
@@ -1057,19 +1060,44 @@ C
 !
 	    N_NAN=0
 	    DO I=1,N
-	      IF(ANY(.NOT.(ABS(C_MAT(I,1:N)) .LE. HUGE(1.0_LDP)))
-	1       .OR. .NOT.(ABS(STEQ(I,K)) .LE. HUGE(1.0_LDP)))THEN
-	        C_MAT(I,1:N)=0.0_LDP
-	        C_MAT(I,I)=1.0_LDP
-	        STEQ(I,K)=0.0_LDP
+	      NMAT(I,1:N)=.NOT.(ABS(C_MAT(I,1:N)) .LE. HUGE(1.0_LDP))
+	      NSTEQ_BAD(I)=.NOT.(ABS(STEQ(I,K)) .LE. HUGE(1.0_LDP))
+	      IF(ANY(NMAT(I,1:N)) .OR. NSTEQ_BAD(I))THEN
 	        N_NAN=N_NAN+1
-	        NREPAIR=NREPAIR+1
+	        NAN_IDX(N_NAN)=I
 	      END IF
 	    END DO
-	    IF(N_NAN .GT. 0)WRITE(LUER,'(A,I4,A,I4)')
+	    IF(N_NAN .GT. 0)THEN
+	      WRITE(LUER,'(A,I4,A,I4)')
 	1    ' CMF_BLKBAND: pinned',N_NAN,
 	2    ' non-finite rows at depth ',K
+	      DO II=1,N_NAN
+	        I=NAN_IDX(II)
+	        WRITE(LUER,'(A,I5,A,L2,A)',ADVANCE='NO')
+	1      '   row',I,' steq_bad=',NSTEQ_BAD(I),' cols:'
+	        JROW=0
+	        DO J=1,N
+	          IF(NMAT(I,J))THEN
+	            JROW=JROW+1
+	            IF(JROW .LE. 60)WRITE(LUER,'(I5)',ADVANCE='NO') J
+	          END IF
+	        END DO
+	        IF(JROW .GT. 60)WRITE(LUER,'(A,I4)',ADVANCE='NO')
+	1      ' +',JROW-60
+	        WRITE(LUER,*)
+	      END DO
+	    END IF
 	    IF(N_NAN .GT. MAX_PIN_REP)THEN
+	      WRITE(LUER,'(A,I4)')'   non-finite values at depth ',K
+	      DO II=1,N_NAN
+	        I=NAN_IDX(II)
+	        DO J=1,N
+	          IF(NMAT(I,J))WRITE(LUER,'(A,I5,A,I5,A,ES24.16)')
+	1        '     row',I,' col',J,' C_MAT=',C_MAT(I,J)
+	        END DO
+	        IF(NSTEQ_BAD(I))WRITE(LUER,'(A,I5,A,ES24.16)')
+	1      '     row',I,' STEQ=',STEQ(I,K)
+	      END DO
 	      DESC='NANBLK_DIAG'
 	      WRITE(LUER,*)'Error in CMF_BLKBAND_V3'
 	      WRITE(LUER,*)'Non-finite block at depth',K
@@ -1078,6 +1106,15 @@ C
 	      STEQ(:,K)=0.0_LDP
 	      NDFAIL=NDFAIL+1
 	      GOTO 500
+	    END IF
+	    IF(N_NAN .GT. 0)THEN
+	      DO II=1,N_NAN
+	        I=NAN_IDX(II)
+	        C_MAT(I,1:N)=0.0_LDP
+	        C_MAT(I,I)=1.0_LDP
+	        STEQ(I,K)=0.0_LDP
+	        NREPAIR=NREPAIR+1
+	      END DO
 	    END IF
 !
 	    CALL TUNE(1,'DGEEQU')
@@ -1269,7 +1306,7 @@ C
 	  IF(NREPAIR .GT. 0)WRITE(LUER,'(A,I6,A)')
 	1   ' CMF_BLKBAND_V3: DIAG solve pin-repaired',NREPAIR,
 	2   ' unknown(s) across depths'
-          DEALLOCATE (C_MAT,C_MAT0,STEQ0,INDX,RUB)
+          DEALLOCATE (C_MAT,C_MAT0,STEQ0,INDX,NAN_IDX,NMAT,NSTEQ_BAD,RUB)
 	  CALL WR2D_V2(STEQ_STORE,N,ND,'STEQ_ARRAY','*',L_TRUE,16)
 	  RETURN
 	END SUBROUTINE CMF_DIAG_SOLVE
