@@ -269,11 +269,26 @@
 	INTEGER, SAVE :: SNP_FREQ=-1
 !
 ! COMP_DEPTH_IDX(K): sparse index for depth K (1..N_COMP) or 0 if not compressing.
-! N_COMP: number of depths with SIGMA_TRUE < -1.
+! N_COMP: number of compressing depths (padded membership).
 !
 ! edited by Sean Brennan
 	INTEGER, ALLOCATABLE :: COMP_DEPTH_IDX(:)
 	INTEGER, SAVE :: N_COMP=0
+!
+! KN_COMP_CORE(K) (edited 02-Dec-2026): the unpadded compressing
+! candidacy REQ(K) that produced the current COMP_DEPTH_IDX map --
+! the hysteresis state for KN_COMP_MASK_V1. It must NOT be derived
+! from COMP_DEPTH_IDX: that array carries the one-cell padding, so
+! feeding it back as OLD_MAP promotes each padded fringe cell to a
+! core member on the next rebuild and the mask creeps one cell per
+! rebuild (observed 02-Dec-2026: depths 114->108, one per sweep, on
+! the gfix arm). CORE holds only true candidacy, so a fringe cell
+! re-qualifies on the strict test alone and the map is a fixed
+! point. Allocated once at ND and kept across rebuilds; an
+! all-.FALSE. core is semantically identical to no OLD_MAP (every
+! depth evaluated on the strict test).
+!
+	LOGICAL, ALLOCATABLE :: KN_COMP_CORE(:)
 !
 ! Compression-set hysteresis (edited 29-Sep-2026): the
 ! NEW_R_GRID test below rebuilds the entire ray geometry -- and with
@@ -290,10 +305,7 @@
 ! The exit side is the only physically negligible direction: at
 ! SIGMA_TRUE > -0.98 the compressing term |1+sigma*mu^2| needs mu >
 ! ~0.99 to be negative at all, so which side of the flag a marginal
-! depth sits on changes no ray source term meaningfully. The stored
-! mask is still built with the plain thresholds below, so the
-! FGINEXT_GS fingerprint compare (bitwise COMP_DEPTH_IDX match) is
-! unaffected.
+! depth sits on changes no ray source term meaningfully.
 !
 	REAL(KIND=LDP), PARAMETER :: COMP_SIG_HYST=2.0E-2_LDP
 	REAL(KIND=LDP), PARAMETER :: COMP_V_HYST=1.0E+5_LDP
@@ -3660,28 +3672,35 @@
 ! padded membership the detector wants at depth I: the OR over
 ! J in {I-1,I,I+1} of the raw candidacy REQ(J). REQ applies the
 ! one-sided hysteresis deadband (COMP_SIG_HYST/COMP_V_HYST)
-! against OLD_MAP membership: a depth already in the set stays
+! against CORE membership: a depth already in the set stays
 ! required until SIGMA_TRUE rises above -1+COMP_SIG_HYST AND V
 ! rises above COMP_V_HYST; a depth outside enters on the plain
-! SIGMA_TRUE < -1 / V < 0 test. OLD_MAP absent (first build)
-! reduces REQ to the strict test, reproducing the original
-! pad(strict) map exactly. Running detector and rebuild on this
-! one routine removes the boundary-cell disagreement that
-! rebuilt the ray grid ~20x per iteration and pinned
-! GS_SW_MAXCHG at 1.0 (checklists/knop_solver_fix.md).
+! SIGMA_TRUE < -1 / V < 0 test. CORE is INTENT(INOUT): on entry
+! it carries the previous unpadded candidacy (KN_COMP_CORE); on
+! exit it is overwritten with the new REQ, so the hysteresis
+! state survives the rebuild that replaces COMP_DEPTH_IDX. CORE
+! absent (first build) reduces REQ to the strict test,
+! reproducing the original pad(strict) map exactly. CORE must be
+! the UNPADDED candidacy -- passing the padded COMP_DEPTH_IDX
+! membership instead promotes each fringe cell to a core member
+! on every rebuild and the mask creeps outward one cell per
+! sweep. Running detector and rebuild on this one routine
+! removes the boundary-cell disagreement that rebuilt the ray
+! grid ~20x per iteration and pinned GS_SW_MAXCHG at 1.0
+! (checklists/knop_solver_fix.md).
 !
-	SUBROUTINE KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,MASK,OLD_MAP)
+	SUBROUTINE KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,MASK,CORE)
 	INTEGER, INTENT(IN) :: ND
 	REAL(KIND=LDP), INTENT(IN) :: SIGMA_TRUE_IN(ND),V(ND)
 	LOGICAL, INTENT(OUT) :: MASK(ND)
-	INTEGER, INTENT(IN), OPTIONAL :: OLD_MAP(ND)
+	LOGICAL, INTENT(INOUT), OPTIONAL :: CORE(ND)
 	LOGICAL :: REQ(ND)
 	LOGICAL :: L_IN_SET
 	INTEGER :: I,J
 	DO J=1,ND
 	  L_IN_SET=.FALSE.
-	  IF(PRESENT(OLD_MAP))THEN
-	    IF(OLD_MAP(J) .GT. 0)L_IN_SET=.TRUE.
+	  IF(PRESENT(CORE))THEN
+	    IF(CORE(J))L_IN_SET=.TRUE.
 	  END IF
 	  IF(L_IN_SET)THEN
 	    REQ(J)=SIGMA_TRUE_IN(J) .LT. -1.0_LDP+COMP_SIG_HYST .OR.
@@ -3690,6 +3709,7 @@
 	    REQ(J)=SIGMA_TRUE_IN(J) .LT. -1.0_LDP .OR. V(J) .LT. 0.0_LDP
 	  END IF
 	END DO
+	IF(PRESENT(CORE))CORE=REQ
 	DO I=1,ND
 	  MASK(I)=REQ(I)
 	  IF(I .GT. 1)MASK(I)=MASK(I) .OR. REQ(I-1)
@@ -4150,6 +4170,28 @@
 	KN_MASK_VALID=.FALSE.
 	KN_STRUCTURAL_REBUILD=.FALSE.
 	KN_REMAP_OK=.FALSE.
+!
+! edited 02-Dec-2026: KN_COMP_CORE is the persistent unpadded
+! candidacy state KN_COMP_MASK_V1 reads and rewrites. Allocate it
+! once at the current ND; a size change means a different grid, so
+! the hysteresis memory resets with it. An all-.FALSE. core makes
+! every KN_COMP_MASK_V1 call reduce to the strict test, matching
+! the no-OLD_MAP first-build behaviour.
+!
+	IF(ALLOCATED(KN_COMP_CORE))THEN
+	  IF(SIZE(KN_COMP_CORE) .NE. ND)THEN
+	    DEALLOCATE(KN_COMP_CORE)
+	    ALLOCATE(KN_COMP_CORE(ND),STAT=IOS)
+	    IF(IOS .EQ. 0)KN_COMP_CORE=.FALSE.
+	  END IF
+	ELSE
+	  ALLOCATE(KN_COMP_CORE(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)KN_COMP_CORE=.FALSE.
+	END IF
+	IF(.NOT. ALLOCATED(KN_COMP_CORE))THEN
+	  WRITE(LUER,*)'Error allocating KN_COMP_CORE: Status=',IOS
+	  STOP
+	END IF
 	IF(INIT .AND. .NOT. FIRST_TIME)THEN
 	  DO I=1,ND
 !
@@ -4221,7 +4263,10 @@
 ! edited 02-Dec-2026: the detector now asks KN_COMP_MASK_V1 for the
 ! full desired padded membership map and compares it cell-by-cell
 ! against COMP_DEPTH_IDX, replacing the inline hysteresis loop. The
-! rebuild below constructs the new map from the same routine via the
+! hysteresis state is KN_COMP_CORE (the unpadded candidacy), NOT
+! COMP_DEPTH_IDX: the padded map would promote each fringe cell to
+! a core member and creep the set one cell per rebuild. The rebuild
+! below constructs the new map from the same routine via the
 ! pre-teardown snapshot, so the two can no longer disagree on
 ! boundary cells inside the hysteresis band. KN_GRID_CHECKED limits
 ! the check to the first INIT of each sweep: V/R/SIGMA_TRUE cannot
@@ -4232,7 +4277,7 @@
 	    KN_GRID_CHECKED=.TRUE.
 	    IF(ALLOCATED(COMP_DEPTH_IDX))THEN
 	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
-	1        COMP_DEPTH_IDX)
+	1        KN_COMP_CORE)
 	      DO I=1,ND
 	        IF(KN_COMP_MASK(I) .NEQV. (COMP_DEPTH_IDX(I) .GT. 0))THEN
 	          NEW_R_GRID=.TRUE.
@@ -4246,7 +4291,8 @@
 	        END IF
 	      END DO
 	    ELSE
-	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
+	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
+	1        KN_COMP_CORE)
 	      IF(ANY(KN_COMP_MASK))THEN
 	        NEW_R_GRID=.TRUE.
 	        J=ERROR_LU()
@@ -4271,12 +4317,8 @@
 !
 	IF(NEW_R_GRID .AND. ALLOCATED(R_EXT))THEN
 	  KN_MASK_VALID=.TRUE.
-	  IF(ALLOCATED(COMP_DEPTH_IDX))THEN
-	    CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
-	1      COMP_DEPTH_IDX)
-	  ELSE
-	    CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
-	  END IF
+	  CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
+	1    KN_COMP_CORE)
 	  IF(.NOT. KN_STRUCTURAL_REBUILD .AND.
 	1    ALLOCATED(I_P_DEPTH_NEXT) .AND.
 	2    ALLOCATED(I_M_DEPTH_NEXT) .AND.
@@ -4924,14 +4966,15 @@
 ! edited 02-Dec-2026: the membership map now comes from
 ! KN_COMP_MASK_V1, the same routine the NEW_R_GRID detector uses.
 ! On a rebuild KN_MASK_VALID carries the pre-teardown snapshot
-! (hysteresis-aware, built against the outgoing COMP_DEPTH_IDX);
-! on a first build the routine runs with no OLD_MAP and reduces to
-! the original strict pad(strict) map, so the default construction
+! (hysteresis-aware, evaluated against KN_COMP_CORE); on a first
+! build the core is all .FALSE. and the routine reduces to the
+! original strict pad(strict) map, so the default construction
 ! is bit-identical to before. The mask already includes the
 ! one-cell padding the old code applied around each strict point.
 !
 	    IF(.NOT. KN_MASK_VALID)THEN
-	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK)
+	      CALL KN_COMP_MASK_V1(ND,SIGMA_TRUE_IN,V,KN_COMP_MASK,
+	1        KN_COMP_CORE)
 	    END IF
 	    KN_MASK_VALID=.FALSE.
 	    HAS_COMPRESSING=ANY(KN_COMP_MASK(1:ND))
