@@ -47,6 +47,18 @@
       offline and proves fixed-point convergence. Validation arm
       `SN_A_s12_H10_Ni10_E07_KNOP_gfix` (identical deck, job
       13915873) submitted to test rebuild count and GS maturity.
+      Update (02-Dec-2026, evening): arm 13915873 showed the churn
+      was gone (2 rebuilds vs 5184) but exposed a second defect --
+      the hysteresis state was the PADDED `COMP_DEPTH_IDX` map, so
+      each padded fringe cell was promoted to core membership on
+      the next rebuild and the set crept one cell per sweep
+      (depths 114->108 over 7 sweeps; V~4.4E3 < COMP_V_HYST makes
+      retention unconditional). Cancelled at it7. Follow-up commit
+      bd3cf0d5 keeps the hysteresis state as the unpadded
+      candidacy `KN_COMP_CORE`; `test_knop_compmask.py` now 10/10
+      including a padded-feedback creep regression (mask grows
+      +8 cells/5 passes under the old pairing, fixed point under
+      CORE). Resubmitted as job 13917028 (OBS 13917029).
 
 - [~] DIAG singular-depth pin-repair (01-Dec-2026, user-directed;
       serves Pillar 5 DIAG/TRIDIAG robustness and the SOB+LAM_ES
