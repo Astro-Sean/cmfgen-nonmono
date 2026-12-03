@@ -283,6 +283,56 @@ def test_runaway_table_layout():
     )
 
 
+def test_mompass_census_is_diagnostic_only():
+    check(
+        "WP-B pass census counters declared",
+        "MOMPASS_HIST(21)" in CJB
+        and "MOMPASS_NMULTI" in CJB
+        and "MOMPASS_FEDDMAX" in CJB,
+    )
+    check(
+        "WP-B census excludes JFNK residual-evaluation sweeps",
+        re.search(
+            r"MOMPASS_ROUTE=DO_NONMONO_SOB \.AND\. \.NOT\. USE_LAM_ES \.AND\."
+            r"\s*\n\s*1\s+\.NOT\. JFNK_IN_EVAL",
+            CJB,
+        )
+        is not None,
+    )
+    check(
+        "WP-B pass histogram updates once per frequency",
+        "MOMPASS_HIST(IPASS)=MOMPASS_HIST(IPASS)+1" in CJB,
+    )
+    check(
+        "WP-B FEDD repeat delta ignores the first cross-frequency pass",
+        re.search(
+            r"IF\(J_IT_COUNTER \.GT\. 1\)\s*\n"
+            r"\s*1\s+FEDD_MAX_CHG=MAX\(FEDD_MAX_CHG,T1\)",
+            CJB,
+        )
+        is not None,
+    )
+    check(
+        "WP-B census prints only at verbosity level 2 or higher",
+        "MOMPASS_NFREQ .GT. 0 .AND. CONV_DIAG_LVL .GE. 2" in CJB,
+    )
+    check(
+        "WP-B effective relaxation is labelled nominal",
+        "nominal effrelax mean/min/max" in CJB,
+    )
+    check(
+        "WP-B per-frequency pass record is level-3 only",
+        "MOM_PASS_FREQ: index" in CJB
+        and re.search(
+            r"IF\(CONV_DIAG_LVL \.GE\. 3\)\s*\n"
+            r"\s*1\s+WRITE\(LUER,'\(A,I7,A,I3,A,ES10.3,A,ES10.3\)'",
+            CJB,
+        )
+        is not None,
+    )
+
+
+
 def test_no_numerics_in_module():
     # Comments name SOLVE_FOR_POPS; the state pins look for actual
     # solver data structures, not routine names.
@@ -301,6 +351,7 @@ def main():
     test_banner_call_and_state_export()
     test_verbosity_levels()
     test_runaway_table_layout()
+    test_mompass_census_is_diagnostic_only()
     test_no_numerics_in_module()
     print("All iteration-output layout checks passed.")
 
