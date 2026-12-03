@@ -2316,8 +2316,8 @@
 	      CALL JFNK_ASSEMBLE_ENRICH_V1(LUER)
 ! Materialize recorded (u,J*u) pairs into the rank-r secant
 ! correction now that the LU exists. Pairs recorded during the
-! solve below stay pending until the next admission's sync --
-! JFNK_SEC_FROZEN stops a mid-Arnoldi operator change.
+! solve below stay pending until the next Newton-iteration
+! boundary sync -- JFNK_SEC_FROZEN stops a mid-Arnoldi change.
 	      CALL JFNK_SEC_SYNC_V1(JFNK_N)
 	    END IF
 	    TW_PH=OMP_GET_WTIME()
