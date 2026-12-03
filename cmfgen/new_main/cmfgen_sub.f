@@ -188,6 +188,7 @@
 	INTEGER NL,NUP
 	INTEGER MNL,MNUP
 	INTEGER MNL_F,MNUP_F
+        INTEGER SOB_L_SEQ,SOB_U_SEQ
 	INTEGER PHOT_ID
 	INTEGER DPTH_INDX
 	INTEGER ROSS_PHOT_DPTH_INDX
@@ -4050,12 +4051,29 @@
 	    IF(VEC_SPEC(I) .EQ. ION_ID(ID))THEN
 	      MNL=ATM(ID)%F_TO_S_XzV(MNL_F)
 	      MNUP=ATM(ID)%F_TO_S_XzV(MNUP_F)
+              IF(DO_NONMONO_SOB)THEN
+                SOB_L_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1            ATM(ID)%F_TO_S_XzV .EQ. MNL)
+                SOB_U_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1            ATM(ID)%F_TO_S_XzV .EQ. MNUP)
+              END IF
 !
 ! T1 is used to represent b(level)/b(super level). If no interpolation of
 ! the b values in a super level has been performed, this ratio will be unity .
 ! This ratio is NOT treated in the linearization.
 !
 	      DO K=1,ND
+                IF(DO_NONMONO_SOB)THEN
+                  L_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1              ATM(ID)%XzV_F(MNL_F,K),ATM(ID)%XzV(MNL,K),
+     2              ATM(ID)%XzVLTE_F_ON_S(MNL_F,K),
+     3              SOB_L_SEQ)*
+     4              ATM(ID)%W_XzV_F(MNUP_F,K)/ATM(ID)%W_XzV_F(MNL_F,K)
+                  U_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1              ATM(ID)%XzV_F(MNUP_F,K),ATM(ID)%XzV(MNUP,K),
+     2              ATM(ID)%XzVLTE_F_ON_S(MNUP_F,K),
+     3              SOB_U_SEQ)
+                ELSE
 	        T1=(ATM(ID)%XzV_F(MNL_F,K)/ATM(ID)%XzVLTE_F(MNL_F,K)) /
 	1                (ATM(ID)%XzV(MNL,K)/ATM(ID)%XzVLTE(MNL,K))
 	        L_STAR_RATIO(K,SIM_INDX)=T1*ATM(ID)%W_XzV_F(MNUP_F,K)*
@@ -4065,6 +4083,7 @@
 	1             (ATM(ID)%XzV(MNUP,K)/ATM(ID)%XzVLTE(MNUP,K))
 	        U_STAR_RATIO(K,SIM_INDX)=T2*ATM(ID)%XzVLTE_F(MNUP_F,K)/
 	1              ATM(ID)%XzVLTE(MNUP,K)
+                END IF
 	        dL_RAT_dT(K,SIM_INDX)=L_STAR_RATIO(K,SIM_INDX)*
 	1         (-1.5_LDP-HDKT*ATM(ID)%EDGEXzV_F(MNL_F)/T(K)
 	1               -ATM(ID)%dlnXzVLTE_dlnT(MNL,K))/T(K)
@@ -4272,10 +4291,16 @@
 	    WRITE(LU_EW,40005)EW_STRING(1:L)
 	    WRITE(LU_HT,40002)EW_STRING(1:L)
 	    WRITE(LU_NET,40003)(ZNET_SIM(I,SIM_INDX),I=1,ND)
+            IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
+              WRITE(LU_DR,40003)(ZNET_SIM(I,SIM_INDX)/
+     1          (FL_SIM(SIM_INDX)*EMLIN),I=1,ND)
+              WRITE(LU_HT,40003)(ZNET_SIM(I,SIM_INDX),I=1,ND)
+            ELSE
 	    WRITE(LU_DR,40003)((ZNET_SIM(I,SIM_INDX)*POPS(NUP,I)*
 	1                        EINA(SIM_INDX)),I=1,ND)
 	    WRITE(LU_HT,40003)
 	1        (ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX),I=1,ND)
+            END IF
 	  END DO
 40002	  FORMAT(//,A)
 40003	  FORMAT(3X,1P,5E16.5)
@@ -4286,7 +4311,11 @@
 !
 	DO SIM_INDX=1,NUM_SIM_LINES
 	  DO I=1,ND
+            IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
+              LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)
+            ELSE
 	    LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX)
+            END IF
 	  END DO
 	END DO
 !
@@ -7333,7 +7362,24 @@
 	      IF(VEC_SPEC(I) .EQ. ION_ID(ID))THEN
 	        MNL=ATM(ID)%F_TO_S_XzV(MNL_F)
 	        MNUP=ATM(ID)%F_TO_S_XzV(MNUP_F)
+                IF(DO_NONMONO_SOB)THEN
+                  SOB_L_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1              ATM(ID)%F_TO_S_XzV .EQ. MNL)
+                  SOB_U_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1              ATM(ID)%F_TO_S_XzV .EQ. MNUP)
+                END IF
 	        DO K=1,ND
+                  IF(DO_NONMONO_SOB)THEN
+                    L_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1                ATM(ID)%XzV_F(MNL_F,K),ATM(ID)%XzV(MNL,K),
+     2                ATM(ID)%XzVLTE_F_ON_S(MNL_F,K),
+     3                SOB_L_SEQ)*
+     4                ATM(ID)%W_XzV_F(MNUP_F,K)/ATM(ID)%W_XzV_F(MNL_F,K)
+                    U_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1                ATM(ID)%XzV_F(MNUP_F,K),ATM(ID)%XzV(MNUP,K),
+     2                ATM(ID)%XzVLTE_F_ON_S(MNUP_F,K),
+     3                SOB_U_SEQ)
+                  ELSE
 	          T1=(ATM(ID)%XzV_F(MNL_F,K)/ATM(ID)%XzVLTE_F(MNL_F,K)) /
 	1                (ATM(ID)%XzV(MNL,K)/ATM(ID)%XzVLTE(MNL,K))
 	          L_STAR_RATIO(K,SIM_INDX)=T1*ATM(ID)%W_XzV_F(MNUP_F,K)*
@@ -7343,6 +7389,7 @@
 	1             (ATM(ID)%XzV(MNUP,K)/ATM(ID)%XzVLTE(MNUP,K))
 	          U_STAR_RATIO(K,SIM_INDX)=T2*ATM(ID)%XzVLTE_F(MNUP_F,K)/
 	1              ATM(ID)%XzVLTE(MNUP,K)
+                  END IF
 	          dL_RAT_dT(K,SIM_INDX)=L_STAR_RATIO(K,SIM_INDX)*
 	1         (-1.5_LDP-HDKT*ATM(ID)%EDGEXzV_F(MNL_F)/T(K)
 	1               -ATM(ID)%dlnXzVLTE_dlnT(MNL,K))/T(K)
@@ -7460,7 +7507,11 @@
 !
 	  DO SIM_INDX=1,NUM_SIM_LINES
 	    DO I=1,ND
+              IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
+                LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)
+              ELSE
 	      LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX)
+              END IF
 	    END DO
 	  END DO
 !
