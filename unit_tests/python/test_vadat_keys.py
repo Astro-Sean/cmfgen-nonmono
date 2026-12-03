@@ -265,6 +265,11 @@ def main():
             "baseline: DO_KNOP_REFRESH=F under explicit LAM_ES=T",
             v.get("DO_KNOP_REFRESH") == "F",
         )
+        rep.check(
+            "baseline: absent DO_ES_ALI auto-sets T on LAM_ES=T",
+            "SOB auto-set: DO_ES_ALI=T" in p.stdout
+            and v.get("DO_ES_ALI") == "T",
+        )
 
     cases = [
         # (name, mutations, expect_ok, expect_stdout_substr)
@@ -435,6 +440,58 @@ def main():
             (has_ok == expect_ok) and (needle is None or needle in p.stdout),
             "" if needle in p.stdout else p.stdout[-300:],
         )
+
+    # WP-A moment-route ES-ALI regression: the coherent-scattering
+    # row in MOM_J_CMF_NONMONO_V1 is already implicit, so the absent-
+    # key auto-set must not arm the formal-J OAB update there.
+    d = write_vadat(
+        WORKDIR / "vadat_sob_mom_esali_absent",
+        {"USE_LAM_ES": "F", "DO_JFNK": "F", "DO_ES_ALI": None},
+    )
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "SOB+LAM_ES=F absent DO_ES_ALI stays off",
+        "RESULT_OK" in p.stdout
+        and "SOB auto-set: DO_ES_ALI=T" not in p.stdout
+        and v.get("DO_ES_ALI") == "F",
+        p.stdout[-300:],
+    )
+
+    # An explicit T remains legal but dead: the moment route has no
+    # lagged-scattering OAB residual for ES_ALI to correct.
+    d = write_vadat(
+        WORKDIR / "vadat_sob_mom_esali_on",
+        {"USE_LAM_ES": "F", "DO_JFNK": "F", "DO_ES_ALI": "T"},
+    )
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "SOB+LAM_ES=F explicit DO_ES_ALI=T warns inert",
+        "RESULT_OK" in p.stdout
+        and v.get("DO_ES_ALI") == "T"
+        and "no ES-ALI gate can engage" in p.stdout,
+        p.stdout[-300:],
+    )
+
+    # The BA amplification shares the same wrong premise on this
+    # route and is a user error, not an inert knob.
+    d = write_vadat(
+        WORKDIR / "vadat_sob_mom_esali_ba",
+        {
+            "USE_LAM_ES": "F",
+            "DO_JFNK": "F",
+            "DO_ES_ALI": "T",
+            "DO_ES_ALI_BA": "T",
+        },
+    )
+    p = run_vadat(exe, d)
+    rep.check(
+        "SOB+LAM_ES=F DO_ES_ALI_BA=T hard-stops",
+        "RESULT_OK" not in p.stdout
+        and "DO_ES_ALI_BA=T is invalid on SOB + USE_LAM_ES=F" in p.stdout,
+        p.stdout[-500:],
+    )
 
     # 25-Nov-2026 audit: absent DO_KNOP_REFRESH under resolved
     # USE_LAM_ES=T resolves F (the value run_model_grid already
