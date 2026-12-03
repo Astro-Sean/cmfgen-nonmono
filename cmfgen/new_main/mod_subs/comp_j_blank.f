@@ -123,20 +123,18 @@
 ! ES_DJ is the max relative RJ update of the current pass; ES_ALI_FB
 ! marks a pass that fell back to plain Lambda. The SAVE'd counters
 ! accumulate per-frequency results for the once-per-iteration print.
-! DJDCHI_TMP/DJDETA_TMP hold the V13 stored diagonal.
+! DJDCHI_TMP/DJDETA_TMP hold the stored formal-solver diagonal.
 !
-! edited 29-Oct-2026: ES_ALI_MOM_ON gates the same
-! Olson-Auer-Buchler step on the USE_LAM_ES=F branch, where J comes
-! from MOM_J_CMF_NONMONO_V1 with the scattering source lagged (TA
-! holds ETA + chi_scat*RJ from the previous iterate). The mom
-! solver's stored diagonal (GET_MOM_ALO_DIAG) is the same bare
-! local-source response class as the V13 DJDETA, so the identical
-! DEN = 1 - DJDETA*chi_scat Jacobi factor applies. ROLD_ES keeps
-! the iterate entering the solve since the mom call writes its
-! solution straight into RJ.
+! edited 03-Dec-2026: removed the USE_LAM_ES=F ES-ALI gate.
+! The moment branch resets TA to ETA_CLUMP before
+! MOM_J_CMF_NONMONO_V1, so coherent scattering is implicit in the
+! moment row through the absorption term (1-ESEC/CHI)*DTAUONQ; the
+! lagged-scattering OAB premise used on the formal-J route does not
+! apply. Applying it anyway divided by DEN = 1-DJDETA*chi_scat even
+! though no lagged scattering iterate remained, and at COH>0.5 the
+! floored DEN amplified pass error as (1-1/DEN)^n.
 !
 	LOGICAL ES_ALI_ON
-	LOGICAL ES_ALI_MOM_ON
 	LOGICAL ES_ALI_FB
 	LOGICAL ALO_OK
 	REAL(KIND=LDP) ES_DJ
@@ -144,7 +142,6 @@
 	REAL(KIND=LDP) DEN
 	REAL(KIND=LDP) DJDCHI_TMP(ND)
 	REAL(KIND=LDP) DJDETA_TMP(ND)
-	REAL(KIND=LDP) ROLD_ES(ND)
 	INTEGER, SAVE :: ES_ALI_NUNC
 	INTEGER, SAVE :: ES_ALI_NFALL
 	REAL(KIND=LDP), SAVE :: ES_ALI_DJMAX
@@ -835,14 +832,14 @@ C
 	  ES_ALI_ON=DO_ES_ALI .AND. USE_LAM_ES .AND. COHERENT_ES .AND.
 	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .AND.
 	2     .NOT. DO_SOB_FG_KNOP
-	  ES_ALI_MOM_ON=DO_ES_ALI .AND. COHERENT_ES .AND.
-	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .AND.
-	2     .NOT. USE_LAM_ES .AND. .NOT. DO_SOB_FG_KNOP
+! The ES-implicit moment route has no lagged-scattering OAB
+! update; see the ES-ALI state note above.
+!
 	  ES_ALI_FB=.FALSE.
 	  ES_DJ=0.0_LDP
 	  DO WHILE(INACCURATE)
 C
-	     IF(ES_ALI_ON .OR. ES_ALI_MOM_ON)ES_DJ=0.0_LDP
+	     IF(ES_ALI_ON)ES_DJ=0.0_LDP
 	     IF(COHERENT_ES)THEN
 	       TA(1:ND)=ETA_CLUMP(1:ND)+CHI_SCAT_CLUMP(1:ND)*RJ(1:ND)
 	     ELSE
@@ -1117,7 +1114,6 @@ C
 ! Oct-2026; same convention as SET_FG_NU_NEXT above).
 !
 	         CALL SET_MOM_NU_NEXT(NU_NEXT_FREQ)
-	         IF(ES_ALI_MOM_ON)ROLD_ES(1:ND)=RJ(1:ND)
 	         IF(LEDG_ACTIVE)TW=OMP_GET_WTIME()
 	         CALL MOM_J_CMF_NONMONO_V1(TA,CHI_CLUMP,CHI_SCAT_CLUMP,
 	1              V,SIGMA,SIGMA_TRUE,R,
@@ -1128,32 +1124,6 @@ C
 	         IF(LEDG_ACTIVE)THEN
 	           LEDG_N_MOM=LEDG_N_MOM+1
 	           LEDG_T_RAD=LEDG_T_RAD+OMP_GET_WTIME()-TW
-	         END IF
-	         IF(ES_ALI_MOM_ON)THEN
-!
-! edited 29-Oct-2026: same OAB Jacobi update as the
-! USE_LAM_ES branch [DO_ES_ALI]. TA entering the solve held
-! ETA + chi_scat*ROLD_ES, so the returned RJ is Lambda_mom[ROLD_ES];
-! DEN = 1 - DJDETA*chi_scat on the mom-stored diagonal converts the
-! lagged-scattering iterate into an approximate implicit-ES solve.
-!
-	           CALL GET_MOM_ALO_DIAG(DJDCHI_TMP,DJDETA_TMP,ND,ALO_OK)
-	           IF(ALO_OK)THEN
-	             DO I=1,ND
-	               DEN=MAX(1.0_LDP-DJDETA_TMP(I)*CHI_SCAT_CLUMP(I),
-	1                  0.01_LDP)
-	               IF(1.0_LDP-DJDETA_TMP(I)*CHI_SCAT_CLUMP(I)
-	1              .LE. 0.01_LDP)ES_ALI_NFLOOR=ES_ALI_NFLOOR+1
-	               RJNEW=ROLD_ES(I)+(RJ(I)-ROLD_ES(I))/DEN
-	               IF(RJNEW .LE. 0.0_LDP)RJNEW=RJ(I)
-	               ES_DJ=MAX(ES_DJ,
-	1                  ABS(RJNEW-ROLD_ES(I))/
-	2                  MAX(ABS(RJNEW),1.0E-300_LDP))
-	               RJ(I)=RJNEW
-	             END DO
-	           ELSE
-	             ES_ALI_FB=.TRUE.
-	           END IF
 	         END IF
 	       ELSE
 	         IF(FIRST_FREQ .AND. J_IT_COUNTER .EQ. 0)
@@ -1222,7 +1192,7 @@ C ES_ALI_MAX is reached (clamped to 20 at read time, so the existing
 C forced exit still bounds the loop).  Fallback frequencies are not
 C forced to extra passes.
 C
-	        IF((ES_ALI_ON .OR. ES_ALI_MOM_ON) .AND. .NOT. ES_ALI_FB
+	        IF(ES_ALI_ON .AND. .NOT. ES_ALI_FB
 	1          .AND. ES_DJ .GT. ES_ALI_TOL .AND.
 	2          J_IT_COUNTER .LT. ES_ALI_MAX)INACCURATE=.TRUE.
 	      END IF
@@ -1246,7 +1216,7 @@ C
 C edited 27-Oct-2026: accumulate the per-frequency ES-ALI
 C result for the once-per-iteration print [DO_ES_ALI].
 C
-	    IF(ES_ALI_ON .OR. ES_ALI_MOM_ON)THEN
+	    IF(ES_ALI_ON)THEN
 	      ES_ALI_DJMAX=MAX(ES_ALI_DJMAX,ES_DJ)
 	      IF(ES_ALI_FB)THEN
 	        ES_ALI_NFALL=ES_ALI_NFALL+1
@@ -1397,7 +1367,7 @@ C
 ! ever engages; ES_ALI_BA_NFLOOR is printed alongside for the
 ! DO_VAR_CONT side (accumulated there, cumulative here).
 !
-	    IF(ES_ALI_ON .OR. ES_ALI_MOM_ON)THEN
+	    IF(ES_ALI_ON)THEN
 	      IF(CONV_DIAG_LVL .GE. 1)
 	1       CALL ILF_KVB(LUER,' ES_ALI:',5,
 	2       (/'freqs unconverged','max final dJ/J','ALO fallbacks',
