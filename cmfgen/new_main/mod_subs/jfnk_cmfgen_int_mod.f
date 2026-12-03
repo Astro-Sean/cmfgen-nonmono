@@ -811,4 +811,17 @@
 !
 	INTEGER, SAVE :: JFNK_LIN_STAGE=0
 !
+! NT_EVAL_QUIET (03-Dec-2026, [DO_JFNK] coupled-eval path only):
+! JFNK_RESIDUAL_V1 calls SE_BA_NON_THERM_V3 on the perturbed state so
+! the coupled residual carries the same non-thermal ionization/
+! excitation STEQ terms production assembles (the A3 gate failed
+! rel=0.97 on HI ground rows without it). The routine's
+! NON_THERM_SPEC_INFO open/write/close block is pure diagnostics; on
+! the eval path it would append once per residual/JVP eval, so the
+! driver raises this flag to skip that I/O. Default F: production
+! calls are unchanged. Lives here (not MOD_NON_THERM) because
+! mod_subs compiles before subs/non_therm.
+!
+	LOGICAL, SAVE :: NT_EVAL_QUIET=.FALSE.
+!
 	END MODULE JFNK_CMFGEN_INT_MOD
