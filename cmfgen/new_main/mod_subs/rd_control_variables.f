@@ -30,7 +30,7 @@
 !                            absent-key auto-sets: DO_NONMONO_FREQ_MATCH
 !                            (LAM_ES=F), DO_FG13_ALO (LAM_ES=T),
 !                            DO_BA_RES_ACC, DO_BA_RES_REUSE, NG_ABSTAIN,
-!                            DO_ES_ALI (COHERENT_ES, not SOB_FG_KNOP).
+!                            DO_ES_ALI (COHERENT_ES, USE_LAM_ES, not SOB_FG_KNOP).
 !                            Explicit-value overrides print a banner
 !                           .
 ! Altered : 16-Oct-2026 : Self-consistency enforcement: the
@@ -3121,10 +3121,12 @@
 !
 ! ES-ALI keys (27-Oct-2026): optional. DO_ES_ALI turns on the
 ! Olson-Auer-Buchler update of the coherent-ES Lambda iterate inside
-! the USE_LAM_ES loop in COMP_J_BLANK; ES_ALI_TOL is the relative
-! dJ/J convergence target per frequency and ES_ALI_MAX the cap on
-! extra passes (clamped to 20, the existing J_IT_COUNTER forced
-! exit). Defaults preserve the stock Lambda update.
+! the USE_LAM_ES formal-J loop in COMP_J_BLANK; ES_ALI_TOL is the
+! relative dJ/J convergence target per frequency and ES_ALI_MAX the
+! cap on extra passes (clamped to 20, the existing J_IT_COUNTER
+! forced exit). Defaults preserve the stock Lambda update.
+! edited 03-Dec-2026: the USE_LAM_ES=F moment row treats coherent
+! scattering implicitly, so no ES-ALI gate exists on that route.
 !
 	  DO_ES_ALI=.FALSE.
 	  CALL RD_STORE_LOG(DO_ES_ALI,'DO_ES_ALI',L_FALSE,
@@ -3151,11 +3153,13 @@
 ! edited 11-Nov-2026: DO_ES_ALI_BA now requires DO_ES_ALI=T
 ! (CHECK_PARAM_CONSISTENCY hard-stops the pairing) -- the factor
 ! presumes the ES-relaxed J iterate only the ES-ALI J-loop update
-! produces. The two denominator floors differ by design pending
-! E-matrix evidence: 0.01 hardcoded in the COMP_J_BLANK J loop
-! (100x cap) vs ES_ALI_BA_MIN here (10x cap); the run-total
-! counters ES_ALI_NFLOOR / ES_ALI_BA_NFLOOR record whether either
-! ever engages on a real model.
+! produces. edited 03-Dec-2026: it is rejected on SOB +
+! USE_LAM_ES=F because the moment row is already ES-implicit. The
+! two denominator floors differ by design pending E-matrix evidence:
+! 0.01 hardcoded in the COMP_J_BLANK J loop (100x cap) vs
+! ES_ALI_BA_MIN here (10x cap); the run-total counters
+! ES_ALI_NFLOOR / ES_ALI_BA_NFLOOR record whether either ever
+! engages on a real model.
 !
 	  DO_ES_ALI_BA=.FALSE.
 	  CALL RD_STORE_LOG(DO_ES_ALI_BA,'DO_ES_ALI_BA',L_FALSE,
@@ -4425,14 +4429,19 @@
 ! OAB J-loop update collapses the ES-scattering-dominated tail that
 ! plain Lambda leaves pinned, while DO_ES_ALI_BA added nothing
 ! beyond it and stays opt-in. Absent-key only; an explicit VADAT F
-! remains the opt-out. The probe sits behind the two conditions
-! every ES_ALI gate shares (COHERENT_ES, not DO_SOB_FG_KNOP) so the
-! auto-set cannot arm a dead key and trip the
-! CHECK_PARAM_CONSISTENCY inert-gate warning. Both USE_LAM_ES
-! routes carry a stored diagonal (V13 on T, MOM on F), so no
-! solver-mode condition is needed here.
+! remains the opt-out. The probe sits behind the three conditions
+! every live ES_ALI gate shares (COHERENT_ES, USE_LAM_ES, and not
+! DO_SOB_FG_KNOP) so the auto-set cannot arm a dead key and trip
+! the CHECK_PARAM_CONSISTENCY inert-gate warning.
+! edited 03-Dec-2026: USE_LAM_ES added to the probe. On the
+! USE_LAM_ES=F moment route COMP_J_BLANK resets TA to ETA_CLUMP
+! before MOM_J_CMF_NONMONO_V1 and the row already carries coherent
+! scattering implicitly through the absorption term
+! (1-ESEC/CHI)*DTAUONQ; the lagged-scattering OAB premise does not
+! apply there. USE_LAM_ES=T is unchanged.
 !
-	    IF(COHERENT_ES .AND. .NOT. DO_SOB_FG_KNOP)THEN
+	    IF(COHERENT_ES .AND. USE_LAM_ES .AND.
+	1   .NOT. DO_SOB_FG_KNOP)THEN
 	      CALL GET_KEY_STRING(TMP_STRING,'DO_ES_ALI',L_FALSE,
 	1     L_FALSE_TMP)
 	      IF(.NOT. L_FALSE_TMP)THEN
