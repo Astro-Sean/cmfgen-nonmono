@@ -1,5 +1,21 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] WP-C compressing-branch census instrumentation
+      (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
+      First C1 reporting change: the nu census now carries NUC_AMAXU
+      (printed as amaxu), the pre-LAG_SCL coupling ratio
+      |PSI|/NU_TB or |PSIPREV|/NU_TB, beside the post-bound amax.
+      This is diagnostic only; no row equation, guard, solve or write
+      changed. In the rfj fixture amax=0.964143047 and
+      amaxu=0.986285995, so the bound still hides only part of the
+      marginal tail there. Verification: make -C cmfgen DEBUG=nodebug
+      all rc=0; test_mom_solve 154/154, test_mom_nu 53/53,
+      test_mom_blk 67/67, test_iter_output rc=0 and
+      test_alteration_coverage 3/3. Owed: the rest of the C1 census
+      (unbounded a distribution, guard-state flips, direction drift
+      floors, argmax location, clamped-foot counts, retained-vs-sweep
+      direction split), then the smallest supported mechanism fix.
+
 - [~] WP-B pass-count and store-write semantics instrumentation
       (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
       Question: how often does the comp_j_blank INACCURATE loop
