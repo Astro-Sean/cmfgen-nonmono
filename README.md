@@ -126,12 +126,16 @@ The observed-frame continuum rescue described below is enabled by default.
   `docs/audits/knop_phase2*`. Diagnostic only; the solve is
   unchanged.
 - **ES accelerated Lambda iteration** (`DO_ES_ALI`, `DO_ES_ALI_BA`):
-  an Olson-Auer-Buchler Jacobi step on the stored approximate-Lambda
-  diagonal converges the coherent electron-scattering J loop in a
-  few passes instead of the ~2 Lambda steps per iteration the stock
-  update allows, with an optional matching factor for the continuum
-  BA Jacobian. `DO_ES_ALI_BA` requires `DO_ES_ALI`; denominator
-  floor activations are counted in `ES_ALI_NFLOOR` and
+  on the formal-J routes (`USE_LAM_ES=T`), an Olson-Auer-Buchler
+  Jacobi step on the stored approximate-Lambda diagonal converges
+  the coherent electron-scattering J loop in a few passes instead
+  of the ~2 Lambda steps per iteration the stock update allows,
+  with an optional matching factor for the continuum BA Jacobian.
+  The opt-in moment route (`USE_LAM_ES=F`) already treats coherent
+  scattering implicitly in the moment row, so the acceleration is
+  not applied there and `DO_ES_ALI_BA` is rejected on that route.
+  `DO_ES_ALI_BA` requires `DO_ES_ALI`; denominator floor
+  activations are counted in `ES_ALI_NFLOOR` and
   `ES_ALI_BA_NFLOOR`.
 - **ES redistribution convergence diagnostic** (`ES_RESID_DIAG` OBS
   key, default off): writes per-sweep residuals of the non-coherent
