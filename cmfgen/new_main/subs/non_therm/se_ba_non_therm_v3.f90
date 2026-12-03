@@ -7,6 +7,7 @@
 	USE SHOCK_POWER_MOD
 	USE CONTROL_VARIABLE_MOD, only : INC_SHOCK_POWER, SHOCK_POWER_FAC, &
 	        CONV_DIAG_LVL
+	USE JFNK_CMFGEN_INT_MOD, ONLY: NT_EVAL_QUIET
 	IMPLICIT NONE
 !
 ! Altered 17-Aug-2025 : Fixed bug -- accessing wrong stat weigth in ion ID+1.
@@ -263,6 +264,12 @@
 	  END IF
 	END DO
 
+! NT_EVAL_QUIET (03-Dec-2026, [DO_JFNK] coupled-eval path): everything
+! below is NON_THERM_SPEC_INFO diagnostics only. The JFNK coupled
+! residual calls this routine once per residual/JVP eval; skip the
+! file I/O then. Production calls (flag F) are unchanged.
+!
+      IF(.NOT. NT_EVAL_QUIET)THEN
         OPEN(UNIT=LU_TH,FILE='NON_THERM_SPEC_INFO',STATUS='UNKNOWN',POSITION='APPEND')
         CALL SET_LINE_BUFFERING(LU_TH)
 !
@@ -305,7 +312,8 @@
 	               Hz_TO_eV*LOCAL_ION_HEATING(I)+Hz_TO_eV*LOCAL_EXC_HEATING(I)
 	END DO
 	CLOSE(LU_TH)
-	IF(CONV_DIAG_LVL .GE. 1) &
+      END IF
+	IF(CONV_DIAG_LVL .GE. 1 .AND. .NOT. NT_EVAL_QUIET) &
 	  WRITE(6,'(A,ES12.4)') &
 	    ' Non-thermal deposition scale factor : ',DEC_NRG_SCL_FAC
 !
