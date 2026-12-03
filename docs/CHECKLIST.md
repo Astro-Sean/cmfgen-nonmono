@@ -1,5 +1,27 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] WP-B pass-count and store-write semantics instrumentation
+      (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
+      Question: how often does the comp_j_blank INACCURATE loop
+      re-solve one frequency, how large is the nominal cumulative
+      J_NEXT write factor, and does FEDD change between repeat passes
+      on the ES-implicit moment route? Added the diagnostic-only
+      MOM_PASS_CENSUS: one pass histogram entry per frequency, exact
+      zero and <=1e-14 repeat-dFEDD counts, max repeat dFEDD, nominal
+      effective-relaxation mean/min/max, and a level-3 per-frequency
+      record. JFNK residual-evaluation sweeps are excluded. Default
+      OUT_LEVEL=1 output is unchanged; aggregates print at level 2 and
+      per-frequency rows only at level 3. No solver store write or
+      convergence test changed. Verification: comp_j_blank.f compiles
+      with the production ifort flags; test_iter_output,
+      test_obs_nonmono_dispatch, test_mom_esali, test_mom_solve,
+      test_mom_nu, test_mom_blk and test_vadat_keys all pass after the
+      edit. Prepared but did not submit the production diagnostics arm
+      configs/dessart_m15_2p82d_VAL_sob_lamesF_blkgmres_passdiag.yaml
+      (OUT_LEVEL=2) with scorer
+      scripts/score_mom_passdiag_arm.py. The production census is
+      still owed before any B2 behaviour change.
+
 - [x] WP-A moment-route ES-ALI wrong-premise fix (03-Dec-2026;
       serves the SOB + USE_LAM_ES=F moment-route cell). Question:
       does coherent electron scattering enter MOM_J_CMF_NONMONO_V1
