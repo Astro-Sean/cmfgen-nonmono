@@ -110,8 +110,9 @@ key previously resolved armed-T on the V13 route; an explicit T
 is still honoured but warns it is inert there);
 `DO_BA_RES_ACC=T`; `DO_BA_RES_REUSE=T` (when
 `DO_BA_RES_ACC` ends up T); `NG_ABSTAIN=T`; `DO_ES_ALI=T`
-(11-Nov-2026, when `COHERENT_ES` and not `DO_SOB_FG_KNOP` - both
-`USE_LAM_ES` routes carry a stored diagonal). `LAM_SET=F` is an
+(11-Nov-2026, when `COHERENT_ES`, `USE_LAM_ES=T`, and not
+`DO_SOB_FG_KNOP`; route-restricted 03-Dec-2026 because the
+moment row is ES-implicit). `LAM_SET=F` is an
 override auto-set (applied even to explicit T, like KNOP, because
 the key is structurally incompatible, not a knob). Overrides of
 explicit user values (e.g. `GLOBAL_LINE`) print a banner warning
@@ -205,14 +206,16 @@ which stamps the same value in the initial VADAT.
   as the solver dispatch (`GET_FG_ALO_DIAG` under KNOP /
   `DO_SOB_FG_KNOP`); `KN_NO_GAIN` is forced T under KNOP since
   08-Nov-2026, so the DEN floor (0.01) albedo <= 1 assumption
-  holds there automatically. Extended 29-Oct-2026
-  (`ES_ALI_MOM_ON`): same OAB Jacobi update on the `USE_LAM_ES=F`
-  branch under `DO_NONMONO_SOB`, where `MOM_J_CMF_NONMONO_V1`
-  solves J with the scattering source lagged
-  (TA = ETA + chi_scat*RJ_prev). Uses `GET_MOM_ALO_DIAG`. Gated on
-  `DO_ES_ALI` + `COHERENT_ES` + `.NOT.USE_LAM_ES` +
-  `.NOT.DOB_FG_KNOP`; shares ES_DJ/ES_ALI_TOL/ES_ALI_MAX and the
-  fallback/print accounting. Runtime status unverified.
+  holds there automatically. The 29-Oct-2026 `ES_ALI_MOM_ON`
+  extension was removed 03-Dec-2026: on `USE_LAM_ES=F`,
+  `COMP_J_BLANK` resets TA to `ETA_CLUMP` before
+  `MOM_J_CMF_NONMONO_V1`, and the moment row carries coherent
+  scattering implicitly through its `(1-COH)` absorption
+  diagonal. There is no lagged-scattering residual for the OAB
+  step to correct; at the DEN floor the removed recursion
+  amplified pass error as `|1-1/DEN|^n`. Explicit `DO_ES_ALI=T`
+  on the moment route now warns as inert; the absent-key SOB
+  auto-set requires `USE_LAM_ES=T`.
 - `DO_ES_ALI_BA` (default F; `ES_ALI_BA_MIN` 0.1): same Jacobi
   factor as DO_ES_ALI applied to the stored ALO when
   `do_var_cont.f` fills TX - the BA linearization then sees the
@@ -226,6 +229,10 @@ which stamps the same value in the initial VADAT.
   arm showed no gain over X2, so it stays opt-in). The J-loop DEN
   floor (0.01) and `ES_ALI_BA_MIN` (0.1) differ by design;
   activations are counted in `ES_ALI_NFLOOR`/`ES_ALI_BA_NFLOOR`.
+  Since 03-Dec-2026 `DO_ES_ALI_BA=T` hard-stops on SOB +
+  `USE_LAM_ES=F`: the moment ALO is already the ES-implicit
+  source response, so the bare-Lambda amplification has no
+  premise there.
 - `DO_FG13_ALO_TRI` (default F): `FG_J_CMF_V13` stores the
   off-diagonal Lambda* entries `dJ(K)/dS'(K+/-1)` from the direct
   A1/A2 (+ propagated A0*A2) ray coefficients
