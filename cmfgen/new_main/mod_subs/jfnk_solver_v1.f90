@@ -402,14 +402,20 @@ module jfnk_solver_v1_mod
    ! built on a different operator every iteration (measured
    ! hess_res 150-450x below true_res). With freeze on, the cap is
    ! computed once from the FIRST Arnoldi direction of each GMRES
-   ! solve and reused for the rest -- h is then a fixed scalar and
-   ! the FD map is exactly homogeneous. jfnk_h_freeze_nv counts how
-   ! many later matvecs would have shrunk the step. jfnk_h_form_sel
-   ! picks the base-step formula: 0 = inf-norm (stock), 1 = Knoll &
-   ! Keyes 2004 two-norm, 2 = componentwise reduced to the scalar
-   ! min over active components.
+   ! solve and reused for the rest. The frozen quantity is the
+   ! inf-norm state displacement rho = h*max_i|v_i|, not scalar h:
+   ! Arnoldi directions have different component norms, so a frozen
+   ! scalar makes the physical perturbation direction-dependent and
+   ! can trip the ||h*v|| guard. The scalar step is recomputed as
+   ! rho/||v||inf on every matvec. This removes the avoidable norm-
+   ! scaling dependence; nonlinear F still makes the FD map inexact.
+   ! jfnk_h_freeze_nv counts how many later matvecs would have
+   ! shrunk the step. jfnk_h_form_sel picks the base-step formula:
+   ! 0 = inf-norm (stock), 1 = Knoll & Keyes 2004 two-norm,
+   ! 2 = componentwise reduced to the scalar min over active
+   ! components.
    logical          :: jfnk_do_h_freeze = .false.
-   double precision :: jfnk_h_frozen = 0d0
+   double precision :: jfnk_h_frozen_rho = 0d0
    logical          :: jfnk_h_frozen_active = .false.
    integer          :: jfnk_h_freeze_nv = 0
    integer          :: jfnk_h_form_sel = 0
