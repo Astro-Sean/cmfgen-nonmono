@@ -6561,8 +6561,8 @@
 ! JFNK_SEC_FROZEN (01-Dec-2026): the driver holds this during a Newton
 ! solve so pairs recorded mid-Arnoldi cannot rebuild the D columns
 ! and change M between applies -- a mid-cycle operator change breaks
-! the Krylov least-squares model. Pending pairs materialize at the
-! next unfrozen apply (next admission / post-solve sync).
+! the Krylov least-squares model. Pending pairs materialize through
+! the explicit Newton-boundary sync in JFNK_DIAGNOSTIC_V1.
 !
 	  IF(JFNK_SEC_N .GT. JFNK_SEC_BUILT_N .AND.
 	1     .NOT. JFNK_SEC_FROZEN)THEN
@@ -7461,6 +7461,16 @@
 	  JFNK_N_PRECOND_REFRESH = JFNK_N_PRECOND_REFRESH + 1
 	  jfnk_need_precond_refresh = 0
 	END IF
+!
+! The solver calls this routine only at Newton-iteration boundaries,
+! so it is the safe point to materialize the secant pairs recorded by
+! the last GMRES solve. JFNK_SEC_FROZEN still blocks the lazy apply
+! path inside Arnoldi; this explicit sync keeps the operator fixed
+! within each solve while letting the next solve use the measured
+! directions. Without it the pairs stayed pending until the driver
+! cleared them at the next activation (03-Dec-2026).
+!
+	CALL JFNK_SEC_SYNC_V1(JFNK_NT * JFNK_ND)
 !
 	END SUBROUTINE JFNK_DIAGNOSTIC_V1
 
