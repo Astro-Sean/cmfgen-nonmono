@@ -4242,10 +4242,43 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       harness. The Python aggregator still exits 12, matching
       the previously documented unrelated failure count; the
       failure list could not be preserved because build.sh
-      unlinks its redirect. Corrected arm IN FLIGHT: job
-      13942506 E07_0p78d_hfrzrho, warm restart through the
-      clone script. Success criteria: no post-first-direction
-      'unusable FD step', GMRES uses more than two Arnoldi
-      vectors, hess/true remains order unity, true_res
-      contracts across restarts, and a coupled Newton
-      correction commits inside 40 evals.
+      unlinks its redirect. Corrected arm VERDICT (job
+      13942506 E07_0p78d_hfrzrho, cancelled once answered):
+      the rho freeze fixed the scaling defect. No production
+      post-first-direction 'unusable FD step' occurred; the
+      only 100/100 lines were deliberate diagnostic hscan
+      probes. HADAPT selected x1 on the first real direction,
+      rho stayed fixed at 1.0e-4 while scalar h moved from
+      1.5991e-4 to 2.9584e-7 with direction norm. GMRES used
+      four Arnoldi vectors, the first failed TRES claim was
+      close (hess 7.46e-6/true 2.80e-4 vs acc 1.74e-4), the
+      restart angle was 0.364, and the next claim passed with
+      hess 2.48e-6/true 2.01e-6. The step was a full Newton
+      step with cos(F,Js)=0.727, ared/pred=1.52, no Cauchy or
+      line search, and |F| fell 1.737e-1 -> 1.574e-1. The
+      second solve then stalled (angle 0.949-0.982) but with
+      hess/true order unity (1.07e-1 vs 1.40e-1), so the
+      remaining limit is preconditioner quality rather than
+      FD operator inconsistency. The admission consumed 44
+      evals/29 JVPs and attempted a baseline rebuild.
+      CORRECTNESS DEFECT REPRODUCED: the rebuild eval returned
+      nbad=23160 and sentinel residual 4.1e36, yet the driver
+      still adopted POPS_BASE and committed MAXCH=10.905.
+      Cause: RESIDUAL_V1 can cap bad entries without raising
+      JFNK_EVAL_BROKEN, while the rebuild driver checks only
+      JFNK_EVAL_BROKEN. Fix landed in jfnk_cmfgen_interface_v1:
+      any nbad in the rebuild baseline eval now raises the
+      driver-visible broken flag, forcing the catastrophic/
+      no-commit path. Verification: production compile clean;
+      the operator-interface battery passed 37/37 including the
+      new rebuild-guard assertion. The aggregate suite was
+      111/124; 12 failures match the pre-existing build3 list,
+      including the test_stag_graded B2 preconditioner-refresh
+      failure inside test_jfnk_solver, while test_cfr4 was a
+      Unicode decode flake that passed 17/17 on rerun. The next
+      arm is cleared on this guard. Separately, the rank-16
+      secant never materialized: JFNK_INIT_V1 clears recorded
+      pairs every activation and SEC_FROZEN spans the whole
+      Newton solve, so the 'next admission' sync comment is
+      unreachable in practice. That is the next preconditioner
+      defect to audit.
