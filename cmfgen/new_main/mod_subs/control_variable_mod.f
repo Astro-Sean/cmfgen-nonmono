@@ -2361,23 +2361,24 @@
 	LOGICAL DO_SOB_FG_KNOP
 !
 ! DO_ES_ALI (VADAT [DO_ES_ALI], default F): accelerated (ALI)
-! convergence of coherent electron scattering inside the J loop in
-! COMP_J_BLANK. Two gates cover the nonmono routes: ES_ALI_ON on
-! USE_LAM_ES=T (V13 solver under DO_NONMONO_SOB, KNOP solver under
-! DO_NONMONO_KNOP; excluded under DO_SOB_FG_KNOP) and ES_ALI_MOM_ON
-! on USE_LAM_ES=F (MOM_J_CMF_NONMONO_V1 diagonal). The stock loop
-! sets RJ=TC (plain Lambda iteration) and exits on the
-! Eddington-factor test alone, so an electron-scattering dominated
-! atmosphere gets ~2 Lambda steps per great iteration. With
-! DO_ES_ALI=T each pass applies an Olson-Auer-Buchler Jacobi
-! update built on the solver's stored diagonal
-! (GET_FG13_ALO_DIAG / GET_FG_ALO_DIAG / GET_MOM_ALO_DIAG) and the
-! loop keeps iterating until the RJ update is below ES_ALI_TOL or
-! J_IT_COUNTER reaches ES_ALI_MAX (clamped to 20, the existing
-! forced exit). VADAT default F; under DO_NONMONO_SOB an absent key
-! auto-sets T (11-Nov-2026, warm-arm evidence in
+! convergence of coherent electron scattering inside the formal-J
+! loop in COMP_J_BLANK. The live gate is USE_LAM_ES=T (V13 solver
+! under DO_NONMONO_SOB, KNOP solver under DO_NONMONO_KNOP; excluded
+! under DO_SOB_FG_KNOP). The stock loop sets RJ=TC (plain Lambda
+! iteration) and exits on the Eddington-factor test alone, so an
+! electron-scattering dominated atmosphere gets ~2 Lambda steps per
+! great iteration. With DO_ES_ALI=T each pass applies an
+! Olson-Auer-Buchler Jacobi update built on the solver's stored
+! diagonal (GET_FG13_ALO_DIAG / GET_FG_ALO_DIAG) and the loop keeps
+! iterating until the RJ update is below ES_ALI_TOL or J_IT_COUNTER
+! reaches ES_ALI_MAX (clamped to 20, the existing forced exit).
+! VADAT default F; under DO_NONMONO_SOB + USE_LAM_ES=T an absent
+! key auto-sets T (11-Nov-2026, warm-arm evidence in
 ! docs/audits/SOB_ACCELERATION_RESULTS.md) provided COHERENT_ES and
-! not DO_SOB_FG_KNOP -- an explicit F remains the opt-out. Explicit
+! not DO_SOB_FG_KNOP -- an explicit F remains the opt-out.
+! edited 03-Dec-2026: removed the USE_LAM_ES=F gate. The moment
+! row treats coherent scattering implicitly rather than as a lagged
+! source, so the OAB residual premise does not exist there. Explicit
 ! F elsewhere leaves the Lambda update and the exit test untouched.
 !
 	LOGICAL DO_ES_ALI
@@ -2411,10 +2412,12 @@
 ! denominator (default 0.1, cap 10x) where the J-loop DEN floor is
 ! 0.01 (cap 100x) -- the asymmetry is deliberate pending
 ! E-matrix evidence; ES_ALI_BA_NFLOOR counts activations.
-! Active only where the ALO fill runs (DO_FG13_ALO or
-! DO_SOB_FG_KNOP paths); the correction is applied per depth to
-! every filled band, so it composes with DO_FG13_ALO_TRI. Default F
-! leaves the linearization unchanged.
+! Active only where the ALO fill runs on a lagged-ES formal-J
+! route (DO_FG13_ALO or DO_SOB_FG_KNOP paths); the correction is
+! applied per depth to every filled band, so it composes with
+! DO_FG13_ALO_TRI. CHECK_PARAM_CONSISTENCY rejects it on SOB +
+! USE_LAM_ES=F because the moment row is already ES-implicit.
+! Default F leaves the linearization unchanged.
 !
 	LOGICAL DO_ES_ALI_BA
 	REAL(KIND=LDP) ES_ALI_BA_MIN
