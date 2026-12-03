@@ -1,0 +1,1077 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{underscore}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{K}{>{\ttfamily\small}p{3.6cm}}
+\newcolumntype{T}{p{0.9cm}}
+\newcolumntype{D}{>{\ttfamily\small}p{2.6cm}}
+\newcolumntype{M}{p{9.8cm}}
+
+\pagestyle{fancy}
+\fancyhead[L]{\small CMFGEN control parameter reference}
+\fancyhead[R]{\small non-monotonic fork}
+\fancyfoot[C]{\small\thepage}
+
+\title{\textbf{CMFGEN Control Parameter Reference}\\[4pt]
+\large VADAT and CMF\_FLUX\_PARAM keys for the non-monotonic fork}
+\author{User-level documentation -- SN2024pba project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Purpose and scope}
+
+This document is the user-level reference for every control key appearing in
+the two runtime control files used by this project:
+
+\begin{itemize}
+  \item \textbf{VADAT} -- the master control file of the CMFGEN population
+  solver (\texttt{cmfgen\_dev.exe}), one per run directory.
+  \item \textbf{CMF\_FLUX\_PARAM} -- the control file of the
+  comoving-frame spectral renderer (\texttt{cmf\_flux.exe}), one per
+  \texttt{obs/} directory.
+\end{itemize}
+
+For each key the tables give the key name verbatim, its type, the value used
+\emph{in this work}, and an explanation of its meaning together with the other
+accepted values. ``This work'' means the m15 validation decks
+(\texttt{dessart\_m15\_2p82d\_VAL2\_sob/knop}) and the SN\_A production chain,
+which share the pipeline defaults of \texttt{scripts/run\_model\_grid.py}
+unless noted. Where the Sobolev (SOB) and Knop (KNOP) validation arms differ,
+both values are shown.
+
+Keys marked with $\dagger$ are additions of the non-monotonic fork; they do
+not exist in upstream CMFGEN (\texttt{cur\_cmf\_18jun25}). Keys marked with
+$\ddagger$ are upstream keys whose meaning the fork modifies.
+
+\section{Conventions}
+
+\begin{itemize}
+  \item \textbf{File format.} One key per line: the value first, then the key
+  name in square brackets, e.g.\ \texttt{T [FIX\_T]}. Keys are
+  case-insensitive. Values use Fortran syntax: \texttt{T}/\texttt{F} logicals,
+  \texttt{D} exponents for reals (\texttt{1.0D-4} $= 10^{-4}$), unquoted
+  strings.
+  \item \textbf{Types.} L = logical, R = real, I = integer, S = string,
+  L$_n$ = comma-separated logical pair.
+  \item \textbf{Absent-key auto-sets.}$\dagger$ If a key is \emph{omitted}
+  from VADAT, the fork may install a non-monotonic-aware default different
+  from the upstream default; an explicit value always wins over an auto-set.
+  Exceptions are the structural overrides (\texttt{LAM\_SET=F};
+  \texttt{USE\_LAM\_ES=T}, \texttt{KN\_NO\_GAIN=T},
+  \texttt{DO\_NONMONO\_FREQ\_MATCH=T} under KNOP), which apply even over
+  explicit input and print a banner.
+  \item \textbf{Units.} Radius in $10^{10}$\,cm, velocities in km\,s$^{-1}$,
+  luminosity in L$_\odot$, mass in M$_\odot$, temperatures in $10^4$\,K
+  unless stated otherwise.
+  \item \textbf{Do not guess rule.} Keys control tightly coupled machinery.
+  Changing one without reading the cross-references in
+  \texttt{docs/NONMONO\_KEYS.md} is the most common way to produce a deck
+  that parses but solves the wrong equations.
+\end{itemize}
+
+\part{VADAT keys}
+
+\section{Model structure and hydrodynamic input}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+RSTAR & R & 14546.88 & Inner boundary radius in $10^{10}$\,cm. For hydro
+input this is the radius of the deepest CMFGEN grid point; the m15 value is
+$1.45\times10^{14}$\,cm.\\
+RMAX & R & 8.614 & Outer radius in units of RSTAR. Matches the outer edge of
+the hydro profile after the wind truncation.\\
+VEL\_LAW & I & 14 & Velocity-structure selector. Accepted in this fork:
+\texttt{1--3} classic beta-laws (read BETA, VINF, VCORE); \texttt{5} SN
+power-law density input; \texttt{11} hydro R/V/sigma verbatim on the file
+grid; \texttt{12} legacy IIn table reader; \texttt{13} hydro grid built on a
+constant electron-scattering optical-depth scale (non-convergent on m15 --
+CDS cliff crossed in one cell pair); \texttt{14} hydro grid blended between
+tau and radius spacing (project default; resolves the CDS in $\sim$24 graded
+cells).\\
+VINF & R & 7073.6 & Terminal velocity (km\,s$^{-1}$). Used by beta-laws and
+for grid scaling even under hydro input; set to the maximum hydro velocity.\\
+VCORE & R & 7073.6 & Core velocity for beta-laws (km\,s$^{-1}$). Not used
+under \texttt{VEL\_LAW=14} but must be present.\\
+BETA1 & R & 1.0 & Exponent of the first beta velocity law; unused for hydro
+input but must be present.\\
+LSTAR & R & 4.27D8 & Luminosity input in L$_\odot$. For hydro models this is
+the energy-conserving luminosity at the inner boundary; the solver may not
+radiate more than this in total, so it is the primary energy-budget check.\\
+MDOT & R & 1.0D-20 & Mass-loss rate in M$_\odot$\,yr$^{-1}$. Effectively zero
+for SN ejecta: the density structure comes from the hydro file, not a wind
+conservation law.\\
+MASS & R & 3.07D-2 & Ejecta mass (M$_\odot$) entering the hydro profile
+normalisation.\\
+SN\_AGE & R & 2.824 & Age of the supernova in days at the snapshot.\\
+SN\_T\_OPT & S & USE\_HYDRO & Source of the temperature structure for a
+hydro-input model: \texttt{USE\_HYDRO} takes the hydro temperature column;
+\texttt{USE\_T\_IN} takes the restarted T\_IN file.\\
+PURE\_HUB & L & F & T forces pure homologous flow $v=r/t$ from the age and
+radii, discarding the hydro velocity column. F keeps the hydro velocities,
+including any non-monotonic structure -- required for this project.\\
+LIN\_RD\_SN\_DATA & L & T & Linear interpolation when reading SN\_HYDRO\_DATA;
+F uses logarithmic interpolation of the hydro columns.\\
+T\_ON\_R & L & T & Interpolate the temperature on the radius grid; the
+alternative is interpolation on the spherical tau scale.\\
+RD\_IN\_R\_GRID & L & F & T reads a predetermined radius grid from file rather
+than building one from the velocity law.\\
+REV\_RGRID & L & F & T lets CMFGEN revise the radius grid during the run.
+Project default F: the grid is fixed by the hydro conversion and silent
+re-gridding would corrupt warm-restart bookkeeping.\\
+TS\_NO & I & 1 & Time-sequence number; 1 for the initial model of a
+time-dependent sequence. Only relevant with \texttt{DO\_CO\_MOV\_DDT}.\\
+SN\_DEBUG / SN\_DEBUG\_LUM & L & T / T & Verbose diagnostics from the SN
+hydro readers and the luminosity bookkeeping. Harmless output volume.\\
+DO\_HYDRO & L & F & Couple to a time-dependent hydrostatic adjustment. Not
+used in this project; snapshot models only.\\
+N\_IB\_INS / N\_OB\_INS & I & 0 / 0 & Number of extra grid points inserted at
+the inner/outer boundary. Project default 0 (Luc's original deck used small
+nonzero values); insertion interacts badly with hydro-derived grids.\\
+REXT\_FAC & R & 0.0 & Radius extension factor; 0 means no artificial extension
+of the outer boundary.\\
+\bottomrule
+\end{longtable}
+
+\section{Energetics: radioactivity, non-thermal electrons, shock power}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+INC\_RAD\_DECAYS & L & F & Include radioactive decay energy input (Ni/Co
+chain). F on the m15 deck because the decay power at 2.82\,d is negligible
+there; T for the SN\_A production chain.\\
+GAMRAY\_TRANS & S & ABS\_TRANS & Gamma-ray energy transport:
+\texttt{LOCAL} deposits decay energy at the production site (confined below
+the He layer in stripped models); \texttt{NONLOCAL} and \texttt{RAD\_TRANS}
+transport the gamma-ray field (both hard-stopped under
+\texttt{DO\_NONMONO\_SOB}); \texttt{ABS\_TRANS} is the single-pass absorption
+transport sanctioned for non-monotonic runs.\\
+TRT\_NON\_TE & L & T & Treat non-thermal electrons. Pipeline default T
+(directive 25-Nov-2026): under \texttt{FIX\_T=T} the non-thermal channel is
+the only route for decay energy to reach the populations.\\
+INS\_DEP & L & F & Instantaneous deposition approximation for gamma rays.\\
+INC\_SHOCK\_POWER & L & F & Include shock-power deposition read from the
+hydro simulation.\\
+SCL\_PWR\_BY\_FCL & L & F & Scale shock power by the clumping factor.\\
+ADD\_SHOCK\_POWER\_SLOWLY & L & F & Ramp shock power in over early iterations
+to ease convergence.\\
+\bottomrule
+\end{longtable}
+
+\section{Relativistic and time-dependent transfer terms}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+REL\_OBS / REL\_CMF & L & F / F & Relativistic corrections in the
+observer-frame and comoving-frame transfer.\\
+INCL\_REL & L & F & Include relativistic terms in the transfer equation.\\
+USE\_J\_REL / USE\_JREL & L & F / F & Solve moment equations with the
+relativistic solver. Structurally rejected under both non-monotonic flags.\\
+USE\_FRM\_REL & L & F & Relativistic formal solution; likewise rejected under
+non-monotonic flags.\\
+DO\_DDT / DO\_CO\_MOV\_DDT & L & F / F & Include the comoving time derivative
+in the statistical-equilibrium equations (time-dependent mode).\\
+INC\_AD & L & F & Include adiabatic cooling in the energy equation.\\
+INC\_ADV / INCL\_ADV\_TRANS & L & F / F & Advection terms in the rate and
+transfer equations.\\
+INCL\_DJDT / USE\_DJDT\_RTE / USE\_Dr4JDT & L & F & dJ/dt terms in the
+transfer equation for SN models; \texttt{USE\_DJDT\_RTE} is rejected under
+the non-monotonic flags.\\
+\bottomrule
+\end{longtable}
+
+\section{Clumping}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_CL & L & F & Master clumping switch. F: homogeneous ejecta (the m15
+validation choice).\\
+CL\_LAW & S & EXPO & Clumping law. Accepted: \texttt{EXPO} (exponential
+onset), \texttt{CARE}, \texttt{POWER}, \texttt{EXP2}. Only read when
+\texttt{DO\_CL=T}.\\
+N\_CL\_PAR & I & 2 & Number of clumping-law parameters that follow.\\
+CL\_PAR\_1 / CL\_PAR\_2 & R & 0.1 / 200 & Law parameters; for EXPO these are
+the volume filling factor at the inner boundary and the velocity scale
+(km\,s$^{-1}$) of the exponential onset.\\
+\bottomrule
+\end{longtable}
+
+\section{Continuum frequency grid}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+RD\_CF\_FILE & L & F & T reads continuum frequencies from a file instead of
+building the grid; used by restarts that must reproduce a donor grid exactly.\\
+MIN\_CF / MAX\_CF & R & 3.0D-3 / 2.0D2 & Minimum/maximum frequency of the
+continuum grid, in units of the hydrogen Lyman edge frequency. Controls the
+spectral coverage of the model.\\
+FRAC\_SP & R & 1.10 & Fractional spacing factor for small frequency gaps in
+the grid generator.\\
+AMP\_FAC & R & 1.05 & Amplification factor for large frequency ranges;
+controls how the grid coarsens away from edges.\\
+MAX\_BF & R & 0.10 & Maximum frequency spacing close to a bound-free edge,
+as a fraction of the edge frequency.\\
+\bottomrule
+\end{longtable}
+
+\section{Continuum radiative transfer}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DIF & L & T & Use the diffusion approximation at the inner boundary. Required
+for consistency with \texttt{IB\_METH=DIFFUSION}.\\
+IB\_METH & S & DIFFUSION & Inner boundary method. Accepted:
+\texttt{DIFFUSION} (diffusion flux boundary, this work), \texttt{HOLLOW}
+(hollow-shell, incident point-source illumination), \texttt{ZERO\_FLUX}
+(no incident flux; physically wrong for SN ejecta powered from below --
+present for specialised tests only).\\
+IB\_STAB & R & 0.1 & Inner-boundary stabilization factor damping the boundary
+correction between iterations.\\
+OB\_METH & S & HONJ & Outer boundary method: \texttt{HONJ} uses the moment
+closure on J; \texttt{HALF\_MOM} uses the half-moment estimate.\\
+COH\_ES & L & T & Assume coherent (monochromatic) electron scattering in the
+comoving frame. T is standard for the population solve; the renderer uses its
+own incoherent treatment (see CMF\_FLUX\_PARAM).\\
+USE\_LAM\_ES & L & T & Use the Lambda-iteration electron-scattering update
+with ray solutions. Structurally forced T under \texttt{DO\_NONMONO\_KNOP};
+absent-key auto-set T under \texttt{DO\_NONMONO\_SOB}. F selects the
+experimental \texttt{MOM\_J\_CMF\_NONMONO\_V1} route (unsupported for
+production validation).\\
+JC\_W\_EDD & L & T & Compute the continuum mean intensity using Eddington
+factors rather than the moment closure.\\
+JBAR\_W\_EDD & L & T & Compute the line mean intensity JBAR with Eddington
+factors.\\
+N\_TYPE & S & N\_ON\_J & Weighting of the variable-Eddington correction.
+Accepted: \texttt{N\_ON\_J}, \texttt{N\_ON\_F}.\\
+FG\_OPT & S & INT/INS & Frequency handling in the formal solution:
+\texttt{INT/INS} interpolate and insert extra frequencies;
+\texttt{INS} insert only; \texttt{INT} interpolate only.\\
+CHK\_J / CHK\_XM / CHK\_H & S & ABS\_VAL / SET\_POS / MAX\_VAL & Positivity
+repair policy inside the moment solvers for J, the radiation-pressure-like
+variable, and the flux-like variable. Accepted: \texttt{ABS\_VAL} (take
+absolute value), \texttt{SET\_POS} (floor at a small positive value),
+\texttt{MAX\_VAL} (clamp at the largest admissible), \texttt{NONE}.\\
+METHOD & S & ZERO & Interpolation method for the opacity/emissivity store in
+the population solve; \texttt{ZERO} selects the modern tabulated evaluation,
+\texttt{LOGMON} log-monotonic interpolation.\\
+LUM\_METH & S & ZERO & Method for the outer luminosity diagnostic;
+\texttt{ZERO} is the default estimator.\\
+VFRAC\_FG / VFRAC\_MOM & R & 0.5 / 1.0 & Velocity-gradient blending fraction
+in the formal-solution and moment-equation angular factors; 1.0 uses the
+full local gradient.\\
+THK\_CONT & L & T & Thick continuum inner boundary condition. Project
+default is F (thin outer boundary) for wind models; the m15 deck uses T.\\
+TRAP\_J & L & T & Trap and floor negative J values produced by moment
+closures during transient iterates.\\
+CHK\_NG & L & T & Check that Ng acceleration produced a reasonable
+temperature correction before accepting it.\\
+OLD\_J & L & F & Read an old mean-intensity file as the initial
+electron-scattering estimate.\\
+MIX\_COH & L & F & Mix coherent and incoherent electron scattering rather
+than treating it as purely coherent.\\
+ES\_FAC & R & 0.1 & Scaling factor applied to the electron-scattering
+source-function correction.\\
+MAX\_DEC & R & 1.0D4 & Maximum decrease factor allowed in a population
+correction per iteration.\\
+OB\_RAT / IB\_RAT & R & 1.5 / 2.0 & Outer/inner boundary grid-spacing
+ratios used when refining the boundary grids.\\
+LAM\_SCALE\_OPT & S & NONE & Scaling option for the Lambda-iteration
+corrections; only the value \texttt{LIMIT} activates the limiting variant.\\
+COMP\_F & L & F & Compute new continuum Eddington factors f each iteration.
+F on the LTE cold start (factors first computed when radiation field
+exists); T for warm-started and later-iteration models -- the SN\_A chain
+runs with T.\\
+ACC\_F & R & 1.0D-4 & Convergence accuracy for the Eddington-factor
+iteration.\\
+INC\_GRID & L & F & Increase the grid size for accuracy in the moment
+solution. Must stay F under both non-monotonic flags.\\
+ALL\_FREQ & L & F & Apply the accuracy-increasing interpolation to all
+frequencies.\\
+ACC\_END & R & 5.0 & Apply increased accuracy below this frequency (units of
+the H edge); with \texttt{ALL\_FREQ=F} this limits the extra cost.\\
+N\_INS / ST\_INT / END\_INT / ND\_QUAD & I & 0 / 40 / 55 / 0 & Frequency-grid
+insertion and interpolation controls for the moment-solution accuracy
+refinement; 0 disables the corresponding refinement.\\
+INTERP\_TYPE & S & LOG & Perform frequency interpolations in the LOG or LIN
+plane.\\
+N\_PAR & I & 2000 & Number of frequencies per block for incrementing the BA
+matrix in the continuum loop.\\
+DO\_NG & L & T & Perform Ng acceleration of the population iteration when
+applicable.\\
+BEG\_NG & R & 1.0D1 & Percentage accuracy (MAXCH) at which Ng acceleration
+may begin.\\
+IBEG\_NG & I & 20 & Iteration at which Ng acceleration may begin.\\
+BW\_NG & I & 40 & Depth band width for the Ng extrapolation windows.\\
+ITS/NG & I & 15 & Minimum number of iterations between Ng accelerations
+($\ge 4$).\\
+NG\_ABSTAIN$\dagger$ & L & T & Hold individual Ng-extrapolation components
+when their correction is non-contractive or non-positive, per component,
+instead of discarding the whole acceleration. Absent-key auto-set T under
+SOB.\\
+\bottomrule
+\end{longtable}
+
+\section{Line blanketing and the Sobolev/Knop line treatment}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+GLOBAL\_LINE & S & SOB / BLANK & Global line treatment. Accepted:
+\texttt{SOB} (Sobolev line transfer for all species unless overridden per
+ion); \texttt{BLANK} (comoving-frame blanketed transfer; required by the
+Knop pathway, which performs its own CMF line solve); \texttt{NONE} (per-ion
+selection only). SOB arm: SOB; KNOP arm: BLANK.\\
+TRANS\_xx & S & SOB / BLANK & Per-ion line treatment overriding
+GLOBAL\_LINE; one key per ionization stage, e.g.\ \texttt{TRANS\_FeIII}.
+Accepted: \texttt{SOB}, \texttt{BLANK}, \texttt{NONE}. In this work all
+present ions share the global setting; mixing is only meaningful for
+diagnostics. The full ion list is in Appendix~A.\\
+GF\_CUT & R & 2.0D-3 & Oscillator-strength cut: lines weaker than this
+fraction of the strongest line are dropped from the blanketing.\\
+GF\_LEV\_CUT & I & 9 & Level-depth cut in the gf selection.\\
+AT\_CUT & I & 10 & Atomic-data level count cut for line inclusion.\\
+MIN\_TRANS & I & 9 & Minimum number of transitions per ion for the species
+to be treated as blanketed.\\
+THK\_LINE & L & T & Thick-line inner boundary condition.\\
+CHK\_L\_POS & L & T & Check that line opacities stay positive during the
+iteration; repairs are logged.\\
+NEG\_OPAC\_OPT & S & ESEC\_CHK & Negative-opacity handling in blanketing
+mode. Accepted: \texttt{ESEC\_CHK} (correct against the electron-scattering
+opacity floor -- required for non-monotonic runs), \texttt{SRCE\_CHK}
+(correct against the source-function consistency check; used by the
+renderer).\\
+ALLOW\_OL & L & F & Allow for overlap of close lines in the Sobolev
+treatment.\\
+OL\_DIF & R & 50.0 & Maximum velocity separation (km\,s$^{-1}$) for two
+lines to be treated as overlapping when \texttt{ALLOW\_OL=T}.\\
+SCL\_LN / SCL\_LN\_FAC & L / R & F / 0.5 & Scale the line cooling rate in the
+radiative-equilibrium equation, by the given factor.\\
+SCL\_SL\_OPAC & L & T & Scale superlevel line opacities/emissivities so the
+heating/cooling bookkeeping stays consistent.\\
+LAM\_SET & L & F & Restrict the line-blanketing calculation to the
+wavelength window F\_LAM\_BEG--F\_LAM\_END. Structurally normalised to F
+under the non-monotonic flags: a windowed blanketing is inconsistent with
+full-range CMF coupling.\\
+F\_LAM\_BEG / F\_LAM\_END & R & 0.0 / 7.0D3 & Wavelength window (\AA) for
+LAM\_SET; inert here because LAM\_SET=F.\\
+DO\_SOB\_LINES & L & F & Treat lines purely in the Sobolev approximation in
+the formal solution (upstream legacy; the blanketed CMF solve is standard).\\
+SOB\_FREQ\_IN\_OBS & L & F & Use Sobolev frequencies in the observer-frame
+output.\\
+DIE\_AS\_LINE & L & F & Treat dielectronic recombination transitions as
+individual lines.\\
+VSM\_DIE & R & 1000 & Velocity smoothing width (km\,s$^{-1}$) applied to the
+dielectronic transitions.\\
+He2\_RES=0 & L & F & Set rates in HeII resonance lines to zero (test
+option).\\
+\bottomrule
+\end{longtable}
+
+\section{Resonance-zone and line-profile numerics}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+FIX\_DOP & L & T & Fix the Doppler width rather than recomputing it from the
+local temperature each iteration.\\
+TDOP & R & 1.0 & Doppler-width scale factor.\\
+AMASS\_DOP & R & 1.0D40 & Mass entering the Doppler-width evaluation; the
+large default means the width is set by VTURB alone.\\
+VTURB & R & 50.0 & Microturbulent velocity (km\,s$^{-1}$) entering line
+opacities and profile widths.\\
+MAX\_DOP & R & 6.0 & Maximum half-width of a line resonance zone in Doppler
+widths.\\
+FRAC\_DOP & R & 1.0 & Frequency spacing within a CMF resonance zone, in
+Doppler widths.\\
+dV\_CMF\_PROF / dV\_CMF\_WING & R & 200 / 300 & Frequency spacing
+(km\,s$^{-1}$) across the core and in the electron-scattering wings of the
+CMF line profile.\\
+ES\_WING\_EXT & R & 2.5D3 & Extent of the electron-scattering wing included
+around each line (km\,s$^{-1}$).\\
+R\_CMF\_WING\_EXT & R & 3.0 & Additional wing extension factor for lines
+whose resonance zone crosses the grid boundary.\\
+OBS\_EXT\_RAT & R & 1.1 & Half-width of the observed profile in units of
+VINF ($\ge 1$).\\
+dV\_OBS\_PROF / dV\_OBS\_WING / dV\_OBS\_BIG & R & 100 / 400 / 2000 &
+Observer-frame frequency spacings: across line cores, in wings, and between
+lines (km\,s$^{-1}$).\\
+\bottomrule
+\end{longtable}
+
+\section{Photoionization data, level dissolution, smoothing}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_DIS & L & T & Allow for dissolution (continuum lowering) of high-lying
+levels near bound-free edges.\\
+dV\_LEV & R & 200 & Frequency spacing (km\,s$^{-1}$) on the low side of a
+bound-free edge for the dissolution treatment.\\
+AMP\_DIS & R & 1.4 & Amplification factor on the low side of the edge.\\
+MIN\_DIS & R & 0.1 & Minimum frequency for the level-dissolution treatment.\\
+CROSS & L & F & Compute all photoionization cross-sections internally rather
+than reading tabulated data.\\
+V\_CROSS & R & 750 & Maximum velocity separation (km\,s$^{-1}$) between
+evaluations of the cross-sections when CROSS=T.\\
+SIG\_GAU\_KMS & R & 3.0D3 & Width (km\,s$^{-1}$) of the Gaussian used to
+smooth discontinuities in the hydro structure (in this project: the
+contact-discontinuity/CSM transition) and photoionization data.\\
+EXT\_LINE\_VAR & R & 0.5 & Fractional extension of the line resonance zone
+beyond the nominal width; range-checked to [0, 2].\\
+ZNET\_VAR\_LIM & R & 0.01 & Tolerance on $|Z_\mathrm{net}-1|$ in the charge
+consistency check.\\
+WNET & L & T & Use the Lambda iteration for weak lines.\\
+WK\_LIM & R & 0.10 & Maximum opacity ratio for a line to count as weak.\\
+INC\_CHG & L & T & Include charge-exchange reactions.\\
+INC\_TWO & L & T & Include two-photon transitions.\\
+INC\_PEN & L & T & Include Penning ionization.\\
+INC\_RAY & L & T & Include Rayleigh-scattering opacity.\\
+INC\_XRAYS & L & F & Include additional X-ray emission from a shock
+parameterization. The X-ray machinery is off in this work; shock power enters
+through the hydro input instead.\\
+\bottomrule
+\end{longtable}
+
+\section{Composition}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+HYD/X, HE/X, CARB/X, \dots & R & -0.698 (H) & Species abundance keys, one per
+element in MODEL\_SPEC (hydrogen through the iron group; full list in
+Appendix~A). Sign convention: \emph{negative values carry mass fractions}
+(the hydro conversion writes depth-averaged mass fractions negated);
+positive values are read as un-normalized fractional abundances by number.
+The m15 values are mass fractions: H 0.70, He 0.29, with the metal mass
+fractions making up the remainder.\\
+\bottomrule
+\end{longtable}
+
+\section{Species and initial-population control}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+LTE\_EST & L & T & Use LTE for the initial population estimates. T for cold
+starts; F for warm-started epochs (their seed populations supersede LTE).\\
+T\_EXC & R & 2.0 & Minimum temperature ($10^4$\,K) floor applied when the
+LTE option is used.\\
+T\_INIT\_TAU & R & 1.5 & Optical depth above which the initial T estimate is
+set exactly to the spherical temperature.\\
+GREY\_TAU & R & 0.5 & Optical depth above which T is pinned to the grey
+temperature during the iterative initial estimate.\\
+IT\_ON\_T & L & F & Improve the initial temperature estimate by iteration.
+Project default F: the hydro temperature is taken as given.\\
+T\_MIN & R & 0.2 & Minimum electron temperature floor ($10^4$\,K).\\
+POP\_SCALE & L & T & Scale populations so the conservation (charge and
+particle-number) equations are satisfied each iteration.\\
+DC\_METH$\ddagger$ & S & LTE & Departure-coefficient interpolation method
+when seeding a new grid from an existing model. Accepted: \texttt{LTE}
+(fresh LTE estimate -- cold starts), \texttt{TR} (interpolate the donor
+departure coefficients on the temperature-density structure with the
+Boltzmann/Saha temperature correction), \texttt{RSP}$\dagger$ (same on the
+radius grid with the full angle-aware correction; required for non-monotonic
+warm chains), \texttt{R}, \texttt{ED}, \texttt{SPH\_TAU} (legacy variants).\\
+LIN\_INT$\ddagger$ & L & F & T performs direct linear interpolation of donor
+populations on the new grid; F rebuilds via DC\_METH. Project usage: T paired
+with \texttt{DC\_METH=RSP} for warm epoch chaining, F for cold starts.\\
+COMP\_F & L & F & (also listed in continuum transfer) F for cold starts, T
+for warm restarts.\\
+FIX\_xx & I & 0 & Per-species fix counters: hold the named species' (or
+ionization stage's) populations fixed for the given number of iterations.
+Zero disables. Used sparingly for difficult ions.\\
+FIX\_NE & L & F & Fix the electron density during the iteration.\\
+FIX\_IMP & L & F & Automatically fix impurity (trace) species.\\
+FIX\_T & L & T & Keep the temperature structure fixed. Project default T
+(directive 13-Nov-2026): spectra are rendered on the hydro temperature, so
+the model tests STELLA's thermal structure rather than CMFGEN's own balance.\\
+FIX\_T\_AUTO & L & F & Automatically fix T when convergence is poor. Project
+default F.\\
+FIX\_INB\_T & L & F & Fix the temperature at the inner boundary only.\\
+FIX\_X\_DPTH & I & 0 & Fix T at the last N depths.\\
+TAU\_SCL\_T & R & 0.0 & Electron-scattering optical depth from which T is
+fixed; 0 disables.\\
+DO\_T\_AUTO & L & F & Automatic temperature-update scheduling. F pairs with
+FIX\_T=T.\\
+DO\_GT\_AUTO & L & F & Automatic grey-temperature update scheduling.\\
+T\_REL\_CHG$\dagger$ & R & 3.0 & MAXCH\_CTRL level (percent) below which a
+post-LAMBDA temperature hold is also released early.\\
+DIE\_xx & L$_n$ & F,F & Per-ion dielectronic-recombination switches, a pair
+per stage: first entry for the direct channel, second for the cascade
+channel. F,F throughout this work (treated in the standard recombination
+data). Full ion list in Appendix~A.\\
+\bottomrule
+\end{longtable}
+
+\section{Population solver}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+SOL\_METH & S & DIAG & Structure of the linearized system. Accepted:
+\texttt{DIAG} (depth-independent, one block per depth), \texttt{TRI}
+(tridiagonal depth coupling), \texttt{PEN}, \texttt{GSIT}, \texttt{MIN}.
+The project runs DIAG; TRIDIAG is a supported but separate acceptance cell.\\
+SCALE\_OPT & S & MAJOR & Row-scaling of the linear system. Accepted:
+\texttt{MAJOR} (scale by the major/majority rows), \texttt{LOCAL},
+\texttt{GLOBAL}, \texttt{NONE}.\\
+EPS\_TERM & R & 5.0D-2 & Termination criterion: the model is converged when
+the maximum percentage population correction (MAXCH) falls below this
+value. 0.05\% is the production standard.\\
+MAX\_LIN & R & 5.0 & Maximum fractional change (percent) allowed per
+linearized correction step before damping engages.\\
+MAX\_LAM & R & 1.0D10 & Maximum fractional change per Lambda iteration;
+the huge default means uncapped.\\
+MAX\_CHNG & R & 1.0D150 & Abort threshold: if the maximum percentage change
+exceeds this, the model is terminating as divergent. Effectively infinite
+here -- abort decisions are instead made by the BA guards below.\\
+COMP\_BA & L & T & Compute the BA (linearization) matrix. T is required for
+any Newton-like solving.\\
+STORE\_BA / STORE\_BA\_INV & L & T / T & Store the BA matrix / its inverse
+between iterations.\\
+WR\_PRT\_INV & L & T & Store only part of the inverse to reduce storage
+(tridiagonal mode).\\
+N\_FIX\_BA & I & 2 & Number of iterations to hold the BA matrix fixed before
+refreshing.\\
+BA\_CHK\_FAC & R & 1.0D-5 & Ignore corrections to BA where the radiation
+change is below this fraction of the mean intensity.\\
+FIX\_BA & R & 1.0D1 & Switch off BA recomputation once MAXCH falls below
+this percentage.\\
+LAM\_VAL / NUM\_LAM & R / I & 2.0D2 / 2 & Legacy Lambda-iteration gate: do
+NUM\_LAM Lambda iterations while MAXCH exceeds LAM\_VAL. Superseded in this
+work by the adaptive gate below.\\
+RD\_SOL & L & F & Read a solution vector from file to update populations
+(restart debugging).\\
+\bottomrule
+\end{longtable}
+
+\section{LAMBDA warmup and handoff$\dagger$}
+
+The fork replaces the stock single-shot Lambda warmup with an adaptive gate:
+the run starts in cheap Lambda iterations and hands off to the full BA step
+once the controlled maximum change (\texttt{MAXCH\_CTRL}) stays small. The
+pipeline defaults (25-Nov-2026) are \texttt{LAM\_EXIT=50}, stable for 3
+consecutive iterations; the m15 deck shown uses 5.
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_LAM\_IT & L & T & Start with Lambda iterations. Pipeline default T: the
+bare stock alternative (a full BA step at iteration 1) committed a damped
+400\% step on m15.\\
+DO\_LAM\_AUTO & L & T & Automatically manage the Lambda-to-BA handoff using
+the gate keys below.\\
+LAM\_ENTER & R & 4.0D2 & Re-enter LAMBDA mode if MAXCH\_CTRL rises back
+above this percentage after handoff.\\
+LAM\_EXIT & R & 5.0D1 & Exit LAMBDA mode when MAXCH\_CTRL holds below this
+percentage. 50\% reflects the evidence that the map is already contracting
+there; the older 5\% gate wasted hundreds of warmup iterations.\\
+LAM\_N\_STABLE & I & 5 & Number of consecutive below-LAM\_EXIT iterations
+required to exit (hysteresis against oscillation). Pipeline default 3.\\
+BA\_PROBE\_LAM & I & 0 & Probe a full BA step after N Lambda calls while the
+exit gate still holds; 0 disables.\\
+FRESH\_BA\_EXIT & L & T & Force a fresh BA matrix at the Lambda-to-full
+transition rather than reusing the warmup matrix.\\
+N\_FULL\_TREL & I & 0 & Hold T fixed for this many accepted full iterations
+after the Lambda exit.\\
+BA\_ENTER\_RAW & R & 1.0D30 & Hold the Lambda-to-full exit while the last raw
+BA demand exceeds this; the huge default disables the extra gate.\\
+\bottomrule
+\end{longtable}
+
+\section{BA-step guards and oscillation control$\dagger$}
+
+These keys implement the fork's acceptance machinery around the BA
+(Newton-like) step: residual-based step acceptance, demand quarantine, and
+oscillation averaging. They exist because the depth-coupled full step can
+otherwise commit corrections that increase the true statistical-equilibrium
+residual.
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_BA\_RES\_ACC & L & F & Accept BA steps only when the true SE residual
+decreases. Off on the m15 deck; the production pipeline auto-sets T under
+SOB absent-key.\\
+BA\_RES\_GROW & R & 1.5 & Maximum residual growth factor before a BA step is
+rejected outright.\\
+BA\_TRUST & R & 1.0D4 & Trust-region cap on the STEQ correction kept per
+depth (fractional units).\\
+BA\_REJ\_FRAC & R & 0.25 & Depth fraction rejected before the whole step
+rolls back; $\le 0$ disables masked (partial) acceptance.\\
+BA\_NREJ\_LIM & I & 100 & Stop after this many consecutive rejected BA
+steps.\\
+BA\_DAMP\_CAP & R & 2.0 & Cap factor for damped full steps on saturated
+demand.\\
+BA\_SAT\_RAW & R & 2.0D3 & Raw MAXCH level (percent) counted as a saturated
+BA demand.\\
+BA\_SAT\_LIM & I & 0 & Demote back to LAMBDA after this many saturated full
+steps; 0 disables demotion.\\
+BA\_DEM\_PFLOOR & R & 1.0D-30 & Population floor in the demanded-correction
+metric; -1 selects the automatic floor.\\
+BA\_EX\_RELFRAC & R & 0 & Relative floor for the converged-exit demand
+metric; 0 disables (replaces the removed BA\_DEM\_RELFRAC).\\
+BA\_TR\_MAXSWP & I & 3 & Trace-polish sweeps after the major species
+converge; 0 disables.\\
+BA\_TR\_ABSMAX & R & 1.0D-8 & Trace convergence: maximum $|dn|$/POP\_ATOM
+over exempted rows.\\
+BA\_MAXCH\_FAIL & R & 1.0D2 & Reject and roll back a committed BA step whose
+maximum change exceeds this percentage.\\
+DO\_AV & L & T & Average oscillating populations between iterations.\\
+NOSC\_AV & I & 4 & Number of consecutive oscillations required before
+averaging engages.\\
+ITS/AV & I & 8 & Minimum iterations between averaging events.\\
+\bottomrule
+\end{longtable}
+
+\section{The JFNK Newton-Krylov solver$\dagger$}
+
+\texttt{DO\_JFNK} is an optional solver for the population nonlinear system,
+independent of the transfer pathway: it changes \emph{how} the equations are
+solved, never \emph{which} equations. Disabling it must leave the physics
+untouched. Off in this work (conventional solver throughout).
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_JFNK & L & F & Master switch for the JFNK solver. Admission gated on
+\texttt{USE\_LAM\_ES=T}.\\
+JFNK\_FIXT & L & T & Treat T as fixed inside the JFNK residual (consistent
+with FIX\_T=T decks).\\
+JFNK\_WARMUP & I & 6 & Conventional-solver iterations before JFNK may
+engage.\\
+JFNK\_FRZ\_GATE & R & 3.0 & Frozen-Jacobian admission gate: relative
+residual decrease required to reuse the preconditioner.\\
+JFNK\_GATE\_NREQ & I & 2 & Number of consecutive gate passes required.\\
+JFNK\_LAG\_FACTORS & L & T & Lag the Eddington factors during Krylov steps.\\
+JFNK\_COR\_GATE & R & 5.0 & Correction-size gate for accepting the Newton
+step.\\
+JFNK\_MAX\_EVALS & I & 200 & Maximum residual evaluations per outer
+iteration.\\
+JFNK\_MAX\_RESTART & I & 2 & Maximum preconditioner rebuilds per outer
+iteration.\\
+JFNK\_DEEPDIAG & L & F & Verbose internal diagnostics.\\
+JFNK\_ROW\_TINY & R & 1.0D-30 & Near-null row threshold for preconditioner
+blocks.\\
+JFNK\_RIDGE & R & 1.0D-4 & Ridge regularization of ill-conditioned blocks.\\
+JFNK\_REACH\_GATE & R & 1.0D-3 & Reach gate on the line-search step.\\
+JFNK\_COS\_MIN / JFNK\_JZ\_F\_MAX / JFNK\_CLIP\_FRAC\_MAX & R & 0.0 & Acceptance
+sub-gates (cosine of step vs residual, Jacobian-vector-product consistency,
+clip fraction); 0 disables each.\\
+DO\_BA\_DIR\_CHK & L & F & Direction check of the BA step against the
+residual before commit.\\
+JFNK\_M & I & 30 & Krylov subspace dimension per GMRES restart.\\
+JFNK\_MAXGMRES & I & 90 & Maximum total GMRES iterations.\\
+JFNK\_LEFTPC & L & F & Left preconditioning (F selects right).\\
+JFNK\_PRECOND & S & LU & Preconditioner type: \texttt{LU} (exact factorization
+of the BA blocks), \texttt{JACOBI}, \texttt{ILU}-variants where compiled.\\
+JFNK\_LSQ\_LAM & R & 1.0D-2 & Least-squares fallback regularization.\\
+JFNK\_TAUTO & L & T & Adaptive damped-T domain inside JFNK (follows
+FIX\_T\_AUTO otherwise).\\
+JFNK\_RSCALE & S & DIAG & Residual scaling: \texttt{DIAG}, \texttt{EUCLIDEAN},
+\texttt{SQRT\_STEQ}, \texttt{DIAG\_RDG}.\\
+JFNK\_MXCH\_TOL & R & 5.0D-2 & Declare JFNK converged when max
+$|F_i|/|BA_{ii}|$ falls below this; 0 disables.\\
+JFNK\_POP\_FL & R & 1.0D-6 & Freeze rows with population below this fraction
+of the ion total; 0 disables.\\
+JFNK\_RIDGE\_PIV & R & 1.0D-10 & Pivot floor in the ridge ladder.\\
+\bottomrule
+\end{longtable}
+
+\section{Non-monotonic velocity-field keys$\dagger$}
+
+The non-monotonic physics is opt-in: with both master flags absent or F the
+code path is bit-identical to upstream. The two flags are alternative
+transfer treatments and are never both T. Each also needs its V6-style
+activator twin (\texttt{DO\_NOMONO\_*}) in pipeline-generated decks -- see
+the vault note \emph{Model pipeline} for the activation gotcha.
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+DO\_NONMONO\_SOB / DO\_NOMONO\_SOB & L & T / F per arm & Dessart, Audit \&
+Hillier (2015, Sec 3.1) Sobolev treatment of non-monotonic velocity fields.
+\texttt{SIGMA\_TRUE} carries the unclamped $d\ln V/d\ln r - 1$ into the
+Sobolev optical depths with the documented tau floor, while the continuum
+and moment machinery keep the clamped SIGMA. Requires
+\texttt{GLOBAL\_LINE=SOB} (or NONE with every ion SOB); hard-rejects
+USE\_FIXED\_J, USE\_FORMAL\_REL, USE\_J\_REL, USE\_DJDT\_RTE, PP\_MOD,
+PP\_NOV.\\
+DO\_NONMONO\_KNOP / DO\_NOMONO\_KNOP & L & F / T per arm & Knop comoving-frame
+arbitrary-velocity transfer pathway (\texttt{fg\_j\_cmf\_nonmono\_v1},
+\texttt{mom\_j\_cmf\_nonmono\_v1}). Requires \texttt{GLOBAL\_LINE=BLANK} with
+all TRANS\_*=BLANK, \texttt{USE\_LAM\_ES=T} (structural),
+\texttt{INC\_GRID=F}. Currently reference/diagnostic only.\\
+NON\_MONO\_SOLVER & L & T & Master pipeline activator for the non-monotonic
+key block; always T in fork production decks.\\
+DO\_NONLOC\_SOB & L & F & Non-local Sobolev coupling experimental branch;
+unsupported.\\
+KN\_NO\_GAIN & L & T (KNOP) & Drop the gain term in the Knop formal-solution
+marching; structural under KNOP.\\
+KN\_REPAIR\_T & L & T (KNOP) & Repair non-finite temperatures restored from
+checkpoints.\\
+DO\_ES\_ALI & L & T (KNOP) & ALI-accelerate coherent electron scattering in
+the USE\_LAM\_ES J loop; absent-key auto-set T under SOB with coherent ES.\\
+DO\_ES\_ALI\_BA & L & T (KNOP) & Include the ES-ALI correction in the BA
+Jacobian (requires DO\_ES\_ALI=T).\\
+LUM\_DIV\_RWARM & I & 40 (KNOP) & Post-start calls during which the
+luminosity-runaway stop is suppressed (warmup grace).\\
+LUM\_DIV\_N3 / LUM\_DIV\_FAC3 & I / R & 30 / 1.005 (KNOP) & Drift-streak
+watchdog: count consecutive outer-luminosity growth calls above the given
+factor and stop as divergent.\\
+DO\_KNOP\_REFRESH & L & auto-set & Converge the lagged J\_NEXT/H\_NEXT
+coupling map per ray inside the Knop formal solve.\\
+USE\_FIXED\_J & L & F & Fixed-J iteration legacy mode; hard-rejected under
+both non-monotonic flags.\\
+PP\_MOD / PP\_NOV & L & F / F & Plane-parallel geometry modes with/without
+velocity field; rejected under the non-monotonic flags.\\
+AUTO\_SMOOTH & L & F & Automatically smooth populations between iterations.\\
+\bottomrule
+\end{longtable}
+
+\section{Output control and safety stops}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+OUT\_LEVEL$\dagger$ & I & 1 & Output verbosity 0--3 (clamped).
+\texttt{CONV\_DIAG\_LVL} is a legacy alias.\\
+STOP\_IF\_BP & L & F & Stop if bad or inconsistent parameters are detected
+in the input. F is deliberate here: the consistency checker also warns about
+combinations the fork intentionally uses.\\
+STOP\_IF\_MW & L & F & Stop if the code detects a potential major issue at
+runtime.\\
+FLUX\_CAL\_ONLY & L & F & Do a flux calculation only, skipping the full
+population update (render-test mode).\\
+EXT\_FRM\_SOL / INS\_F\_FRM\_SOL / FRM\_OPT & L/L/S & F / T / INT & Formal-solution
+refinements: extend the solution in radius; insert extra frequencies;
+interpolation option.\\
+AUTO\_ADD & L & F & Automatically add species files missing their XzV\_IN
+inputs.\\
+DO\_UNDO & L & n/a & Undo corrections at the last 5 depths (legacy guard).\\
+INC\_RAY & L & T & Include opacity from Rayleigh scattering.\\
+INC\_TWO & L & T & Include two-photon transitions.\\
+INC\_CHG & L & T & Include charge-exchange reactions.\\
+INC\_PEN & L & T & Include Penning ionization.\\
+INC\_XRAYS & L & F & Include X-ray emission processes.\\
+\bottomrule
+\end{longtable}
+
+\part{CMF\_FLUX\_PARAM keys}
+
+CMF\_FLUX\_PARAM controls \texttt{cmf\_flux.exe}, the comoving-frame spectral
+renderer that turns a converged population state into the emitted spectrum.
+It lives in the \texttt{obs/} subdirectory of each epoch. The template
+(\texttt{CMF\_FLUX\_PARAM\_INIT}) carries inline comments for many keys;
+this part completes them. ``This work'' values are the production render
+settings.
+
+\section{Render frequency grid}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+MIN\_CF / MAX\_CF & R & 3.0D-3 / 2.0D2 & Frequency coverage of the render,
+in H-edge units; matches the population grid.\\
+FRAC\_SP & R & 1.10 & Fractional spacing for small frequency gaps.\\
+AMP\_FAC & R & 1.05 & Amplification factor for large frequency ranges.\\
+MAX\_BF & R & 0.10 & Maximum frequency spacing near bound-free edges.\\
+DO\_DIS & L & T & Include level dissolution in the render, consistent with
+the population solve.\\
+dV\_LEV / AMP\_DIS / MIN\_DIS & R & 200 / 1.4 / 0.1 & Level-dissolution
+grid controls, as in VADAT.\\
+VSM\_DIE & R & 300 & Smoothing width (km\,s$^{-1}$) for dielectronic
+transitions in the render.\\
+CROSS / V\_CROSS & L / R & F / 750 & Cross-section recomputation controls,
+as in VADAT.\\
+N\_INS\_OBS & I & 3 & Number of inserted observer-frame frequencies per
+interval refinement.\\
+SIG\_GAU\_KMS & R & 300 & Gaussian smoothing width applied to the opacity
+data in the render.\\
+\bottomrule
+\end{longtable}
+
+\section{Electron scattering and continuum transfer in the render}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+INC\_RAY & L & T & Include Rayleigh scattering opacity in the render.\\
+DO\_RELO / DO\_CMF\_RELO & L & T / T & Relativistic correction options in
+the observer/comoving-frame render evaluation.\\
+DIF & L & T & Diffusion inner boundary in the render, matching the population
+solve.\\
+NUM\_ES & I & 3 & Number of electron-scattering redistribution evaluations.\\
+COH\_ES & L & F & Coherent electron scattering in the \emph{renderer}. F is
+standard for renders: the observed wings come from incoherent scattering,
+unlike the population solve which assumes coherence.\\
+OLD\_J & L & F & Read an old J file as the electron-scattering J estimate.\\
+METHOD & S & LOGMON & Interpolation method for opacity evaluation in the
+render: \texttt{LOGMON} log-monotonic (standard), \texttt{ZERO}.\\
+N\_TYPE / FG\_OPT / THK\_CONT / TRAP\_J & S/S/L/L & N\_ON\_J / INT/INS / T / T &
+Same meaning as the VADAT continuum keys; must match the population solve.\\
+TAU\_MAX & R & 20.0 & Maximum optical depth integrated inward in the formal
+solution.\\
+ES\_DTAU & R & 0.1 & Optical-depth step control in the scattering integrals.\\
+INT\_METH & S & STAU & Integration method for the formal solution:
+\texttt{STAU} (optical-depth spaced), \texttt{SR}.\\
+\bottomrule
+\end{longtable}
+
+\section{Line-grid and profile numerics}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+VTURB\_FIX / VTURB\_MIN / VTURB\_MAX & R & 50 / 50 / 50 & Turbulent-velocity
+range for the render grid; equal values fix it to the model value.\\
+MAX\_DOP & R & 6.0 & Maximum half-width of the resonance zone in Doppler
+widths.\\
+FRAC\_DOP & R & 0.5 & Spacing across the CMF resonance zone in Doppler
+widths.\\
+dV\_CMF\_PROF / dV\_CMF\_WING & R & 25 / 50 & CMF profile spacings across the
+core and wings (km\,s$^{-1}$). Finer than the population values: the render
+resolves profiles.\\
+ES\_WING\_EXT & R & 12000 & Electron-scattering wing extent around lines
+(km\,s$^{-1}$) in the render.\\
+R\_CMF\_WING\_EXT & R & 4.0 & Boundary-crossing wing extension factor.\\
+OBS\_EXT\_RAT & R & 1.3 & Half-width of the observed profile in units of
+VINF.\\
+FRAC\_DOP\_OBS & R & 0.5 & Spacing across the intrinsic observer profile in
+Doppler widths.\\
+dV\_OBS\_PROF / dV\_OBS\_WING / dV\_OBS\_BIG & R & 300 / 1000 / 4000 &
+Observer-frame spacings: cores, wings, inter-line (km\,s$^{-1}$).\\
+\bottomrule
+\end{longtable}
+
+\section{Formal solution and output control}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+FLUX\_CAL\_ONLY & L & F & Flux calculation only -- skip EW and line
+diagnostics.\\
+EXT\_FRM\_SOL & L & F & Extend the formal solution a factor of 10 in radius.\\
+INS\_F\_FRM\_SOL & L & T & Insert extra frequencies in the formal solution.\\
+FRM\_OPT & S & INT & Interpolation option for the formal solution.\\
+DO\_SOB\_LINES & L & F & Sobolev-only line evaluation in the render.\\
+EW\_CUT & R & 0.01 & Print line identifications only for equivalent widths
+above this (\AA).\\
+SOB\_FREQ\_IN\_OBS & L & F & Use Sobolev frequencies in the observed output.\\
+WR\_ETA / WR\_FLUX & L & F / F & Write emissivity and flux diagnostic files.\\
+WR\_CMF\_FORCE / WR\_SOB\_FORCE & L & F / F & Write CMF and Sobolev forcing
+diagnostics.\\
+WR\_IP & L & T & Write the line-identification (IP) table needed by the
+plotting pipeline.\\
+DO\_CMF\_EW & L & F & Compute equivalent widths in the comoving frame.\\
+WR\_dFR & L & T & Write the flux-contribution (dFR) diagnostic files used by
+line-formation analysis.\\
+DO\_ALL\_SOB & L & T & Evaluate all lines in the Sobolev EW estimator
+alongside the CMF render.\\
+FIL\_FAC / T\_SHOCK / V\_SHOCK & R / R / R & 1.0D-8 / 300 / 400 & Shock
+filling-factor parameterization for additional X-ray emission in the render;
+inert with INC\_XRAYS=F.\\
+INC\_TWO / INC\_XRAYS & L & T / F & Two-photon transitions / X-ray emission
+in the render.\\
+LAM\_SET & L & F & Restrict the render to the wavelength window. Normalised
+F exactly as in VADAT.\\
+F\_LAM\_BEG / F\_LAM\_END & R & 4000 / 10000 & Render wavelength window
+(\AA) when LAM\_SET=T; inert here.\\
+THK\_LINE & L & F & Thick-line boundary in the render.\\
+CHK\_L\_POS & L & T & Positivity check on line opacities.\\
+NEG\_OPAC\_OPT & S & SRCE\_CHK & Negative-opacity repair policy for the
+render: \texttt{SRCE\_CHK} (source-function consistency; the render
+standard) or \texttt{ESEC\_CHK}.\\
+\bottomrule
+\end{longtable}
+
+\section{Line-selection and per-ion controls}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+GLOBAL\_LINE & S & BLANK / SOB & Global line treatment in the render,
+matching the population solve of the arm being rendered.\\
+TRANS\_xx & S & BLANK / SOB & Per-ion overrides exactly as in VADAT; must be
+consistent with the population solve for the spectrum to be self-consistent.
+Full list in Appendix~A.\\
+GLOBAL\_PROF & S & LIST & Line-profile method global default: \texttt{LIST}
+(per-ion table), \texttt{DOPPLER}, \texttt{VOIGT}, \texttt{STARK}.\\
+PROF\_xx & S & DOPPLER / HZ\_STARK & Per-ion profile method, one key per
+stage. Accepted: \texttt{DOPPLER} (Gaussian microturbulent profile),
+\texttt{VOIGT} (thermal plus damping), \texttt{HZ\_STARK} (Holtsmark Stark,
+used for HI and HeI/HeII in dense or hot atmospheres). This work: DOPPLER for
+metal lines, HZ\_STARK for H and HeI.\\
+OPAC\_LIMS & L & T & Apply opacity table limits.\\
+DOP\_LIM / VOIGT\_LIM & R & 1.0D-4 / 1.0D-4 & Profile-evaluation cutoffs in
+Doppler widths for the Doppler/Voigt kernels.\\
+\bottomrule
+\end{longtable}
+
+\section{Render-side acceleration and non-monotonic render keys$\dagger$}
+
+\begin{longtable}{K T D M}
+\toprule
+\textbf{Key} & \textbf{Type} & \textbf{This work} & \textbf{Meaning and accepted values}\\
+\midrule
+\endhead
+JC\_W\_EDD / JBAR\_W\_EDD & L & T / T & Eddington-factor evaluation of
+continuum/line intensities in the render, matching the population solve.\\
+INC\_GRID & L & F & Grid refinement in the render; must remain F under
+non-monotonic flags.\\
+ALL\_FREQ & L & T & Apply accuracy refinement at all frequencies in the
+render.\\
+ACC\_END / N\_INS / ST\_INT / END\_INT / ND\_QUAD & R/I & 3.19 / 3 / 1 / 40 / 35 &
+Render accuracy-refinement controls as in VADAT.\\
+INTERP\_TYPE & S & LOG & LOG or LIN interpolation plane.\\
+DELV\_FG / DELV\_MOM & R & 1.0 / 0.5 & Velocity-spacing refinement factors
+in the formal/moment evaluations.\\
+COMP\_F / ACC\_F & L / R & F / 1.0D-4 & Recompute Eddington factors in the
+render and their accuracy.\\
+DO\_NONMONO\_SOB$\dagger$ & L & F (SOB renders) & Render-side marker of a SOB
+population model: the stock \texttt{FG\_J\_CMF\_V12} formal J on clamped
+SIGMA is kept (the same solver the population converged under), while the
+Sobolev EW estimator uses SIGMA\_TRUE.\\
+DO\_NONMONO\_KNOP$\dagger$ / DO\_NOMONO\_KNOP & L & T (KNOP renders) & Select the
+Knop formal J (\texttt{FG\_J\_CMF\_NONMONO\_V1} on unclamped SIGMA\_TRUE) for
+the render. Requires USE\_LAM\_ES=T, GLOBAL\_LINE=BLANK with all TRANS_*=BLANK,
+LAM\_SET=F, and no fixed-J/relativistic/plane-parallel paths;
+\texttt{rd\_cmf\_flux\_controls} rejects violations.\\
+PRINT\_KNOP\_DEBUG$\dagger$ & L & F & Verbose Knop-solver diagnostics
+(I\_NEXT depth maps etc.) in the render.\\
+USE\_LAM\_ES & L & T & Lambda-operator electron scattering in the render.\\
+USE\_FIXED\_J / USE\_FRM\_REL / USE\_J\_REL / USE\_DJDT\_RTE / PP\_MOD / PP\_NOV
+& L & F & Legacy/relativistic/plane-parallel render modes; all rejected under
+the non-monotonic flags exactly as in VADAT.\\
+ALLOW\_NONMONO\_OBS$\dagger$ & L & T & Permit the observer-frame code to run
+on a non-monotonic velocity field rather than stopping.\\
+DAMP\_FJ$\dagger$ & R & 1.0 & Damping factor on the continuum-J update in
+the render iteration; 1.0 is undamped.\\
+J\_RESCUE$\dagger$ / RESC\_JMAX & L / R & T / -- & Continuum-J rescue: detect
+frequencies whose iterated J ratchets to unphysical amplitude in the
+pure-scattering infrared and repair them. On by default after the audit that
+found the IR-ratchet failure mode; rescued frequencies are logged.\\
+DO\_SOB\_FLUX\_OBS$\dagger$ & L & F & Diagnostic Sobolev-flux evaluation in
+the observer frame.\\
+IB\_METH & S & DIFFUSION & Inner boundary method in the render; must match
+the population solve.\\
+\bottomrule
+\end{longtable}
+
+\appendix
+
+\section{Key families: ion lists}
+
+The per-ion key families expand over the species in MODEL\_SPEC. In the m15
+validation decks the blanketed species are H, He, C, N, O, Ne, Mg, Al, Si
+(keys use Sk), S, Ar, Ca, Sc (Sc), Ti (Tk), Cr, Fe, plus the radioactive
+chain Ni/Co. Tables~\ref{tab:families} gives the family patterns; an entry
+exists for every ionization stage present in the model atom.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Family} & \textbf{File} & \textbf{Type} & \textbf{Meaning}\\
+\midrule
+TRANS\_xx & both & S & Line transfer treatment: \texttt{SOB}, \texttt{BLANK}, \texttt{NONE}\\
+DIE\_xx & VADAT & L$_2$ & Dielectronic recombination switches (direct, cascade)\\
+FIX\_xx & VADAT & I & Hold populations fixed for N iterations\\
+PROF\_xx & CMF\_FLUX & S & Line-profile method: \texttt{DOPPLER}, \texttt{VOIGT}, \texttt{HZ\_STARK}\\
+EL/X & VADAT & R & Species abundance (negative = mass fraction)\\
+\bottomrule
+\end{tabular}
+\caption{Per-ion key families. \texttt{xx} is the stage label, e.g.\
+\texttt{HI}, \texttt{HeI}, \texttt{He2}, \texttt{CIII}, \texttt{OIV},
+\texttt{FeIII}, \texttt{FeSEV}, \texttt{Nk2}. Elements use their VADAT
+labels: HYD, HE, CARB, NIT, OXY, NEON, MAG, ALUM, SIL, SUL, ARG, CAL, SCAN,
+TIT, CHRO, IRON, NICK, COB.}
+\label{tab:families}
+\end{table}
+
+Representative stages present in the m15 decks, with their line treatment in
+each arm: all listed stages are \texttt{SOB} in the SOB arm and
+\texttt{BLANK} in the KNOP arm: HI, HeI, He2, CIII, CIV, CV, NIII, NIV, NV,
+OI, O2, OIII, OIV, OV, OSIX, NeIII, NeIV, NeV, MgIII, MgIV, MgV, AlIII,
+AlIV, AlV, SkI, Sk2, SkIII, SkIV, SkV, SIII, SIV, SV, ArIII, ArIV, ArV,
+CaI, Ca2, CaIII, CaIV, CaV, CaSIX, ScI, Sc2, TkIII, TkIV, TkV, CrIII, CrIV,
+CrV, CrSIX, FeI, Fe2, FeIII, FeIV, FeV, FeSIX, FeSEV.
+
+\section{Cross-references}
+
+\begin{itemize}
+  \item \texttt{docs/NONMONO\_KEYS.md} -- authoritative per-key reference for
+  the fork additions, including auto-set semantics and the rejection matrix.
+  \item \texttt{docs/CHECKLIST.md} -- live status of validation arms and the
+  solver-route table.
+  \item \texttt{cmfgen\_obsidian/} (vault, local) -- narrative documentation:
+  \emph{Model pipeline}, \emph{The non-monotonic problem}, solver notes.
+  \item Parser sources of truth:
+  \texttt{cmfgen/new\_main/mod\_subs/rd\_control\_variables.f} (VADAT),
+  \texttt{cmfgen/obs/rd\_cmf\_flux\_controls.f} (CMF\_FLUX\_PARAM),
+  \texttt{check\_param\_consistency.f} (rejections).
+  \item Scientific references: Hillier \& Miller (1998) for the base CMFGEN
+  formulation; Dessart, Audit \& Hillier (2015, arXiv:1503.05463) Sec.\ 3.1
+  for the Sobolev non-monotonic treatment; Knop et al.\ (2009) for the
+  comoving-frame arbitrary-velocity formalism.
+\end{itemize}
+
+\end{document}
