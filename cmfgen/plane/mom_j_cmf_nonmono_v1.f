@@ -1031,8 +1031,8 @@
 !
 	INTEGER*8, SAVE :: NUC_NROW=0,NUC_NA9=0,NUC_NA99=0,
 	1   NUC_NR10=0,NUC_NR100=0,NUC_XSNEG=0
-	REAL(KIND=LDP), SAVE :: NUC_AMAX=0.0_LDP,NUC_RMAX=0.0_LDP,
-	1   NUC_HSUM=0.0_LDP,NUC_XSUM=0.0_LDP
+	REAL(KIND=LDP), SAVE :: NUC_AMAX=0.0_LDP,NUC_AMAXU=0.0_LDP,
+	1   NUC_RMAX=0.0_LDP,NUC_HSUM=0.0_LDP,NUC_XSUM=0.0_LDP
 	INTEGER, SAVE :: NUC_RMAX_I=0,NUC_RMAX_K=0
 !
 ! Marginal-mode guards (25-Nov-2026): the ring solve x_j*(1-A)=S_j
@@ -3620,15 +3620,26 @@
 !	    Capture census: a-value, excess margin, source-inflation
 !	    ratio and the H-content share of X0. Scaling by LAG_SCL is
 !	    uniform per row, so the H/X0 share is scaling-invariant.
+!	    NUC_AMAX is post-bound by construction; NUC_AMAXU keeps the
+!	    same ratio before LAG_SCL so the census still shows how far
+!	    the raw compressing coupling sits past diagonal dominance.
 !
 	    T4=ABS(NU_X0(I,FREQ_INDX))
 	    T5=ABS(NU_TB(I,FREQ_INDX))
 	    IF(T5 .GT. 0.0_LDP)THEN
 	      NUC_NROW=NUC_NROW+1
-	      T6=ABS(NU_CUP(I,FREQ_INDX))/T5
-	      NUC_AMAX=MAX(NUC_AMAX,T6)
-	      IF(T6 .GT. 0.9_LDP)NUC_NA9=NUC_NA9+1
-	      IF(T6 .GT. 0.99_LDP)NUC_NA99=NUC_NA99+1
+	      T3=ABS(NU_CUP(I,FREQ_INDX))/T5
+	      NUC_AMAX=MAX(NUC_AMAX,T3)
+	      IF(NU_KUP(I,FREQ_INDX) .GT. 0)THEN
+	        IF(Q_NM(I) .GE. 0.0_LDP)THEN
+	          T6=ABS(PSIPREV_NM(I))/T5
+	        ELSE
+	          T6=ABS(PSI_NM(I))/T5
+	        END IF
+	        NUC_AMAXU=MAX(NUC_AMAXU,T6)
+	      END IF
+	      IF(T3 .GT. 0.9_LDP)NUC_NA9=NUC_NA9+1
+	      IF(T3 .GT. 0.99_LDP)NUC_NA99=NUC_NA99+1
 	      IF(T5-ABS(NU_TA(I,FREQ_INDX))-ABS(NU_TC(I,FREQ_INDX))
 	1        .LE. 0.0_LDP)NUC_XSNEG=NUC_XSNEG+1
 	      IF(ALLOCATED(J_NEXT_FRQ) .AND.
@@ -6211,7 +6222,8 @@
 	  IF(ALLOCATED(NU_FRESH))NU_FRESH(1:KN_M_NCF)=.FALSE.
 	  NUC_NROW=0_8; NUC_NA9=0_8; NUC_NA99=0_8
 	  NUC_NR10=0_8; NUC_NR100=0_8; NUC_XSNEG=0_8
-	  NUC_AMAX=0.0_LDP; NUC_RMAX=0.0_LDP
+	  NUC_AMAX=0.0_LDP; NUC_AMAXU=0.0_LDP
+	  NUC_RMAX=0.0_LDP
 	  NUC_HSUM=0.0_LDP; NUC_XSUM=0.0_LDP
 	  NUC_RMAX_I=0; NUC_RMAX_K=0
 !
@@ -6428,8 +6440,9 @@
 	    IF(NUC_NROW .GT. 0_8)THEN
 	      ! Keep every census field on continuation lines. A single long fixed-
 	      ! source record is truncated before the H/X0 descriptors.
-	            IF(CONV_DIAG_LVL .GE. 3)WRITE(LUER,'(4X,A11,2X,A,ES10.3,2(A,I10),A,ES10.3,A,I5,A,I6,A,ES10.3,A,I10)')
-	1    'nu-census','amax ',NUC_AMAX,'; a>0.9 ',NUC_NA9,
+	            IF(CONV_DIAG_LVL .GE. 3)WRITE(LUER,'(4X,A11,2X,A,ES10.3,A,ES10.3,2(A,I10),A,ES10.3,A,I5,A,I6,A,ES10.3,A,I10)')
+	1    'nu-census','amax ',NUC_AMAX,' amaxu ',NUC_AMAXU,
+	2    '; a>0.9 ',NUC_NA9,
 	2    ' a>0.99 ',NUC_NA99,'; rmax ',NUC_RMAX,' at depth ',
 	3    NUC_RMAX_I,' freq ',NUC_RMAX_K,'; H/X0 ',
 	4    NUC_HSUM/MAX(NUC_XSUM,1.0E-30_LDP),' xs<=0 ',NUC_XSNEG
@@ -6450,8 +6463,9 @@
 	    IF(NUC_NROW .GT. 0_8)THEN
 	      ! Keep every census field on continuation lines. A single long fixed-
 	      ! source record is truncated before the H/X0 descriptors.
-	            IF(CONV_DIAG_LVL .GE. 3)WRITE(LUER,'(4X,A11,2X,A,ES10.3,2(A,I10),A,ES10.3,A,I5,A,I6,A,ES10.3,A,I10)')
-	1    'nu-census','amax ',NUC_AMAX,'; a>0.9 ',NUC_NA9,
+	            IF(CONV_DIAG_LVL .GE. 3)WRITE(LUER,'(4X,A11,2X,A,ES10.3,A,ES10.3,2(A,I10),A,ES10.3,A,I5,A,I6,A,ES10.3,A,I10)')
+	1    'nu-census','amax ',NUC_AMAX,' amaxu ',NUC_AMAXU,
+	2    '; a>0.9 ',NUC_NA9,
 	2    ' a>0.99 ',NUC_NA99,'; rmax ',NUC_RMAX,' at depth ',
 	3    NUC_RMAX_I,' freq ',NUC_RMAX_K,'; H/X0 ',
 	4    NUC_HSUM/MAX(NUC_XSUM,1.0E-30_LDP),' xs<=0 ',NUC_XSNEG
