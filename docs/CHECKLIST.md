@@ -1,5 +1,70 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
+      Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
+      do the seven depth-14 residual NaNs first arise? Trace the
+      line/rate assembly in a separate checkpoint replay, reduce to
+      a production-object regression, then repair the first invalid
+      operation. Exit: finite initial residual and JFNK proceeds past
+      entry on the original model, focused tests/build verified, and
+      the cancelled production job resubmitted through run_model_grid.
+      Root reproduced by pipeline jobs 13947616 and 13947669, seeded
+      from original iteration 463 in cmfgen_validation/E07_4p04_nan_replay/seed.
+      First invalid line: Fe II full levels 1 -> 102 at depth 14.
+      Upper LTE full/super=11.234089799/29.201626816; super population
+      4.880720084140149e-308, full population flushed to zero, so the
+      old departure-coefficient quotient is 0/0. Repair uses the
+      canonical LTE full/super fractions for wholly uninterpolated
+      superlevels, preserving unit group sums even when reconstructed
+      members underflow. Mixed/interpolated groups retain their full/
+      super population fractions; both main and frozen-J assemblies
+      determine interpolation membership for the entire superlevel.
+      Direct net emissivity R_j=ETAL_j-CHIL_j*JBAR/BB_COR_j replaces
+      the singular radiative bracket on DO_NONMONO_SOB only. Finite
+      analytic opacity/emissivity derivatives feed BA, including the
+      pure-absorption limit. RH coupling keeps its remote rate and
+      reconstructs local J from the new rate units for its census.
+      Legacy SOBJBAR_SIM and flag-off assembly are unchanged. No new
+      floors, gates or keys. Focused production-object checks: net
+      rates 75/75 (including a red/green group-conservation regression),
+      SUB_SOB_LINE 37/37, RH coupling 16/16, tau floor 19/19. Preliminary
+      replay 13948131 completed: finite JFNK initial residual, no
+      seven-row repairs; Newton correctly deferred on the existing
+      non-descent/near-null gate. No Newton commit claimed. Final
+      source replay: 13949415, 12 requested iterations, in
+      cmfgen_validation/E07_4p04_nan_final. Final replay verdict:
+      job 13949415 completed iterations 463-475; zero non-finite row
+      repairs, zero catastrophic JFNK admissions, SE%BA NaN census 0
+      of 2160. JFNK evaluates finite residuals and applies its normal
+      preconditioned-step veto; the it474 full-step rejection is the
+      standard controller reject path, not the NaN defect. Demanded
+      corrections sit near 1 percent in the LAMBDA warmup. Acceptance
+      build /tmp/e07_nan_acceptance_20261203.log: compile clean
+      (only the long-standing Makefile recipe and cmfgen_sub.o
+      executable-stack linker warnings), suite 113/125. The 12
+      failures are the documented baseline: knop lagged/mode1/probe
+      and ng_shadow known defects, the test_stag_graded B2 failure
+      inside test_jfnk_solver, auto_ion/fg_sw_sym/gs_drift_diag, plus
+      harness/fixture bitrot in par_opac (object layout), phase227_io
+      (runner arguments), rv_sniin (pre-reorganisation source path)
+      and sobew_angular_floor (missing m15 dieoff RVTJ fixture; all
+      its Sobolev checks passed). No failure touches the repaired
+      path; the tally arithmetic matches the pre-repair 111/124 plus
+      the two new passing test files. User approved proceeding with
+      documented pre-existing suite failures only; any new failure
+      blocks. User also approved
+      committing on moment/wp-b-passsem and pushing HEAD:main without
+      changing branch or Git configuration (HEAD initially 9fea8e76,
+      equal to origin/main). Original solver/OBS 13933627/13933628 are
+      CANCELLED. Slurm automatically cancelled downstream jobs 13933629
+      through 13933643 after their parent failed; they cannot be rebound.
+      User approved archiving and rebuilding the complete six-epoch
+      chain [4.04,5,10,15,20,30] through run_model_grid. Archives:
+      cmfgen_validation/E07_4p04_before_nanfix_13933627 (10 key SHA256
+      matches) and E07_series_before_nanfix_13933627 (complete later
+      decks, available SN_HYDRO_DATA/MODEL_SPEC/VADAT SHA256 matches).
+      Submission and final-source runtime acceptance are still owed.
+
 - [~] WP-C compressing-branch census instrumentation
       (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
       First C1 reporting change: the nu census now carries NUC_AMAXU
