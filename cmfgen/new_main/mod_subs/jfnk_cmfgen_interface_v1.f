@@ -1728,7 +1728,7 @@
 	INTEGER, EXTERNAL :: ERROR_LU
 	REAL(KIND=LDP) OMP_GET_WTIME
 	EXTERNAL OMP_GET_WTIME
-	REAL(KIND=LDP) MCE_DABS, MCE_DMAX, MCE_DJ
+	REAL(KIND=LDP) MCE_DABS, MCE_DMAX, MCE_DJ, MCE_DJ_BASE
 !
 ! Audit 17-Sep-2026 (issue 4): count constraint crossings that are NEW
 ! relative to the baseline Newton point jfnk_x -- i.e. a clip that is
@@ -1907,7 +1907,7 @@
 ! The POPS(NT,K) entry stores T in the same array as populations, so
 ! we apply the log-transform to POPS(NT,K) as well.
 !
-!$OMP PARALLEL DO PRIVATE(J, T_BASE_UNCL, X_TRY, X_BASE, ID_ION, MCE_DJ) REDUCTION(+:N_NEW_CLIP_LOC)
+!$OMP PARALLEL DO PRIVATE(J, T_BASE_UNCL, X_TRY, X_BASE, ID_ION, MCE_DJ, MCE_DJ_BASE) REDUCTION(+:N_NEW_CLIP_LOC)
 	DO K = 1, JFNK_ND
 ! Populations (J=1..NT-2) and Ne (J=NT-1).
 ! [JFNK_LOGX] (default T): x = ln(n/n0), so n = n0*exp(x).
@@ -1944,11 +1944,21 @@
 ! assembly then return non-finite entries wholesale. Clamp the
 ! PERTURBED state to the same JFNK_POP_FL*ion-total bound the
 ! factorization regularizes, before the perturbed residual is
-! evaluated. Solver-numerics bound only: the production SE solve
-! treats sub-floor rows as degenerate, the baseline eval is never
-! clamped (the F(0) identity test compares the caller's unclamped
-! state), and the commit path re-verifies F at the applied state.
-! JFNK_N_POPFL_CLAMP reports the clamped-row count to the JVP log.
+! evaluated.
+!
+! New-crossing scope (03-Dec-2026, coupled-JVP operator audit):
+! the clamp fires only when the BASE population was at or above
+! floor*ion-total, i.e. the perturbation itself made a fresh
+! crossing. A base population already sub-floor is left unclamped:
+! the baseline eval is never clamped (the F(0) identity test
+! compares the caller's unclamped state), so lifting every
+! sub-floor base to the floor injected a direction-independent
+! offset (floor - n_base)*rate/h into every FD JVP on every such
+! row -- a phantom derivative that corrupted the Krylov operator
+! on the near-null trace rows dominating |Jz|. A base population
+! of exactly zero keeps the lift (a literal zero map yields
+! n_pert = 0 and non-finite rates). JFNK_N_POPFL_CLAMP counts the
+! clamped rows; the commit path re-verifies F at the applied state.
 !
 	  IF(JFNK_EVAL_PERT .AND. JFNK_POP_FLOOR .GT. 0.0_LDP)THEN
 	    DO ID_ION = 1, NUM_IONS
@@ -1959,10 +1969,17 @@
 	        IF(J .GE. 1)MCE_DJ = MCE_DJ + POPS_WORK(J,K)
 	      END DO
 	      IF(MCE_DJ .LE. 0.0_LDP)CYCLE
+	      MCE_DJ_BASE = 0.0_LDP
+	      DO J = ATM(ID_ION)%EQXzV,
+	1          MIN(ATM(ID_ION)%EQXzV+ATM(ID_ION)%NXzV-1, JFNK_NT-2)
+	        IF(J .GE. 1)MCE_DJ_BASE = MCE_DJ_BASE + POPS_BASE(J,K)
+	      END DO
 	      DO J = ATM(ID_ION)%EQXzV,
 	1          MIN(ATM(ID_ION)%EQXzV+ATM(ID_ION)%NXzV-1, JFNK_NT-2)
 	        IF(J .GE. 1 .AND.
-	1           POPS_WORK(J,K) .LT. JFNK_POP_FLOOR*MCE_DJ)THEN
+	1           POPS_WORK(J,K) .LT. JFNK_POP_FLOOR*MCE_DJ .AND.
+	2           (POPS_BASE(J,K) .GE. JFNK_POP_FLOOR*MCE_DJ_BASE .OR.
+	3            POPS_BASE(J,K) .LE. 0.0_LDP))THEN
 	          POPS_WORK(J,K) = JFNK_POP_FLOOR*MCE_DJ
 	          JFNK_N_POPFL_CLAMP = JFNK_N_POPFL_CLAMP + 1
 	        END IF
@@ -2820,7 +2837,7 @@
 	1                           jfnk_log_unknown, jfnk_resid_nbad,
 	2                           jfnk_pc_clip_event, jfnk_n_zmax_hit,
 	3                           jfnk_n_reg_proj, jfnk_do_h_freeze,
-	4                           jfnk_h_frozen, jfnk_h_frozen_active,
+	4                           jfnk_h_frozen_rho, jfnk_h_frozen_active,
 	5                           jfnk_h_freeze_nv, jfnk_h_form_sel
 	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_MAX_EVALS, JFNK_MAX_SEC,
 	1                           JFNK_FD_COMPLEX, JFNK_EVAL_BROKEN,
@@ -3190,34 +3207,39 @@
 	    END IF
 	  END IF
 	END DO
-! WP-4.2 [JFNK_H_FREEZE] (default F): with the flag on, the cap
-! computed from the first Arnoldi direction of the current solve is
-! frozen and reused for every later matvec, so the FD map is a
-! fixed linear operator within the solve. A later direction whose
-! fresh cap would have shrunk the step is a frozen-cap violation --
-! counted for the audit log; the frozen step stands (the whole
-! point is to remove the direction dependence).
+! WP-4.2 [JFNK_H_FREEZE] (default F): with the flag on, freeze the
+! state-displacement norm rho = h*max_i|v_i| computed from the first
+! Arnoldi direction of the current solve. The scalar step is then
+! rho/max_i|v_i| on every later matvec. Freezing scalar h instead
+! makes the physical perturbation depend on the direction norm; in
+! the 03-Dec coupled test the second Krylov direction tripped the
+! ||h*v|| guard for exactly that reason. A later direction whose
+! fresh cap would have shrunk below the reconstructed step is a
+! frozen-cap violation -- counted for the audit log; the frozen
+! displacement stands because direction-dependent caps break the
+! fixed-operator assumption more severely than the modeled crossing.
 !
 	IF(jfnk_do_h_freeze .AND. jfnk_h_frozen_active)THEN
-	  IF(H_CAP .LT. jfnk_h_frozen)THEN
+	  H_STEP = jfnk_h_frozen_rho / MAX(VNORM, 1.0D-300)
+	  IF(H_CAP .LT. H_STEP)THEN
 	    jfnk_h_freeze_nv = jfnk_h_freeze_nv + 1
 	    IF(jfnk_h_freeze_nv .EQ. 1 .AND. JFNK_LUER .GT. 0)
 	1     WRITE(JFNK_LUER,'(A,2ES12.4)')
-	2     '  JFNK: H_FREEZE cap violated h_frozen, cap=',
-	3     jfnk_h_frozen, H_CAP
+	2     '  JFNK: H_FREEZE cap violated h,cap=',
+	3     H_STEP, H_CAP
 	    JFNK_PROBE_CAPPED = .TRUE.
 	  ELSE
 	    JFNK_PROBE_CAPPED = .FALSE.
 	  END IF
-	  H_STEP = jfnk_h_frozen
 	ELSE
 	  JFNK_PROBE_CAPPED = (H_CAP .LT. H_STEP)
 	  H_STEP = MIN(H_STEP, H_CAP)
 	  IF(jfnk_do_h_freeze)THEN
-	    jfnk_h_frozen = H_STEP
+	    jfnk_h_frozen_rho = H_STEP * VNORM
 	    jfnk_h_frozen_active = .TRUE.
-	    IF(JFNK_LUER .GT. 0) WRITE(JFNK_LUER,'(A,ES12.4)')
-	1     '  JFNK: H_FREEZE armed, h=', jfnk_h_frozen
+	    IF(JFNK_LUER .GT. 0) WRITE(JFNK_LUER,'(A,2ES12.4)')
+	1     '  JFNK: H_FREEZE armed, h,rho=',
+	2     H_STEP, jfnk_h_frozen_rho
 	  END IF
 	END IF
 !
@@ -3309,6 +3331,12 @@
 	  IF(JFNK_LUER .GT. 0) WRITE(JFNK_LUER,'(A,I8,A)')
 	1    'JFNK_JVP_V1: ', JFNK_N_NEW_CLIP,
 	2    ' unprevented constraint crossings -- keeping FD as-is'
+	END IF
+	IF(JFNK_N_POPFL_CLAMP .GT. 0)THEN
+	  IF(JFNK_LUER .GT. 0) WRITE(JFNK_LUER,'(A,I8,A)')
+	1    'JFNK_JVP_V1: ', JFNK_N_POPFL_CLAMP,
+	2    ' new population-floor crossings clamped'
+	  JFNK_N_POPFL_CLAMP = 0
 	END IF
 !
 ! Export the step actually differentiated with (cap, HSCALE and any
