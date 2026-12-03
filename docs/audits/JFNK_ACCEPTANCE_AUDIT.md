@@ -249,9 +249,16 @@ unchanged):
   Arnoldi direction of each GMRES solve and frozen for the rest;
   gmres_m_v1 re-arms at solve entry (`jfnk_h_frozen_active`,
   `jfnk_h_freeze_nv`). Later matvecs whose fresh cap would have
-  shrunk h are counted and logged once per solve. Frozen h makes
-  the FD map exactly homogeneous within the solve -- the WP-4.2
-  "fixed linear map" arm.
+  shrunk h are counted and logged once per solve.
+  Correction 03-Dec-2026: the original scalar-h freeze was the
+  wrong invariant under preconditioned GMRES. Directions passed to
+  the JVP can have very different inf norms, so a frozen scalar h
+  makes the physical displacement h||v|| direction-dependent; the
+  E07 coupled test tripped the ||h*v|| guard on the second Krylov
+  direction. The implementation now freezes the state displacement
+  rho = h*max_i|v_i| and reconstructs h = rho/||v||inf per matvec.
+  This removes the norm-scaling defect, but it does not make the
+  FD map exactly linear for nonlinear F.
 - `JFNK_H_FORM` ('INFNORM'): 'TWO_NORM' is the Knoll & Keyes 2004
   (Sec 3.2) h = eps*(1+|x|_2)/|v|_2; 'COMPONENTWISE' takes the
   scalar min over active components of eps*max(|x_i|,1)/|v_i|
