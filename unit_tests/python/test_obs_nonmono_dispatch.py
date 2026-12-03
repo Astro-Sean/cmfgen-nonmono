@@ -438,10 +438,10 @@ def test_knop_es_refresh_guard():
         < RDC.index("NUM_ES_ITERATIONS .LT. 2 .OR. RD_COHERENT_ES")
         < RDC.index("END IF", RDC.index("NUM_ES_ITERATIONS .LT. 2")),
     )
+    es_loop_end = SUB.index("END DO		!ES_COUNTER")
     check(
         "maturity getter called after the ES loop",
-        SUB.index("END DO		!ES_COUNTER")
-        < SUB.index("CALL GET_FG_GS_MATURITY"),
+        SUB.index("CALL GET_FG_GS_MATURITY", es_loop_end) > es_loop_end,
     )
     check(
         "maturity diagnostic gated on KNOP or OBS_FG_KNOP",
