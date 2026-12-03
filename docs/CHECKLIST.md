@@ -4205,13 +4205,40 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       job itself at runtime via scontrol (N-generation
       tracking), overwriting --job-name; patched in the clone
       to carry the arm label.
-      Experiment arm IN FLIGHT: job 13941048 E07_0p78d_hfrz,
-      same dir warm restart at it75, VADAT adds
-      T [JFNK_H_FREEZE] over HADAPT+eps. Prediction: with a
-      frozen step the FD map is one linear operator per solve,
-      hess_res should track true_res within ~10x, restarts
-      should stop failing the true-residual check, and a
-      Newton step should commit within the eval budget. If
-      the gap persists at frozen h, the remaining suspect is
-      large-h nonlinearity -> next step is lower-member
-      plateau selection in JFNK_H_SELECT_V1 (source change).
+      Experiment arm VERDICT (13941048 E07_0p78d_hfrz,
+      cancelled once answered): H_FREEZE+HADAPT produced the
+      first real coupled Newton contraction on this model --
+      |F| fell 2.121e-1 -> 1.655e-1 -> 9.776e-2 in two Newton
+      iterations, with one Armijo step and no Cauchy fallback.
+      The hess/true gap narrowed from ~100x to ~1.45x
+      (9.66e-2 vs 1.40e-1), but the true-residual checks still
+      failed, the admission burned the 40-eval coupled budget
+      before the third correction, and it82 committed only as
+      jfnk_fail. The decisive defect was visible in the first
+      solve: HADAPT selected h x100 (heff=6.0362e-4), then the
+      second Krylov direction was rejected with
+      'unusable FD step h,||hv||=6.0362e-4 3.1185', truncating
+      GMRES to a two-vector basis. Cause: the implementation
+      froze scalar h, while under right preconditioning the
+      matvec directions z=M^-1v have very different norms; the
+      physical displacement h||v|| therefore stayed direction-
+      dependent and could trip the hard guard. The correct
+      invariant is the state-displacement norm rho=h||v||inf.
+      FIX LANDED in jfnk_cmfgen_interface_v1.f +
+      jfnk_solver_v1.f90: H_FREEZE now freezes rho from the
+      first direction and reconstructs h=rho/||v||inf on every
+      later matvec, preserving the noise-selected physical
+      perturbation scale across directions. This is opt-in
+      (JFNK_H_FREEZE default F); the default path is unchanged.
+      Docs updated in NONMONO_KEYS and JFNK_ACCEPTANCE_AUDIT.
+      Experiment setup also hardened: the validation clone now
+      has config_hfrzrho.yaml carrying all coupled/HADAPT/
+      H_FREEZE keys explicitly, and run_cmfgen_FINAL.slurm
+      points at it rather than relying on manual VADAT keys
+      surviving warm-start regeneration. Next arm: resubmit
+      the same warm restart as E07_0p78d_hfrzrho once the
+      build+test ladder completes. Success criteria: no
+      post-first-direction 'unusable FD step', GMRES uses more
+      than two Arnoldi vectors, hess/true remains order unity,
+      true_res contracts across restarts, and a coupled Newton
+      correction commits inside 40 evals.
