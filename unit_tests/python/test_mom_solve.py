@@ -768,6 +768,12 @@ def main():
         f"RFST_AMAX={kv(rs.stdout, 'RFST_AMAX')} "
         f"NA9={kv(rs.stdout, 'RFST_NA9')}",
     )
+    rep.check(
+        "rfj: unbounded nu-census amax brackets the bounded value",
+        kv(rs.stdout, "RFST_AMAXU") >= kv(rs.stdout, "RFST_AMAX"),
+        f"RFST_AMAXU={kv(rs.stdout, 'RFST_AMAXU')} "
+        f"bounded={kv(rs.stdout, 'RFST_AMAX')}",
+    )
 
     # --- WP-M5: the flag-gated fix must converge the same fixture --
     # WP-M2 named the non-contractive ingredient: compressing rows
