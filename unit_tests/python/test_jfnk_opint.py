@@ -137,6 +137,11 @@ def probe_wiring(rep):
         "JFNK_PROBE_CAPPED" in intmod
         and "JFNK_PROBE_CAPPED = (H_CAP .LT. H_STEP)" in iface,
     )
+    rep.check(
+        "opprobe: broken rebuild baseline raises driver-visible eval flag",
+        "JFNK_REBUILD: baseline eval broken" in iface
+        and "JFNK_EVAL_BROKEN=.TRUE." in iface,
+    )
 
 
 def check_system(rep, system):
