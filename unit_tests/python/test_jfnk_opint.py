@@ -142,6 +142,14 @@ def probe_wiring(rep):
         "JFNK_REBUILD: baseline eval broken" in iface
         and "JFNK_EVAL_BROKEN=.TRUE." in iface,
     )
+    diag_body = ""
+    if "SUBROUTINE JFNK_DIAGNOSTIC_V1" in iface:
+        diag_body = iface.split("SUBROUTINE JFNK_DIAGNOSTIC_V1", 1)[1]
+        diag_body = diag_body.split("END SUBROUTINE JFNK_DIAGNOSTIC_V1", 1)[0]
+    rep.check(
+        "opprobe: secant pairs sync at Newton boundaries",
+        "CALL JFNK_SEC_SYNC_V1(JFNK_NT * JFNK_ND)" in diag_body,
+    )
 
 
 def check_system(rep, system):
