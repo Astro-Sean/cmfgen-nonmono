@@ -20,8 +20,9 @@
 \fancyhead[R]{\small non-monotonic fork}
 \fancyfoot[C]{\small\thepage}
 
-\title{\textbf{CMFGEN Control Parameter Reference}\\[4pt]
-\large VADAT and CMF\_FLUX\_PARAM keys for the non-monotonic fork}
+\title{\textbf{CMFGEN Control Parameter Reference for Transient Snapshot Runs}\\[4pt]
+\large VADAT and CMF\_FLUX\_PARAM keys for supernova and transient models\\
+built on an SN\_HYDRO\_DATA snapshot -- non-monotonic fork}
 \author{User-level documentation}
 \date{December 2026}
 
@@ -31,21 +32,36 @@
 \section{Purpose and scope}
 
 This document is the user-level reference for every control key appearing in
-the two runtime control files of CMFGEN:
+the two runtime control files of CMFGEN, \textbf{tailored to transient
+snapshot runs}: models of supernovae and other explosive transients in which
+the entire radial structure -- radius, velocity, density, temperature,
+composition and luminosity -- is read from a hydrodynamic snapshot file
+(\texttt{SN\_HYDRO\_DATA}) rather than computed from a stationary wind
+prescription. It covers:
 
 \begin{itemize}
   \item \textbf{VADAT} -- the master control file of the population solver
-  (\texttt{cmfgen\_dev.exe}), one per run directory.
+  (\texttt{cmfgen\_dev.exe}), one per epoch run directory.
   \item \textbf{CMF\_FLUX\_PARAM} -- the control file of the comoving-frame
   spectral renderer (\texttt{cmf\_flux.exe}), one per \texttt{obs/}
   directory.
 \end{itemize}
 
+Transient runs differ from classical wind-atmosphere runs in ways that
+permeate every section of this reference: there is no mass-loss rate or beta
+velocity law, the velocity field can be non-monotonic (the central topic of
+this fork), the luminosity is injected at the inner boundary from the
+snapshot rather than a stellar photosphere, the temperature structure is
+usually pinned to the hydro input, and models are organised as chains of
+epochs in which each converged snapshot seeds the next. Keys that only matter
+for classical winds are documented as such; keys whose meaning changes under
+hydro input are explained in the transient sense first.
+
 For each key the tables give the key name verbatim, its default value, and a
 detailed explanation of its function together with the other accepted values.
 The type of each key is stated at the end of its explanation. ``Default''
 means the value used in the fork's reference decks for non-monotonic
-supernova modelling; where the Sobolev (SOB) and Knop (KNOP) pathways require
+transient modelling; where the Sobolev (SOB) and Knop (KNOP) pathways require
 different values, both are shown as \texttt{SOB / KNOP}.
 
 Keys marked with $\dagger$ are additions of the non-monotonic fork; they do
@@ -74,6 +90,66 @@ whose meaning the fork modifies.
   Changing one without reading the cross-references in
   \texttt{docs/NONMONO\_KEYS.md} is the most common way to produce a deck
   that parses cleanly but solves the wrong equations.
+\end{itemize}
+
+\section{The transient snapshot: SN\_HYDRO\_DATA}
+
+Before the key-by-key reference, it is worth understanding what the
+hydrodynamic snapshot supplies and which keys become structurally important
+because of it, because this is what distinguishes a transient run from every
+classical CMFGEN application.
+
+\subsection{What the snapshot carries}
+
+\texttt{SN\_HYDRO\_DATA} is a depth-dependent table written by the hydro
+conversion step (for example from a STELLA or KEPLER output). Its header
+carries global quantities -- the snapshot age in days, the energy
+luminosity at the inner boundary in L$_\odot$ -- and its columns carry, at
+each depth point: radius, velocity, temperature, density and electron/atom
+number densities, the composition mass fractions per species, and optionally
+shock-power deposition. Nothing in the run's structure is computed: the
+ejecta are in free homologous expansion overlaid with whatever interaction
+structure the hydro produced.
+
+\subsection{Consequences for the control deck}
+
+\begin{itemize}
+  \item \textbf{The wind keys become formalities.} \texttt{MDOT},
+  \texttt{BETA1}, \texttt{VCORE} and friends are still read because the grid
+  machinery expects them, but they do not shape the model. \texttt{MDOT} is
+  set effectively to zero; the density comes from the file.
+  \item \textbf{VEL\_LAW selects the ingestion mode, not a velocity law.}
+  Laws 11--14 are hydro-table readers, and the choice controls grid
+  construction -- how finely the contact-discontinuity region is resolved.
+  This is a numerical-convergence decision, not a physics one (see the
+  VEL\_LAW entry).
+  \item \textbf{The velocity field can be non-monotonic.} Fast ejecta
+  ploughing into slow circumstellar material produce reverse shocks and
+  compression zones in which $dv/dr$ changes sign -- hundreds of inversions
+  per profile in interacting events. This is precisely the regime upstream
+  CMFGEN cannot treat and the reason this fork exists; the Sobolev and Knop
+  pathway keys in Part~I select how line transfer is computed across the
+  reversals.
+  \item \textbf{The temperature is normally pinned.} With
+  \texttt{FIX\_T=T} the energy equation is not solved and the model tests the
+  hydro simulation's thermal structure directly: differences between the
+  predicted and observed spectra diagnose the hydro input rather than
+  CMFGEN's own balance. The corollary is that the total luminosity entering
+  at the inner boundary (LSTAR, read from the snapshot header) is a hard
+  energy budget -- integrated renders exceeding it indicate numerical, not
+  physical, failure.
+  \item \textbf{Epochs chain.} Transient evolution is followed as a series
+  of snapshots. A converged epoch can seed the next one: the donor's
+  departure coefficients are regridded onto the target structure
+  (\texttt{DC\_METH=RSP} with \texttt{LIN\_INT=T}), replacing days of cold
+  LTE convergence with a much shorter warm start. Cold starts
+  (\texttt{DC\_METH=LTE}) remain the correct choice when the structure
+  changes too much for seeding to help, typically across the cooling-driven
+  ionization collapse.
+  \item \textbf{Discontinuities are smoothed.} \texttt{SIG\_GAU\_KMS}
+  controls the Gaussian smoothing applied to the contact discontinuity; too
+  little smoothing destabilises the solver, too much erases the physical
+  compression.
 \end{itemize}
 
 \part{VADAT keys}
