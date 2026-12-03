@@ -4279,6 +4279,14 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       arm is cleared on this guard. Separately, the rank-16
       secant never materialized: JFNK_INIT_V1 clears recorded
       pairs every activation and SEC_FROZEN spans the whole
-      Newton solve, so the 'next admission' sync comment is
-      unreachable in practice. That is the next preconditioner
-      defect to audit.
+      Newton solve, so the 'next admission' sync comment was
+      unreachable in practice. Audit verdict: FIX implemented.
+      JFNK_DIAGNOSTIC_V1 is already the Newton-iteration boundary
+      callback, so it now calls JFNK_SEC_SYNC_V1 after any
+      preconditioner refresh. This keeps M fixed inside each
+      GMRES solve while letting the next solve use the measured
+      secant directions. Verification: production compile clean;
+      operator-interface battery 38/38, including the new sync
+      wiring assertion. The aggregate suite stayed 111/124 with
+      the same pre-existing failures plus the intermittent cfr4
+      Unicode decode flake.
