@@ -13,7 +13,9 @@
 !   SOB  + USE_LAM_ES=F -> GET_MOM_ALO_DIAG
 ! The stored TA=dJ/dCHI, TB=dJ/dETA land on TX(:,:,1:2) after the
 ! optional DO_ES_ALI_BA Jacobi amplification 1/(1-TB*CHI_SCAT_CLUMP)
-! floored by ES_ALI_BA_MIN, DO_FG13_ALO_TRI fills the K+-1 bands
+! floored by ES_ALI_BA_MIN (valid only on the lagged-ES formal-J
+! routes; production input rejects it on SOB+LAM_ES=F),
+! DO_FG13_ALO_TRI fills the K+-1 bands
 ! from GET_FG13_ALO_TRI (needs NUM_BNDS>=3), and the moment
 ! quarantine mask (GET_MOM_CELL_QUAR) zeroes frozen rows.  The
 ! shared accumulator then moves 1:2 into TX(:,:,3:5) and VJ.
