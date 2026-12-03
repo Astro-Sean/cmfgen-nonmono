@@ -1,5 +1,42 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [x] WP-A moment-route ES-ALI wrong-premise fix (03-Dec-2026;
+      serves the SOB + USE_LAM_ES=F moment-route cell). Question:
+      does coherent electron scattering enter MOM_J_CMF_NONMONO_V1
+      as a lagged source, so that the OAB update has a residual to
+      correct? Verdict: no. COMP_J_BLANK resets TA to ETA_CLUMP
+      before the moment solve, and the production row carries the
+      absorption-only factor MAX(MOM_ABS_FLR,1-ESEC/CHI). The
+      removed ES_ALI_MOM_ON recurrence therefore amplified its own
+      pass error; at the DEN floor the manufactured replay grows by
+      99 per pass with alternating sign and reaches 9.41e11 after
+      six passes. Fix: removed the moment-route OAB gate and ROLD
+      recursion, restricted the absent-key DO_ES_ALI auto-set to
+      COHERENT_ES + USE_LAM_ES=T + not DO_SOB_FG_KNOP, kept an
+      explicit DO_ES_ALI=T on the moment route as a warning-only
+      inert key, and hard-stopped DO_ES_ALI_BA on SOB +
+      USE_LAM_ES=F. The USE_LAM_ES=T formal route is unchanged.
+      Verification: test_mom_esali 21/21 against the production
+      solver object - seeds 1e-12, 1 and 1e8 give bit-identical
+      output J; captured tridiagonal residual 4.71e-16; 22
+      manufactured cells meet the floor condition. Required route
+      batteries green in the full build run: test_mom_solve,
+      test_mom_nu, test_mom_blk, test_vadat_keys, test_es_conv,
+      test_lam_handoff, test_iter_conv_gate, test_jres_events and
+      test_dvc all rc=0; test_obs_nonmono_dispatch rc=0 after a
+      test-pin repair for the second GET_FG_GS_MATURITY call. The
+      tree-wide suite is still red in unrelated batteries, so this
+      is not a clean-tree claim. Documentation corrected in
+      NONMONO_KEYS.md, ES_ALI_BA_AUDIT.md,
+      FULL_ITERATION_CYCLE_AUDIT.md and
+      USE_LAM_ES_F_CHECKLIST_DIAGNOSIS_2026-11-26.md; detailed
+      evidence in docs/audits/MOMENT_ROUTE_ES_ALI_WP_A_2026-12-03.md.
+      Production arm prepared but not submitted:
+      configs/dessart_m15_2p82d_VAL_sob_lamesF_blkgmres_esalifix.yaml
+      with scorer scripts/score_moment_esali_arm.py. This is a
+      correctness fix for what populations receive, not a claimed
+      cure for the compressing-branch stall.
+
 - [x] regrid_log_dc_v1 RSP temperature-correction fix (02-Dec-2026,
       follow-up to the endpoint-stretch fix; serves correctness of
       warm chaining for non-monotonic Type IIn decks). Audit
@@ -676,7 +713,7 @@
       on an OUTBC>1 boundary row. Next phase: wire the matvec
       into the per-column block GMRES behind a flag, reading the
       captured NU_* arrays.
-- [~] DO_ES_ALI=F isolation arm on the r01 deck (26-Nov-2026).
+- [x] DO_ES_ALI=F isolation arm on the r01 deck (26-Nov-2026).
       Declared bounded investigation. Question: how much of the m15
       USE_LAM_ES=F pass noise is self-inflicted by the ES_ALI_MOM_ON
       OAB update? The 26-Nov diagnosis measured ~80% of 8331 freqs
@@ -685,8 +722,11 @@
       Evidence plan: identical r01 deck (USE_LAM_ES=F,
       MOM_BLKGMRES=T, JNEXT_RELAX=0.1, KN_ADAPT_RELAX=F, FIX_T=T)
       plus DO_ES_ALI=F - verified single-variable: ES_ALI_MOM_ON
-      gates only the post-solve OAB step (comp_j_blank.f:838);
-      TA = ETA + chi_s*RJ is unconditional under COHERENT_ES.
+      gates only the post-solve OAB step (comp_j_blank.f:838).
+      Correction 03-Dec-2026: the old note "TA = ETA + chi_s*RJ is
+      unconditional under COHERENT_ES" was wrong for the moment
+      solver; COMP_J_BLANK resets TA=ETA_CLUMP before
+      MOM_J_CMF_NONMONO_V1, so the moment row is ES-implicit.
       Compare refresh pass counts, neg-J rejections, compressing
       contraction ratio and Conv trajectory vs r01 iterations 1-100.
       Exit criterion: if the stall signature is unchanged the OAB
@@ -695,6 +735,9 @@
       variant ahead of FIX 4. Status: config
       dessart_m15_2p82d_VAL_sob_lamesF_blkgmres_noali.yaml, arm
       submitted 26-Nov-2026 as CMFGEN job 13749064 (OBS 13749065).
+      Closed 27-Nov-2026 with the verdict recorded in the newer
+      entry above: REFUTED as a convergence fix; ES_ALI is
+      exonerated as the primary compressing-stall driver.
 - [x] USE_LAM_ES=F checklist diagnosis (26-Nov-2026, user-directed).
       Question: do the prescriptions in
       checklists/use_lam_es_eq_f.md (temp-Jacobian dominance, epsilon
