@@ -4235,10 +4235,17 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       has config_hfrzrho.yaml carrying all coupled/HADAPT/
       H_FREEZE keys explicitly, and run_cmfgen_FINAL.slurm
       points at it rather than relying on manual VADAT keys
-      surviving warm-start regeneration. Next arm: resubmit
-      the same warm restart as E07_0p78d_hfrzrho once the
-      build+test ladder completes. Success criteria: no
-      post-first-direction 'unusable FD step', GMRES uses more
-      than two Arnoldi vectors, hess/true remains order unity,
-      true_res contracts across restarts, and a coupled Newton
+      surviving warm-start regeneration. Build/test state:
+      production compile completed and exe/cmfgen_dev.exe
+      contains the new diagnostic; tests/f90 passes 21/21
+      solver checks, 9/9 interface checks, and the analytical
+      harness. The Python aggregator still exits 12, matching
+      the previously documented unrelated failure count; the
+      failure list could not be preserved because build.sh
+      unlinks its redirect. Corrected arm IN FLIGHT: job
+      13942506 E07_0p78d_hfrzrho, warm restart through the
+      clone script. Success criteria: no post-first-direction
+      'unusable FD step', GMRES uses more than two Arnoldi
+      vectors, hess/true remains order unity, true_res
+      contracts across restarts, and a coupled Newton
       correction commits inside 40 evals.
