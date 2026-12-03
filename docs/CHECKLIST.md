@@ -4107,3 +4107,111 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       as max(tol, C*maxDJ) or equivalent field-increment scaling.
       If rel stays ~1e-1 at convergence, the seed theory is
       wrong and the term audit reopens.
+      Live evidence so far (job 13937587): first coupled GMRES
+      admission at it52, first coupled Newton COMMIT at it53
+      (jfnk_cmt=1, jfnk_cpl=1, 37 evals, 13 JVPs). But the
+      committed step was degenerate: GMRES reported convergence
+      in 3 its while the measured step had |F-Js|=3.57,
+      cos(F,Js)=5.4e-3 (orthogonal to the residual), so the
+      Krylov subspace and the measured operator disagree. Root
+      cause identified (03-Dec-2026): the [JFNK_POP_FL]
+      perturbed-eval floor clamp lifted every perturbed
+      population below floor*ion-total to the floor INCLUDING
+      rows whose baseline was already sub-floor, while the
+      baseline eval is never clamped -- injecting a
+      direction-independent phantom term (floor-n_base)*rate/h
+      into every FD JVP on every sub-floor trace row, the rows
+      that dominate |Jz|. The direction test's FD(+h)/FD(-h)
+      ~10x asymmetry with N_NEW_CLIP=0 is the signature (x0
+      sits at the clamp kink). FIX landed:
+      jfnk_cmfgen_interface_v1.f -- the POPFL clamp now fires
+      only on NEW crossings (POPS_BASE >= floor*MCE_base; a
+      literal-zero base keeps the lift for finiteness), and
+      JFNK_N_POPFL_CLAMP is printed and reset per JVP call in
+      the JVP log. Pending: rebuild, then re-arm the drift arm
+      on the fixed exe and watch GMRES/cos(F,Js) behaviour and
+      the popfl-crossing counts.
+      Fixed-exe arm IN FLIGHT: job 13939347 E07_0p78d_popfl,
+      warm restart of the same dir at it53 (old-operator arm
+      13937587 cancelled; its evidence is in -- jfnk_cmt=1 at
+      it53 but on the phantom-contaminated operator). Watch:
+      'new population-floor crossings clamped' counts per JVP,
+      cos(F,Js) sign and magnitude vs the ~5e-3 seen before,
+      |F-Js| vs GMRES reported residual, and whether A3 rel
+      keeps decaying.
+      Post-fix evidence (13939347, cancelled after its first
+      scan): zero new popfl crossings counted, but the h-scan
+      on the worst FD-vs-BA rows showed the entries at the
+      production step (heff ~ 2e-10) are pure cancellation
+      noise: row 15067 FD = -9.0e9 at x1, converging to a
+      stable +1.2e6 for x1e3..x1e5 -- within ~40% of the BA
+      diagonal action 8.6e5. The scan SNR analysis: floor
+      ~2-3 per row, unresolved below x1000. The coupled
+      residual is not deterministic at the 1e-3 level
+      (radiation-sweep noise; baseline re-eval differs by up
+      to 1.2e-3), so EPS0 = sqrt(machine eps) ~ 1.5e-8 divides
+      eval noise by a step 7000x too small and the JVP noise
+      floor lands at exactly the observed 1e9-1e10 phantom
+      magnitude. GMRES then assembles a Krylov space of
+      amplified noise: this, not the preconditioner action,
+      is the dominant operator defect (the BA diagonal was
+      never as bad as measured). JFNK_HADAPT (plateau finder)
+      exists but defaults F and was off.
+      Experiment arm VERDICT (13939690 E07_0p78d_epsfd,
+      cancelled once answered): VADAT 1.0D-4 [JFNK_EPS]. One
+      qualitative repair confirmed -- GMRES TRES hess_res now
+      equals true_res (1.49e-4, previously the claim failed
+      the true-residual check) so the FD operator is
+      deterministic across Arnoldi vectors. But the step was
+      still degenerate: cos(F,Js)=7.9e-2, Cauchy fallback
+      alpha=1.6e-2, |F| flat. Cause: the scan shows production
+      JVPs at the operating step heff~4.5e-9 still carry 65%
+      cancellation noise; the FD noise floor is intrinsic
+      row cancellation (eps_mach x gross rate scale ~1e17 on
+      stiff rows gives the observed ~2-3 per-row floors), so
+      ANY scalar eps is confounded by the 1/||v|| scaling of
+      the step formula -- the preconditioned Krylov directions
+      have large, unknown norms under the stored-BA LU.
+      Whether JFNK_EPS even parsed could not be confirmed (no
+      echo); it does not matter because the noise floor must
+      be MEASURED per baseline, not guessed.
+      Experiment arm VERDICT (13940247 E07_0p78d_hadapt,
+      cancelled after its first admission answered):
+      CONFIRMED the noise theory. HADAPT selected h x1000
+      (heff=0.1, pair drift 2.9e-3) and the h-scan came out
+      clean: FD-vs-BA discrepancy flat ~6% over five decades
+      of h, no noise signature -- and the h-invariance proves
+      the residual 6% is a STRUCTURAL BA-diagonal miss on the
+      coupled operator (the secant tier's target), not noise.
+      GMRES became a real solver: 8-15 true iterations,
+      restart angle 1.2e-3, true_res contracting 5x per
+      restart cycle (1.08e-1 -> 2.12e-2). But hess_res vs
+      true_res stayed ~100x apart (2.4e-4 vs 1.1e-1), the
+      admission burned the full 40-eval budget over 26 JVPs
+      with no commit, and the same pattern repeated at it75.
+      Diagnosis: with noise gone, the surviving inconsistency
+      is direction-dependent FD -- H_STEP scales 1/||v|| and
+      caps are per-direction, so each Arnoldi vector sees a
+      slightly different operator. JFNK_H_FREEZE (default F,
+      off in this run) exists exactly for this: freeze the
+      first direction's capped step for the whole solve. A
+      second contributor: the selector took the UPPER plateau
+      member (heff=0.1, ~10% population perturbations) where
+      secant-vs-tangent nonlinearity is worst, though the
+      plateau was noise-free down to heff~1e-6. Also note:
+      eps DID parse (base heff ~1e-4 this run); the earlier
+      mystery was the 1/||v|| confound. Pipeline issue found
+      and fixed meanwhile: run_cmfgen_FINAL.slurm renames the
+      job itself at runtime via scontrol (N-generation
+      tracking), overwriting --job-name; patched in the clone
+      to carry the arm label.
+      Experiment arm IN FLIGHT: job 13941048 E07_0p78d_hfrz,
+      same dir warm restart at it75, VADAT adds
+      T [JFNK_H_FREEZE] over HADAPT+eps. Prediction: with a
+      frozen step the FD map is one linear operator per solve,
+      hess_res should track true_res within ~10x, restarts
+      should stop failing the true-residual check, and a
+      Newton step should commit within the eval budget. If
+      the gap persists at frozen h, the remaining suspect is
+      large-h nonlinearity -> next step is lower-member
+      plateau selection in JFNK_H_SELECT_V1 (source change).
