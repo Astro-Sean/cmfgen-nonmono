@@ -63,7 +63,21 @@
       cmfgen_validation/E07_4p04_before_nanfix_13933627 (10 key SHA256
       matches) and E07_series_before_nanfix_13933627 (complete later
       decks, available SN_HYDRO_DATA/MODEL_SPEC/VADAT SHA256 matches).
-      Submission and final-source runtime acceptance are still owed.
+      Repair committed as adc67d8b..34c205af (11 one-file commits on
+      moment/wp-b-passsem) and pushed HEAD:main; origin/main=34c205af.
+      Production chain resubmitted through run_model_grid with solver
+      controls verified identical to the original (DO_JFNK=T,
+      EPS_TERM=5.0D-02, VEL_LAW=14, FIX_T) and warm_restart_from
+      injecting the verified nan_final checkpoint (POINT1 md5 match,
+      NT=193 ND=120): 4.04d solver 13950498 + OBS 13950499, then seed/
+      solver/OBS chains 13950500-13950502 (5d), 13950503-13950505
+      (10d), 13950506-13950508 (15d), 13950509-13950511 (20d) and
+      13950512/13950514/13950515 (30d). The inter-epoch seed jobs
+      remove the stale staged checkpoint before copying the converged
+      handoff, so only the 4.04d epoch resumes the replay state.
+      Executable is the live cmfgen_dev.exe md5 2dae32ad9903 built
+      from the committed tree. Owed: monitor the early iterations of
+      13950498 for finite residuals and contraction.
 
 - [~] WP-C compressing-branch census instrumentation
       (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
