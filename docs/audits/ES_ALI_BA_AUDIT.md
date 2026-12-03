@@ -18,6 +18,15 @@ This audit is read-only. No solver source was modified. The E1-E4
 experiment matrix in section 7 is a proposal; nothing here authorises
 activation in production.
 
+> Correction 03-Dec-2026: the `ES_ALI_MOM_ON` moment-path twin was
+> built on a wrong premise. `MOM_J_CMF_NONMONO_V1` receives
+> `TA=ETA_CLUMP` under coherent ES and treats scattering implicitly
+> in its row; there is no lagged-ES residual for the OAB step. The
+> moment gate and the 03-Dec-2026 hard rejection of `DO_ES_ALI_BA`
+> on SOB + `USE_LAM_ES=F` are documented in
+> `MOMENT_ROUTE_ES_ALI_WP_A_2026-12-03.md`. The formal-J
+> (`USE_LAM_ES=T`) analysis below remains valid.
+
 ## 1. Mechanism map
 
 | Key | Consumer | What it changes |
@@ -73,9 +82,9 @@ iteration. Algebra checks out: at the fixed point `TC -> RJ`,
   re-solves only frequency *k*; neighbours' fields are frozen. Same
   as the stock `RJ=TC` iteration - ES_ALI changes the contraction
   rate of the per-frequency ES subproblem, not its coupling scope.
-- The moment-path twin (`ES_ALI_MOM_ON`, `USE_LAM_ES=F`) applies the
-  identical formula to the `MOM_J_CMF_NONMONO_V1` result via
-  `GET_MOM_ALO_DIAG`. Unreachable under KNOP (`USE_LAM_ES` forced T).
+- The former moment-path twin (`ES_ALI_MOM_ON`, `USE_LAM_ES=F`) was
+  removed 03-Dec-2026. It applied the formal-J formula even though
+  the moment row is ES-implicit; see the correction note above.
 
 ### 2.3 Convergence measurement
 
