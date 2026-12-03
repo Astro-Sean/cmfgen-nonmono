@@ -146,6 +146,35 @@
 	INTEGER, SAVE :: ES_ALI_NFALL
 	REAL(KIND=LDP), SAVE :: ES_ALI_DJMAX
 !
+! WP-B pass-count census (03-Dec-2026): diagnostic only. The
+! INACCURATE loop can re-solve one frequency up to 20 times while the
+! moment solver writes its lagged store on every call. These counters
+! measure the pass distribution, the nominal cumulative write factor,
+! and whether FEDD changes between repeat passes on the SOB +
+! USE_LAM_ES=F route. JFNK residual-evaluation sweeps are excluded so
+! the census describes the committed radiation field. They print only
+! at OUT_LEVEL>=2 so the default output is unchanged.
+!
+	INTEGER, SAVE :: MOMPASS_HIST(21)
+	INTEGER, SAVE :: MOMPASS_NFREQ
+	INTEGER, SAVE :: MOMPASS_NMULTI
+	INTEGER, SAVE :: MOMPASS_NFZERO
+	INTEGER, SAVE :: MOMPASS_NFTINY
+	REAL(KIND=LDP), SAVE :: MOMPASS_RLXSUM
+	REAL(KIND=LDP), SAVE :: MOMPASS_RLXMIN
+	REAL(KIND=LDP), SAVE :: MOMPASS_RLXMAX
+	REAL(KIND=LDP), SAVE :: MOMPASS_FEDDMAX
+	REAL(KIND=LDP) FEDD_MAX_CHG
+	REAL(KIND=LDP) RLX_NOW
+	REAL(KIND=LDP) EFF_RLX
+	REAL(KIND=LDP) RESID_PRV
+	LOGICAL RF_RAN
+	LOGICAL RF_CONV
+	LOGICAL MOMPASS_ROUTE
+	INTEGER ARGI
+	INTEGER ARGL
+	INTEGER IPASS
+!
 ! J(mom)/J(ray) worst-cell census across all depths, accumulated over
 ! the LST_ITERATION frequency sweep [J_COMP diagnostic]. J_COMP rows
 ! carry only the two boundary cells; the gate that fires the
@@ -726,6 +755,15 @@ C
 	    ES_ALI_NUNC=0
 	    ES_ALI_NFALL=0
 	    ES_ALI_DJMAX=0.0_LDP
+	    MOMPASS_HIST=0
+	    MOMPASS_NFREQ=0
+	    MOMPASS_NMULTI=0
+	    MOMPASS_NFZERO=0
+	    MOMPASS_NFTINY=0
+	    MOMPASS_RLXSUM=0.0_LDP
+	    MOMPASS_RLXMIN=1.0_LDP
+	    MOMPASS_RLXMAX=0.0_LDP
+	    MOMPASS_FEDDMAX=0.0_LDP
 	  ELSE
 	    dLOG_NU=LOG(FL_OLD/FL)
 	    DO I=1,ND
@@ -806,6 +844,9 @@ C We will do this twice, so that F is of higher accuracy.
 C
 	  INACCURATE=.TRUE.
 	  J_IT_COUNTER=0
+	  MOMPASS_ROUTE=DO_NONMONO_SOB .AND. .NOT. USE_LAM_ES .AND.
+	1     .NOT. JFNK_IN_EVAL
+	  FEDD_MAX_CHG=0.0_LDP
 C
 C edited 27-Oct-2026: ES-ALI gate [DO_ES_ALI].  The
 C Olson-Auer-Buchler update below uses the diagonal stored by
@@ -1184,6 +1225,8 @@ C
 	          T1=MAX(ABS(FOLD(I)-FEDD(I)),T1)
 	          FOLD(I)=FEDD(I)
 	        END DO
+	        IF(J_IT_COUNTER .GT. 1)
+	1          FEDD_MAX_CHG=MAX(FEDD_MAX_CHG,T1)
 	        IF(T1 .GT. ACC_EDD_FAC)INACCURATE=.TRUE.
 C
 C edited 27-Oct-2026: under DO_ES_ALI the ES iterate keeps
@@ -1212,6 +1255,31 @@ C
 	      	 INACCURATE=.FALSE.
 	      END IF
 	    END DO
+C
+	    IF(MOMPASS_ROUTE)THEN
+	      MOMPASS_NFREQ=MOMPASS_NFREQ+1
+	      IPASS=MIN(J_IT_COUNTER,21)
+	      MOMPASS_HIST(IPASS)=MOMPASS_HIST(IPASS)+1
+	      IF(J_IT_COUNTER .GT. 1)THEN
+	        MOMPASS_NMULTI=MOMPASS_NMULTI+1
+	        IF(FEDD_MAX_CHG .EQ. 0.0_LDP)
+	1          MOMPASS_NFZERO=MOMPASS_NFZERO+1
+	        IF(FEDD_MAX_CHG .LE. 1.0E-14_LDP)
+	1          MOMPASS_NFTINY=MOMPASS_NFTINY+1
+	        MOMPASS_FEDDMAX=MAX(MOMPASS_FEDDMAX,FEDD_MAX_CHG)
+	      END IF
+	      CALL GET_MOM_GS_RELAX(RLX_NOW,RESID_PRV,RF_RAN,RF_CONV,
+	1                            ARGI,ARGL)
+	      EFF_RLX=1.0_LDP-(1.0_LDP-RLX_NOW)**J_IT_COUNTER
+	      MOMPASS_RLXSUM=MOMPASS_RLXSUM+EFF_RLX
+	      MOMPASS_RLXMIN=MIN(MOMPASS_RLXMIN,EFF_RLX)
+	      MOMPASS_RLXMAX=MAX(MOMPASS_RLXMAX,EFF_RLX)
+	      IF(CONV_DIAG_LVL .GE. 3)
+	1        WRITE(LUER,'(A,I7,A,I3,A,ES10.3,A,ES10.3)')
+	2        ' MOM_PASS_FREQ: index ',FREQ_INDX,' passes ',
+	3        J_IT_COUNTER,' effrelax ',EFF_RLX,' max dFEDD ',
+	4        FEDD_MAX_CHG
+	    END IF
 C
 C edited 27-Oct-2026: accumulate the per-frequency ES-ALI
 C result for the once-per-iteration print [DO_ES_ALI].
@@ -1367,6 +1435,31 @@ C
 ! ever engages; ES_ALI_BA_NFLOOR is printed alongside for the
 ! DO_VAR_CONT side (accumulated there, cumulative here).
 !
+	    IF(MOMPASS_NFREQ .GT. 0 .AND. CONV_DIAG_LVL .GE. 2)THEN
+	      WRITE(LUER,'(A,I8,A,I8,A,ES10.3)')
+	1      ' MOM_PASS_CENSUS: freqs ',MOMPASS_NFREQ,
+	2      ' multi-pass ',MOMPASS_NMULTI,' max dFEDD ',MOMPASS_FEDDMAX
+	      WRITE(LUER,'(A,I8,A,I8,A)')
+	1      ' MOM_PASS_CENSUS: zero-dFEDD ',MOMPASS_NFZERO,
+	2      ' tiny-dFEDD(<=1e-14) ',MOMPASS_NFTINY,
+	3      ' among multi-pass frequencies'
+	      T2=MOMPASS_RLXSUM/MOMPASS_NFREQ
+	      WRITE(LUER,'(A,3ES10.3)')
+	1      ' MOM_PASS_CENSUS: nominal effrelax mean/min/max ',
+	2      T2,MOMPASS_RLXMIN,MOMPASS_RLXMAX
+	      DO IPASS=1,21
+	        IF(MOMPASS_HIST(IPASS) .GT. 0)THEN
+	          IF(IPASS .LT. 21)THEN
+	            WRITE(LUER,'(A,I2,A,I8)')
+	1            ' MOM_PASS_CENSUS: ',IPASS,' passes: ',
+	2            MOMPASS_HIST(IPASS)
+	          ELSE
+	            WRITE(LUER,'(A,I8)')
+	1            ' MOM_PASS_CENSUS: 21+ passes: ',MOMPASS_HIST(IPASS)
+	          END IF
+	        END IF
+	      END DO
+	    END IF
 	    IF(ES_ALI_ON)THEN
 	      IF(CONV_DIAG_LVL .GE. 1)
 	1       CALL ILF_KVB(LUER,' ES_ALI:',5,
