@@ -663,7 +663,7 @@
 ! Arnoldi loop; if the lazy D-column build ran at the next apply it
 ! would change M mid-cycle and invalidate the Krylov least-squares
 ! model. The driver sets this around solver calls so pairs collected
-! during a solve materialize at the next sync point instead.
+! during a solve materialize at Newton-iteration boundaries instead.
 !
 	LOGICAL, SAVE :: JFNK_SEC_FROZEN=.FALSE.
 	INTEGER, SAVE :: JFNK_N_JVP_NAN=0         ! NaN/Inf entries in last JVP
