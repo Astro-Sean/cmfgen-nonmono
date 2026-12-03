@@ -154,7 +154,7 @@ COVERAGE = {
         UT + "test_vadat_keys.py"]),
     "plane/mom_j_cmf_nonmono_v1.f": ("exec", [
         UT + "test_mom_solve.py", UT + "test_mom_sweep_table.py",
-        UT + "test_mom_gs.py"]),
+        UT + "test_mom_gs.py", UT + "test_mom_esali.py"]),
     "pgplt/do_vec_op.f": ("exec", [
         UT + "test_sp_mon_interp.py"]),
     "pgplt/mon_interp_sp.f": ("exec", [
@@ -198,14 +198,16 @@ COVERAGE = {
         UT + "test_knop_status_text.py", UT + "test_lam_handoff.py",
         UT + "test_iter_output.py"]),
     "new_main/mod_subs/comp_j_blank.f": ("pin", [
-        UT + "test_knop_status_text.py", UT + "test_iter_output.py"]),
+        UT + "test_knop_status_text.py", UT + "test_iter_output.py",
+        UT + "test_mom_esali.py"]),
     "new_main/mod_subs/iter_log_fmt_mod.f90": ("pin", [
         UT + "test_iter_output.py"]),
     "new_main/mod_subs/rd_control_variables.f": ("pin", [
         UT + "test_vadat_keys.py", UT + "test_iter_conv_gate.py",
         UT + "test_gs_drift_diag.py", UT + "test_pop_audit.py",
         UT + "test_jfnk_regressions.py", UT + "test_knop_lagged_field.py",
-        UT + "test_knop_status_text.py", UT + "test_lam_handoff.py"]),
+        UT + "test_knop_status_text.py", UT + "test_lam_handoff.py",
+        UT + "test_mom_esali.py"]),
     "new_main/mod_subs/solve_for_pops.f": ("pin", [
         UT + "test_iter_conv_gate.py", UT + "test_iter_ledger.py",
         UT + "test_gs_drift_diag.py", UT + "test_pop_audit.py",
