@@ -424,6 +424,10 @@
 ! the denominator so an overestimated diagonal cannot run away.
 ! DENB holds the multiplier so the same row amplification can be
 ! applied to the tridiagonal bands below.
+! edited 03-Dec-2026: valid only on the lagged-ES formal-J routes.
+! CHECK_PARAM_CONSISTENCY rejects the key on SOB + USE_LAM_ES=F;
+! MOM_J_CMF_NONMONO_V1 already treats coherent scattering
+! implicitly, so this bare-Lambda amplification has no premise there.
 !
 	       IF(DO_ES_ALI_BA)THEN
 	         DO K=1,ND
