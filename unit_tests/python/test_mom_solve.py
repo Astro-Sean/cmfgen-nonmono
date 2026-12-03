@@ -781,6 +781,13 @@ def main():
         f"NA9U={kv(rs.stdout, 'RFST_NA9U')} "
         f"NA99U={kv(rs.stdout, 'RFST_NA99U')}",
     )
+    rep.check(
+        "rfj: frequency-foot clamp census is exposed",
+        kv(rs.stdout, "RFST_FOOTCLJ") > 0
+        and kv(rs.stdout, "RFST_FOOTCLH") > 0,
+        f"J={kv(rs.stdout, 'RFST_FOOTCLJ')} "
+        f"H={kv(rs.stdout, 'RFST_FOOTCLH')}",
+    )
 
     # --- WP-M5: the flag-gated fix must converge the same fixture --
     # WP-M2 named the non-contractive ingredient: compressing rows
