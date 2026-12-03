@@ -166,13 +166,23 @@
 	  STOP
 	END IF
 !
-! edited 11-Nov-2026: DO_ES_ALI_BA presumes the converged-ES J
-! iterate that only the DO_ES_ALI OAB update produces; armed
-! alone it amplifies the BA diagonal by a factor the iterated map
-! never earned (ES_ALI_BA_AUDIT.md section 3.3.1). Reject the
-! pairing here rather than warn -- the combination is a user
-! error, not a legal-but-misleading key.
+! edited 03-Dec-2026: the OAB scattering amplification is
+! meaningful only for a solver whose coherent-ES source is lagged.
+! On SOB + USE_LAM_ES=F the moment row is ES-implicit, so neither
+! the J-loop OAB update nor the matching BA amplification has a
+! valid premise there. Reject the route combination; retain the
+! original DO_ES_ALI prerequisite for the formal-J routes.
 !
+	IF(DO_ES_ALI_BA .AND. DO_NONMONO_SOB .AND.
+	1   .NOT. USE_LAM_ES)THEN
+	  WRITE(LUER,*)'Error in control parameters in VADAT'
+	  WRITE(LUER,*)'DO_ES_ALI_BA=T is invalid on SOB + USE_LAM_ES=F:'
+	  WRITE(LUER,*)'MOM_J_CMF_NONMONO_V1 already treats coherent'//
+	1     ' electron scattering implicitly, so the bare-Lambda'//
+	2     ' OAB amplification factor does not apply.'
+	  WRITE(LUER,*)'Set DO_ES_ALI_BA=F on the moment route.'
+	  STOP
+	END IF
 	IF(DO_ES_ALI_BA .AND. .NOT. DO_ES_ALI)THEN
 	  WRITE(LUER,*)'Error in control parameters in VADAT'
 	  WRITE(LUER,*)'DO_ES_ALI_BA=T requires DO_ES_ALI=T: the BA'//
@@ -183,18 +193,20 @@
 	  STOP
 	END IF
 !
-! Same audit: DO_ES_ALI itself is inert whenever none of its two
-! gates can fire -- COHERENT_ES off, no nonmono flag, or
-! DO_SOB_FG_KNOP (excluded pending the albedo-floor argument).
-! Warn rather than stop: the run is legal, the key is just dead.
+! Same audit: DO_ES_ALI itself is inert whenever its only live
+! gate cannot fire -- COHERENT_ES off, USE_LAM_ES off, no nonmono
+! flag, or DO_SOB_FG_KNOP. The USE_LAM_ES=F moment route is
+! ES-implicit and intentionally has no ES-ALI gate. Warn rather
+! than stop: the run is legal, the key is just dead.
 !
 	IF(DO_ES_ALI .AND.
-	1   (.NOT. COHERENT_ES .OR.
+	1   (.NOT. COHERENT_ES .OR. .NOT. USE_LAM_ES .OR.
 	2    .NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
 	3    DO_SOB_FG_KNOP))THEN
 	  WRITE(LUER,*)TRIM(ER_LAB),' DO_ES_ALI=T but no ES-ALI'//
-	1     ' gate can engage (needs COH_ES=T, DO_NONMONO_SOB or'//
-	2     ' DO_NONMONO_KNOP, and not DO_SOB_FG_KNOP)'
+	1     ' gate can engage (needs COH_ES=T, USE_LAM_ES=T,'//
+	2     ' DO_NONMONO_SOB or DO_NONMONO_KNOP, and not'//
+	3     ' DO_SOB_FG_KNOP)'
 	END IF
 !
 ! edited 25-Nov-2026 (production-consolidation audit): the MOM_
