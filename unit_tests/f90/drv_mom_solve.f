@@ -766,6 +766,8 @@
         WRITE(*,'(A,ES16.8E3)')'RFST_AMAXU=',NUC_AMAXU
         WRITE(*,'(A,I10)')'RFST_NA9=',NUC_NA9
         WRITE(*,'(A,I10)')'RFST_NA99=',NUC_NA99
+        WRITE(*,'(A,I10)')'RFST_NA9U=',NUC_NA9U
+        WRITE(*,'(A,I10)')'RFST_NA99U=',NUC_NA99U
         WRITE(*,'(A,I10)')'RFST_XSNEG=',NUC_XSNEG
         WRITE(*,'(A,I10)')'RFST_NROW=',NUC_NROW
 !
