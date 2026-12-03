@@ -2553,6 +2553,13 @@
 ! JFNK_CATASTROPHIC, so no update commits from this baseline.
 !
 	  IF(jfnk_resid_nbad .GT. 0 .OR. JFNK_EVAL_BROKEN)THEN
+! nbad does not always raise JFNK_EVAL_BROKEN inside RESIDUAL_V1:
+! bad components can be capped before the sentinel path. A rebuild
+! baseline with any bad components is untrustworthy, so raise the
+! driver-visible broken flag here. Without this the attempt loop
+! continued, JFNK_CATASTROPHIC stayed false, and the commit path
+! adopted POPS_BASE even though this eval had failed (03-Dec-2026).
+	    JFNK_EVAL_BROKEN=.TRUE.
 	    IF(LUER .GT. 0)WRITE(LUER,'(A,I8,A)')
 	1   '  JFNK_REBUILD: baseline eval broken (nbad=',
 	2   jfnk_resid_nbad,') -- keeping old baseline'
