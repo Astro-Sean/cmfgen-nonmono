@@ -1715,7 +1715,8 @@
 	USE MOD_CMFGEN, ONLY: ED, T, ATM, NUM_IONS
 	USE STEQ_DATA_MOD
 	USE CONTROL_VARIABLE_MOD, ONLY: JFNK_MAX_EVALS, JFNK_MAX_SEC,
-	1     JFNK_EVAL_BROKEN, JFNK_POP_FLOOR
+	1     JFNK_EVAL_BROKEN, JFNK_POP_FLOOR,
+	2     TREAT_NON_THERMAL_ELECTRONS, DEC_NRG_SCL_FAC
 	IMPLICIT NONE
 !
 	INTEGER, INTENT(IN) :: N
@@ -1741,6 +1742,11 @@
 !
 	INTEGER N_NEW_CLIP_LOC
 	REAL(KIND=LDP) T_BASE_UNCL, X_TRY, X_BASE
+! Dummy dE outputs for the coupled-eval SE_BA_NON_THERM_V3 call
+! (heating diagnostics the eval path does not consume).
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: JFNK_W_DERD(:)
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: JFNK_W_DESH(:)
+	EXTERNAL SE_BA_NON_THERM_V3
 ! [JFNK_PTC_SIGNED] per-row PTC sign; 1.0 when the signed shift is
 ! off or not yet armed, preserving the unsigned historical term.
 	REAL(KIND=LDP) SGN_PTC
@@ -2092,6 +2098,33 @@
 	1       JFNK_NUM_BNDS, JFNK_DIAG_INDX, POPS_WORK,
 	1       .FALSE., JFNK_FIXED_T_LOC, .FALSE.)
 	  JFNK_SKIP_SE_ZERO = .FALSE.
+!
+! Coupled-eval completeness fix (03-Dec-2026, [DO_JFNK]+
+! [JFNK_COUPLED_SOB]): production adds the non-thermal ionization/
+! excitation increments to SE%STEQ via SE_BA_NON_THERM_V3 once per
+! outer iteration (TRT_NON_TE=T). The zeroing above drops them, so
+! the eval solved a different equation than production -- the A3
+! consistency gate measured rel=0.97, factor ~2 concentrated on the
+! same stiff HI ground rows that dominate the residual. In frozen
+! mode the stored radiative term already carries the increments, so
+! this call is coupled-branch only. COMPUTE_BA=F keeps the BA
+! preconditioner untouched (production BA_PAR already carries the
+! matching terms); the non-thermal spectrum YE/WRK_EDEP is outer-
+! iteration state like the frozen I_NEXT store, so RATE is fixed
+! inside the Newton solve and T1 stays linear in the perturbed
+! populations -- the FD JVP sees the correct dF/dx. NT_EVAL_QUIET
+! suppresses the per-eval NON_THERM_SPEC_INFO appends; the dE
+! outputs are heating diagnostics the eval does not consume.
+!
+	  IF(TREAT_NON_THERMAL_ELECTRONS)THEN
+	    IF(.NOT. ALLOCATED(JFNK_W_DERD))THEN
+	      ALLOCATE(JFNK_W_DERD(JFNK_ND),JFNK_W_DESH(JFNK_ND))
+	    END IF
+	    NT_EVAL_QUIET=.TRUE.
+	    CALL SE_BA_NON_THERM_V3(JFNK_W_DERD, JFNK_W_DESH, .FALSE.,
+	1       JFNK_NT, JFNK_ND, DEC_NRG_SCL_FAC)
+	    NT_EVAL_QUIET=.FALSE.
+	  END IF
 	ELSE
 	  CALL JFNK_COMPUTE_STEQ_V1(JFNK_NT, JFNK_ND, JFNK_NION,
 	1       JFNK_NUM_BNDS, JFNK_DIAG_INDX, POPS_WORK,
