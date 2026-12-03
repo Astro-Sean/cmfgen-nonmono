@@ -13,12 +13,21 @@ VEL_LAW=14, ND=70) - FAILED at it~349 after 10 h wall with
 Conv 67% plateau, every refresh non-converged, outer
 luminosity oscillating 5E11-3E12 against inner 4.27E8.
 
+> Correction 03-Dec-2026: this audit misread the coherent-ES handoff
+> to the moment solver. TA is built with `chi_s*RJ` for the formal
+> solver, but `COMP_J_BLANK` then resets `TA=ETA_CLUMP` before
+> `MOM_J_CMF_NONMONO_V1`. The moment row is therefore ES-implicit,
+> not lagged-ES. The ES_ALI_MOM premise described below was wrong;
+> see `MOMENT_ROUTE_ES_ALI_WP_A_2026-12-03.md`.
+
 ## 0. Route structure (verified in code)
 
 Per frequency, inside the INACCURATE loop of `comp_j_blank.f`:
 
-1. `TA = ETA_CLUMP + CHI_SCAT_CLUMP*RJ` (coherent ES, :847) -
-   the scattering emissivity is lagged at the current iterate.
+1. `TA = ETA_CLUMP + CHI_SCAT_CLUMP*RJ` (coherent ES, :847) before
+   the formal solver. After that solver returns, the coherent-ES
+   branch resets `TA = ETA_CLUMP` before the moment solve, so the
+   lagged scattering source does not reach `MOM_J_CMF_NONMONO_V1`.
 2. `FG_J_CMF_V13` runs (:928) - the stock formal solver,
    documented in-code at :891 as "expansion-biased at sigma<-1".
    It supplies the Eddington closures `K_ON_J`, `NMID_ON_J`,
@@ -49,9 +58,10 @@ in the analytic sense: the diagonal carries
 fraction chi_a/chi. For coherent scattering the chi_s*J
 cancellation is exact: at epsilon->0 the local J-destroying
 term vanishes by construction (photon conservation). The
-scattering emission enters only lagged, through
-`SOURCE_NM=ETA_NM/CHI_NM` (:2145) with ETA holding
-`ETA+chi_s*RJ` from :847. So at ES-dominated cells the row's
+scattering emission does not enter through a lagged source on
+this route: ETA reaching the solver is ETA_CLUMP, while the row
+carries the absorption-weighted scattering correction implicitly.
+So at ES-dominated cells the row's
 contraction must come entirely from the spatial and frequency
 couplings - and at compressing cells the frequency coupling is
 itself lagged (`PSI*J_next` in XM, :2969). That is the
