@@ -885,6 +885,7 @@
 ! read). Twin of the refresh PASS_NOFF census. 24-Nov-2026.
 !
 	INTEGER*8, SAVE :: MOM_GS_NOFF=0
+	INTEGER*8, SAVE :: MOM_GS_FOOTCL_J=0,MOM_GS_FOOTCL_H=0
 !
 ! MOM_NUSOLV (VADAT key, default FALSE): after each refresh pass,
 ! re-solve the captured row equations with the upwind-J term made
@@ -1236,6 +1237,7 @@
 	USE MOD_MOM_J_NONMONO_V1
 	USE MOD_RAY_MOM_STORE
 	USE ITER_LOG_FMT_MOD
+	USE CONTROL_VARIABLE_MOD, ONLY: CONV_DIAG_LVL
 	IMPLICIT NONE
 !
 	INTEGER NC,NP,ND_SM
@@ -1312,6 +1314,7 @@
 !
 	REAL(KIND=LDP), ALLOCATABLE :: GT_DL(:),GT_D(:),GT_DU(:)
 	INTEGER IT1,I,J,K,N_CAP
+	INTEGER NFOOT_J,NFOOT_H
 	INTEGER, PARAMETER :: IONE=1
 	INTEGER IOS
 	INTEGER GT_INFO
@@ -1996,6 +1999,8 @@
 	  MOM_XMNEG=0
 	  MOM_XMWORST=0.0_LDP
 	  MOM_GS_NOFF=0
+	  MOM_GS_FOOTCL_J=0
+	  MOM_GS_FOOTCL_H=0
 	END IF
 !
 !
@@ -2368,6 +2373,8 @@
 	MOM_DLN_J(1:ND_NM)=dLOG_NU
 	MOM_NM_H(1:ND_NM)=1
 	MOM_DLN_H(1:ND_NM)=dLOG_NU
+	NFOOT_J=0
+	NFOOT_H=0
 !
 ! The frequency-grid cache fills one entry per call (plus the
 ! next-frequency entry supplied by SET_MOM_NU_NEXT), so a matched
@@ -2398,6 +2405,9 @@
 	      T4=ABS(GAMH_SIGNED_NM(I))*ABS(DELTA_R)/MOM_DLN_H(I)
 	      IF(T4 .GE. DBLE(NCF_IN-FREQ_INDX))THEN
 	        N_CAP=NCF_IN-FREQ_INDX
+	        NFOOT_H=NFOOT_H+1
+	        IF(.NOT. MOM_KN_REFRESHING)
+	1        MOM_GS_FOOTCL_H=MOM_GS_FOOTCL_H+1
 	      ELSE
 !
 ! CEILING keeps the characteristic foot inside the matched
@@ -2469,6 +2479,9 @@
 	        T4=GAM_MAG_NM(I)*ABS(DELTA_R)/MOM_DLN_J(I)
 	        IF(T4 .GE. DBLE(NCF_IN-FREQ_INDX))THEN
 	          N_CAP=NCF_IN-FREQ_INDX
+	          NFOOT_J=NFOOT_J+1
+	          IF(.NOT. MOM_KN_REFRESHING)
+	1          MOM_GS_FOOTCL_J=MOM_GS_FOOTCL_J+1
 	        ELSE
 	          N_CAP=MAX(1,CEILING(T4))
 	        END IF
@@ -4580,6 +4593,10 @@
 	  END IF
 	END IF
 !
+	IF(CONV_DIAG_LVL .GE. 3)
+	1  WRITE(LUER,'(A,I7,A,I6,A,I6)')
+	2  ' MOM_FOOT_FREQ: index ',FREQ_INDX,' J clamps ',NFOOT_J,
+	3  ' H clamps ',NFOOT_H
 	RETURN
 	END
 !
@@ -4780,6 +4797,9 @@
 	3    '; negative RHS rows ',MOM_XMNEG,
 	4    ' worst clipped ',MOM_XMWORST,
 	5    '; off-grid reads ',MOM_GS_NOFF
+	WRITE(LUER,'(4X,A10,2X,I10,A,I10,A)')
+	1    'footcl',MOM_GS_FOOTCL_J,' J-foot clamps, ',
+	2    MOM_GS_FOOTCL_H,' H-foot clamps this sweep'
 	WRITE(LUER,'(4X,A10,2X,2(A,ES10.3,A,I5,A,I5),A)')
 	1    'matrix','smallest DR ',MOM_MIN_DR,' at (',MOM_MIN_DR_I,',',
 	2    MOM_MIN_DR_L,'); smallest DR|a| ',MOM_MIN_DRA,' at (',
