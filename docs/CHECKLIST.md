@@ -11,7 +11,11 @@
       marginal tail there. The row distribution is now reported as
       a9u/a99u as well; rfj has NA9U=43 and NA99U=0 versus NA9=7,
       so the unbounded marginal band is broader than the post-bound
-      census suggests. Verification: make -C cmfgen DEBUG=nodebug
+      census suggests. Frequency-foot clamps are now censused as
+      footcl and per-frequency MOM_FOOT_FREQ rows; rfj has 9491
+      J-foot and 11652 H-foot clamps. Verification: make -C
+      cmfgen/plane DEBUG=nodebug rc=0; test_mom_solve 156/156.
+      Earlier verification: make -C cmfgen DEBUG=nodebug
       all rc=0; test_mom_solve 154/154, test_mom_nu 53/53,
       test_mom_blk 67/67, test_iter_output rc=0 and
       test_alteration_coverage 3/3. Owed: the rest of the C1 census
@@ -3938,20 +3942,6 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       operator-consistent coupled preconditioner / e2e commit
       test) in docs/audits/JFNK_PRODUCTION_NO_COMMIT_AUDIT.md.
       Decision owed by user before any JFNK code work resumes.
-      Addendum (03-Dec-2026, live-run confirmation):
-      SN_A_s12_H10_Ni10_E07 early epochs (0.10d it26, 0.21d
-      it116, 0.44d it23) on post-WP binaries show the identical
-      signature - 87/107 FULL_TFIX its tagged jfnk_veto, zero
-      jfnk_ev/jfnk_jvp/jfnk_cmt, veto message now reads
-      'preconditioned-step veto: near-null trace amplification'
-      (Sec-2.1 relabel live and correct), FD probe
-      cos(F,A_FDz)~3e-2 with cos(BAz,A_FDz)=0.9997, |F| on HI
-      ground-state rows K=42-51 at Fshare 0.88. New VADAT probe
-      confirms JFNK_COUPLED_SOB absent, so the coupled tier is
-      unreachable except reach-fail fallback. No regression:
-      option (b) telemetry landed, option (c) preconditioner fix
-      is still the only path to a commit. DO_JFNK=T remains a
-      ~1.1 s/iter no-op on this route.
 - [~] JFNK no-commit remediation work order (30-Nov-2026,
       user-directed): the audit's options B+C+D plus the
       mode-tagging and gate-logging defects, executed as one
@@ -4005,101 +3995,3 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       test_stag_graded fails on HEAD too -- the binary links
       none of the touched objects). Owed: a live jfnk_cplsob
       re-arm to test the auto-armed secant tier on a real model.
-      Re-arm CLOSED (03-Dec-2026, option-(c) work order,
-      user-directed): clone of the live SN_A_s12_H10_Ni10_E07
-      0.21d run at ~it116 (warm restart, production untouched),
-      dir /ptmp/sbrennan/SN2024pba/cmfgen_validation/
-      E07_0p21d_cplsob, job 13936189, post-WP binary.
-      VADAT delta: JFNK_COUPLED=T, JFNK_COUPLED_SOB=T,
-      JFNK_CPL_SOB_MAX_EVALS=40. Verdict: exit criterion (ii),
-      single classified failure mode -- the first coupled
-      admission failed the A3 consistency gate and latched
-      JFNK_CPL_SOB_DEAD: |F_eval-F_prod|_w rel = 0.969 vs tol
-      1e-5, a systematic factor ~2 on the SAME stiff HI
-      ground-state rows (K=42-51) that dominate the frozen
-      residual (F_prod -3.85E10 -> F_eval -7.52E10, all top-8
-      rows rel_i~0.95). Concentrated signature = omitted
-      source term in the coupled eval, not re-solve noise.
-      Prime suspect: this grid runs TRT_NON_TE=T +
-      GAMRAY_TRANS='ABS_TRANS' (non-thermal pipeline default
-      25-Nov); the m15 A3 pass was on non-non-thermal decks.
-      The coupled eval likely misses the non-thermal
-      ionization/excitation source on those rows. The arm then
-      converged conventionally at it139 ('clean convergence',
-      MAXCH<5E-2%) -- the frozen tier + SOLVEBA engine is what
-      converged the model. Next owed step under option (c):
-      audit the coupled residual assembly for terms present in
-      production STEQ but absent on the re-eval path
-      (non-thermal source first, then charge exchange /
-      dissolution factors), then re-arm with JFNK_CPL_SOB_EACH
-      to verify A3 before spending GMRES.
-      Term audit CLOSED + FIX landed (03-Dec-2026): the coupled
-      branch of JFNK_RESIDUAL_V1 zeroed SE%STEQ and recomputed
-      collisional/chg-exch/two-photon/advection terms, but never
-      called SE_BA_NON_THERM_V3 -- so the non-thermal ionization/
-      excitation increments production adds via TRT_NON_TE=T were
-      dropped (the frozen eval matches production at 1e-16 because
-      the stored radiative term carries them). Fix: coupled branch
-      now calls SE_BA_NON_THERM_V3(COMPUTE_BA=F, DEC_NRG_SCL_FAC)
-      after JFNK_COMPUTE_STEQ_V1, gated on
-      TREAT_NON_THERMAL_ELECTRONS; new NT_EVAL_QUIET flag
-      (JFNK_CMFGEN_INT_MOD, default F) suppresses the per-eval
-      NON_THERM_SPEC_INFO appends inside se_ba_non_therm_v3.f90.
-      YE/WRK_EDEP stay outer-iteration state (RATE fixed inside the
-      Newton solve, T1 linear in perturbed pops -> correct FD JVP).
-      Next: re-arm on the live 0.78d epoch once it nears the
-      admission regime; A3 rel must fall to ~1e-5 before GMRES
-      spends anything. Re-arm IN FLIGHT (03-Dec-2026): clone of
-      the running 0.78d epoch at ~it28 (warm restart, production
-      untouched), dir /ptmp/sbrennan/SN2024pba/cmfgen_validation/
-      E07_0p78d_cplsob_nt, job 13937001, post-fix binary (exe
-      relinked 13:57 with nt_eval_quiet_ symbol). VADAT delta:
-      JFNK_COUPLED=T, JFNK_COUPLED_SOB=T,
-      JFNK_CPL_SOB_MAX_EVALS=40. Exit criterion: first coupled
-      admission -> A3 rel ~1e-5 and the tier proceeds to GMRES
-      (secant auto-arm rank 16 expected); if A3 still fails,
-      the per-row mismatch names the next missing term.
-      Build check: test_stag_graded B2 and 13 other test files
-      fail on HEAD with files untouched by this change
-      (pre-existing debt, not from this fix).
-      Verdict (03-Dec-2026, job cancelled after answer obtained,
-      per bounded-investigation rule): NON-THERMAL FIX VERIFIED
-      PARTIAL -- first coupled admission at it39 measured
-      |F_eval-F_prod|_w rel = 2.99E-1 (weighted 1.00E-1) vs the
-      pre-fix 0.969: the SE_BA_NON_THERM_V3 term removed ~90% of
-      the mismatch, and the row signature changed character
-      (rel_i 95% -> 3-5%). A3 still fails at tol 1e-5, callback
-      detached again. The remaining mismatch is a uniform 3-5%
-      EXCESS (F_eval more negative) on the rad-dominated HI
-      ground rows K=113-120, decaying smoothly inwards -- the
-      signature of a radiation-field difference, not a missing
-      source term: production ES_ALI is converged only to
-      max dJ/J = 1.9E-2 (628 unconverged freqs) at this
-      unconverged state, while the eval sweep re-solves the
-      transfer fresh, so the eval's photoionization rates exceed
-      production's lagged ones by a few percent on rows where
-      |rad|/|coll| ~ 300. Structural implication: at
-      mid-iteration states the A3 gate measures radiation-field
-      convergence (lagged J vs fresh J), not term completeness;
-      m15 passed because its radiation field was near its fixed
-      point. Owed next step: compare eval-sweep J vs production
-      stored J on the HI-ionizing frequencies at x=0; then either
-      operator-match the eval sweep (seed from production J,
-      same lambda-pass count) or redefine A3 as a term-level
-      check -- decided BEFORE spending GMRES.
-      Drift arm IN FLIGHT (03-Dec-2026): restart of the cancelled
-      cplsob_nt clone at it45, job 13937587, same dir
-      (E07_0p78d_cplsob_nt). VADAT delta adds JFNK_CPL_SOB_EACH=T
-      and JFNK_CPL_SOB_TOL=1.0D0: no detach, the A3 rel is logged
-      at every coupled activation and GMRES runs for real (bounded
-      by JFNK_CPL_SOB_MAX_EVALS=40). Question: does the A3 rel
-      track the radiation-field non-convergence (ES_ALI max
-      dJ/J) as the model converges? Prediction from the
-      seed analysis: production rates come from a sweep seeded
-      with the previous iteration's field while the eval seeds
-      from the current updated store -- one lambda increment
-      ahead -- so rel should decay toward the ~1e-8 noise floor
-      as maxch drops. If confirmed: redefine the gate tolerance
-      as max(tol, C*maxDJ) or equivalent field-increment scaling.
-      If rel stays ~1e-1 at convergence, the seed theory is
-      wrong and the term audit reopens.
