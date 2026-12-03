@@ -108,7 +108,7 @@ CMFGEN_SUB great iteration (label 20000, cmfgen_sub.f:1463)
 │    │     USE_LAM_ES=F (moment equations):
 │    │       KNOP or SOB  -> MOM_J_CMF_NONMONO_V1
 │    │       stock        -> MOM_J_CMF_V11 / MOM_J_DDT / MOM_JREL / PP
-│    │     ES-ALI optional on both branches (comp_j_blank.f:789-1010)
+│    │     ES-ALI optional on USE_LAM_ES=T only (corrected 03-Dec-2026)
 │    ├─ STEQ_T += FQW*(chi*RJ - eta)   <- RJ is THIS frequency's new J
 │    ├─ DO_VAR_CONT: BA fill dJ/dchi, dJ/deta (banded or diagonal ALO)
 │    ├─ BA_EHB_BF_UPDATE_V1, UPDATE_BA_FOR_LINE, TWO_PHOT_RATE
