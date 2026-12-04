@@ -162,4 +162,7 @@
       WRITE(*,'(A,I5)')'jfnk_itry_cap=',jfnk_itry_cap
       WRITE(*,'(A,ES12.5)')'POP_RUNAWAY_DEM=',POP_RUNAWAY_DEM
       WRITE(*,'(A,I5)')'POP_RUNAWAY_TOPN=',POP_RUNAWAY_TOPN
+      WRITE(*,'(A,ES12.5)')'POP_MASK_FLOOR=',POP_MASK_FLOOR
+      WRITE(*,'(A,I5)')'POP_MASK_PROBE=',POP_MASK_PROBE
+      WRITE(*,'(A,ES12.5)')'BA_DEM_PFLOOR=',BA_DEM_PFLOOR
       END
