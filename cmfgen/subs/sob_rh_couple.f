@@ -81,6 +81,8 @@ C
 	REAL(KIND=LDP) :: RH_MAXTAU=0.0_LDP	!max chord tau this call
 	REAL(KIND=LDP) :: RH_WTOT=0.0_LDP	!unattenuated pair weight
 	REAL(KIND=LDP) :: RH_WATT=0.0_LDP	!attenuated pair weight
+	INTEGER :: RH_NSLF=0	!S_L underflow fixup census
+	INTEGER :: RH_NSLF_REP=0	!report throttle decade
 	REAL(KIND=LDP), ALLOCATABLE :: RH_RSAV(:)	!R at last build
 	REAL(KIND=LDP), ALLOCATABLE :: RH_VSAV(:)	!V at last build
 	REAL(KIND=LDP), ALLOCATABLE :: RH_SSAV(:)	!SIGMA at last build
@@ -305,6 +307,12 @@ C operands keep the same S_L=0 outcome as before.
 	      S_L(I)=ETAL_MAT(I,L)/CHIL_MAT(I,L)
 	    ELSE
 	      S_L(I)=0.0_LDP
+C Census (04-Dec-2026): the overflow arm -- positive emissivity
+C with a CHIL_MAT too small to divide by -- is a manufactured
+C S_L=0 that drops the line from the coupling sum; ETAL_MAT<=0
+C alone is a physical no-source case and is not counted.
+	      IF(ETAL_MAT(I,L) .GT. 0.0_LDP .AND.
+	1         CHIL_MAT(I,L) .GT. 0.0_LDP)RH_NSLF=RH_NSLF+1
 	    END IF
 	  END DO
 	  DO I=1,ND
@@ -370,6 +378,15 @@ C detailed balance makes it trivially true on thick lines.
 	    END IF
 	  END DO
 	END DO
+C
+C Fixup census report, same throttle policy as SOBJBAR_SIM:
+C first activation, then each power-of-ten crossing.
+C
+	IF(DBLE(RH_NSLF) .GE. 10.0_LDP**RH_NSLF_REP)THEN
+	  WRITE(LU,'(A,I10)')' SOB_RH: cumulative S_L underflow'//
+	1   ' fixups (denormal CHIL_MAT) =',RH_NSLF
+	  RH_NSLF_REP=RH_NSLF_REP+1
+	END IF
 C
 C Self-paced strength report: the geometry rebuild trigger never
 C fires when R,V are frozen by the hydro input, so report every
