@@ -224,12 +224,39 @@ def test_mom_gates_narrowed_to_mom_route():
     )
 
 
+def test_kn_gate_clamps_fold():
+    # C6 landed: KN_GATE_CLAMPS (default F) folds the sweep-side
+    # clamp and dropped-slot census into the maturity verdict. The
+    # census read-back must sit inside the HAS_LAGGED_FIELD census
+    # block, and the fold must land before the GS_FG_PRECHURN
+    # snapshot so a clamp-dirty field cannot earn a release trial.
+    REP.check(
+        "C6: sweep census read once per maturity call",
+        "CALL GET_FG_SWEEP_CLAMPS(GS_NNEG_SW,GS_NNANJ_SW,GS_NOSLOT_SW)"
+        in POPS,
+    )
+    REP.check(
+        "C6: clamp fold lands before the pre-churn snapshot",
+        re.search(
+            r"KN_GATE_CLAMPS[\s\S]{0,900}?"
+            r"GS_FG_PRECHURN=GS_FG_IMMATURE",
+            POPS,
+        )
+        is not None,
+    )
+    REP.check(
+        "C6: veto publishes the sweep_clamps reason token",
+        "'sweep_clamps'" in POPS,
+    )
+
+
 def main():
     test_conv_exit_structure()
     test_maturity_predicates_exist()
     test_T01_exit_maturity_conjunct()
     test_T02_sob_mom_census_fixed()
     test_mom_gates_narrowed_to_mom_route()
+    test_kn_gate_clamps_fold()
     return REP.summary()
 
 
