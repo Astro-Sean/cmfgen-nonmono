@@ -211,8 +211,8 @@ C    dJ_l(I) = 0.5*SUM_K PW*GAMH_l(J)*S_l(J)*EXF(t_I)*EXF(t_J)*ATT_K
 C
 C is computed over the partner list of depth I, then returned as
 C DRC_l = CHIL_l*dJ_l/BB_COR_l (the extra absorption rate, same units
-C as ETAL_l*ZNET_l; DO_NONMONO_SOB passes this net rate directly).
-C ZNET_SIM is read only for diagnostics and is not modified.
+C as ETAL_l*ZNET_l).  ZNET_SIM is read only for diagnostics and is
+C not modified.
 C
 C ATT_K = exp(-tau_chord) is the continuum transmission between the
 C two resonance points (Rybicki & Hummer 1978; Feldmeier & Nikutta
@@ -238,7 +238,7 @@ C
 	INTEGER K1,K2,JJ
 	REAL(KIND=LDP) GAMH_L(ND),S_L(ND)
 	REAL(KIND=LDP) CFAC,TI,TJ,DJ,DJ1,DRATE,RH_JRAT
-	REAL(KIND=LDP) TAU,P,SA,SB,LOCAL_J
+	REAL(KIND=LDP) TAU,P,SA,SB
 	REAL(KIND=LDP) EXPONX
 	EXTERNAL EXPONX
 C
@@ -295,8 +295,13 @@ C table.  Rows with V<=0 hold no pairs anyway (SOB_RH_GEOM drops
 C them), so the floor only removes a NaN/Inf hazard.
 C
 	    GAMH_L(I)=CHIL_MAT(I,L)*CFAC*R(I)/MAX(ABS(V(I)),1.0_LDP)
-	    IF(CHIL_MAT(I,L) .GT. 0.0_LDP .AND.
-	1       ETAL_MAT(I,L) .GT. 0.0_LDP)THEN
+C edited 04-Dec-2026: denominator guard widened from zero to the
+C overflow boundary -- denormal CHIL_MAT (underflowed lower level,
+C depth-14 Fe II rows, E07 4.04d) made S_L overflow and the Inf
+C propagated through the pair sums into DRC_SIM. Zero/negative
+C operands keep the same S_L=0 outcome as before.
+	    IF(ETAL_MAT(I,L) .GT. 0.0_LDP .AND.
+	1       CHIL_MAT(I,L) .GT. ETAL_MAT(I,L)/HUGE(1.0_LDP))THEN
 	      S_L(I)=ETAL_MAT(I,L)/CHIL_MAT(I,L)
 	    ELSE
 	      S_L(I)=0.0_LDP
@@ -353,25 +358,16 @@ C larger than what it corrects -- the artefact signature of the
 C two-point kernel overestimating at multi-resonance crossings.
 C The rate-space version |DRC|>|ETAL*ZNET| was dropped: ZNET~0 at
 C detailed balance makes it trivially true on thick lines.
-            RH_JRAT=0.0_LDP
-            IF(DO_NONMONO_SOB)THEN
-              IF(CHIL_MAT(I,L) .GT. 0.0_LDP)THEN
-                LOCAL_J=(ETAL_MAT(I,L)-ZNET_SIM(I,L))*BB_COR(I,L)/
-     1            CHIL_MAT(I,L)
-                IF(LOCAL_J .GT. 0.0_LDP)RH_JRAT=DJ/LOCAL_J
-              END IF
-            ELSE
 	    IF(S_L(I) .GT. 0.0_LDP .AND.
 	1       ZNET_SIM(I,L) .LT. 1.0_LDP)THEN
 	      RH_JRAT=DJ/((1.0_LDP-ZNET_SIM(I,L))*S_L(I)*BB_COR(I,L))
-	    END IF
-            END IF
 	      IF(RH_JRAT .GT. RH_MAXDJ)THEN
 	        RH_MAXDJ=RH_JRAT
 	        RH_IMXJ=I
 	        RH_LMXJ=L
 	      END IF
 	      IF(RH_JRAT .GT. 1.0_LDP)RH_NDOM=RH_NDOM+1
+	    END IF
 	  END DO
 	END DO
 C
