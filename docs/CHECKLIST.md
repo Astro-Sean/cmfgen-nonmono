@@ -1,6 +1,6 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
-- [~] Warmup-stall verdict for the spectral series (04-Dec-2026).
+- [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
       Question: SN_B_E07_V8M15i 10d ground 2400+ its in RD_LAMBDA
       warmup at ~300% demand (limit cycle 2.2-2.9 dex, N3
@@ -18,6 +18,25 @@
       fires on the V8M15i trajectory shape and stays silent on a
       contracting one (unit pins); stock path bitwise unchanged;
       the series retry becomes a bounded attempt.
+      LANDED: LAM_HANDOFF_MOD::LAM_STALL_STEP (low-water + flat
+      count, per-call verdict on the same merged
+      MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP) metric as the stable
+      count); solve_for_pops runs it inside the RD_LAMBDA block,
+      prints `LAM_STALL:` once per episode and tags `lam_stall`;
+      cmfgen_sub caps NUM_ITS_TO_DO on the live latch when
+      LAM_STALL_STOP is armed and resets the episode on an IN_ITS
+      RD_LAMBDA re-arm. Keys optional, both default off; stock
+      path bitwise identical (tracker never called). Unit:
+      test_lam_handoff 81/81 (contracting run never flags, floored
+      plateau earns at N, below-gate floor never flags, new low
+      clears, disarmed at 0, limit-cycle spell earns + clears).
+      Suite 109/124: all failures pre-existing known defects and
+      harness link/fixture bitrot (knop_* drivers missing
+      write_direct_info_v3/jweight_v2 objects after today's audit
+      calls landed; rv_sniin, par_opac, phase227_io, ng_shadow,
+      auto_ion, fg_sw_sym, gs_drift_diag, jfnk_solver,
+      sobew_angular_floor unchanged). No failure touches the new
+      path.
 
 - [~] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
       (04-Dec-2026). Serves the erc publication grid (production
