@@ -276,4 +276,41 @@
       RETURN
       END SUBROUTINE CONV_MARGIN_EVAL
 !
+! Converged-exit audit block for the write-time sites in
+! CMFGEN_SUB (Devin, 04-Dec-2026, devil's-advocate follow-up).
+!
+! The CONV_EXIT_MET gate certifies iteration state only: it can
+! fire on a state whose exempted demand was released as saturated,
+! whose unsolvable rows were parked or floor-masked, or whose
+! temperature equation was never in the system (FIX_T). The gate
+! cannot see any of that. This block prints what the exit cost --
+! raw vs exempted demand, the parked/masked/cap census, the
+! outer/inner luminosity ratio, and the fixed-T qualifier -- so a
+! 'converged' write always carries its reduced-problem labels in
+! OUTGEN beside the artifact write. It is a certificate of what
+! was and was not demonstrated, not a second gate: it changes no
+! decision. Output-only; ACTIVE is the nonmono-route predicate at
+! the call site, so stock runs print nothing.
+!
+      SUBROUTINE CONV_AUDIT_WRITE(LUER,ACTIVE,EX_MAXCH,EPS,&
+     &     EXM,EXR,SAT_RAW,QUAR_CNT,MASK_N,FCAP_CNT,LUM_OI,FIXT)
+      INTEGER, INTENT(IN) :: LUER,QUAR_CNT,MASK_N,FCAP_CNT
+      REAL(KIND=LDP), INTENT(IN) :: EX_MAXCH,EPS,EXM,EXR,SAT_RAW
+      REAL(KIND=LDP), INTENT(IN) :: LUM_OI
+      LOGICAL, INTENT(IN) :: ACTIVE,FIXT
+      IF(.NOT. ACTIVE)RETURN
+      WRITE(LUER,'(4X,A)')'exit audit:'
+      WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3)')&
+     &   'ex_maxch',EX_MAXCH,'eps',EPS
+      WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3,2X,A,ES10.3)')&
+     &   'exm / exr %',EXM,'/',EXR,'sat bound',SAT_RAW
+      WRITE(LUER,'(4X,A14,2X,I6,2X,A,I6,2X,A,I6)')&
+     &   'parked census',QUAR_CNT,'mask',MASK_N,'fcap',FCAP_CNT
+      WRITE(LUER,'(4X,A14,2X,ES10.3)')'L_out/L_in',LUM_OI
+      IF(FIXT)WRITE(LUER,'(4X,A)')&
+     &   'reduced-problem: populations+rates converged at'&
+     &   //' fixed T; the energy equation is not part of this exit'
+      RETURN
+      END SUBROUTINE CONV_AUDIT_WRITE
+!
       END MODULE LAM_HANDOFF_MOD
