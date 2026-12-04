@@ -1664,6 +1664,18 @@
 !
 	LOGICAL KN_GATE_COMMIT_RES
 !
+! KN_GATE_CLAMPS (diagnostic, default FALSE): fold the sweep-side
+! clamp and dropped-slot census into the SOLVE_FOR_POPS maturity
+! gate -- any negative-intensity clamp (N_NEG_INT_SWEEP), any
+! NaN/negative JNU_STORE clamp (N_NAN_JNU_SWEEP), or any dropped
+! compression slot (FG_NOSLOT_CNT) on the last sweep marks the
+! field immature. A clamped point is by construction not the
+! discrete equation's answer, so under this gate a provably-dirty
+! field can never certify converged. F keeps the legacy gate --
+! bit-identical default path. VADAT [KN_GATE_CLAMPS].
+!
+	LOGICAL KN_GATE_CLAMPS
+!
 ! KN_STORE_LS (WP-4, 26-Nov-2026, default TRUE): residual-descent
 ! backtracking on the provisional commit. A non-certified ray
 ! tries store blends old + alpha*(fresh-old) at alpha = 1, 0.5,
