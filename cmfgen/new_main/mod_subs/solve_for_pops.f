@@ -3819,6 +3819,37 @@
 	3    N_STABLE_LAM,
 	4    BA_RDLAM_ACCEPT,CNT_STABLE_LAM,LAM_STABLE_PROVEN)
 !
+! edited 04-Dec-2026 [LAM_STALL_N, default 0 = off]: warmup-stall
+! verdict. The stable count above can never earn the handoff when
+! the LAMBDA attractor floors above VAL_EXIT_LAM, and on a deck
+! without BA_PROBE_LAM the RD_LAMBDA phase then has no exit --
+! SN_B V8M15i 10d sat ~300% demand for 2400+ its across three
+! wall-clock requeues. LAM_STALL_STEP holds the low-water demand
+! and the flat count; LAM_STALL_NOW latches while floored with no
+! new low for LAM_STALL_N calls. The verdict is printed once per
+! episode (LAM_N_STALL edge) and CMFGEN_SUB reads the latch to
+! truncate the budget when LAM_STALL_STOP is armed. The routine
+! reads the same merged metric as the stable count, so on the
+! production SOB route the metric is bit-identical to MAXCH_CTRL.
+!
+	  IF(LAM_STALL_N .GT. 0)THEN
+	    CALL LAM_STALL_STEP(
+	1    MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM,
+	2    LAM_STALL_N,LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_NOW)
+	    IF(LAM_STALL_NOW)THEN
+	      CALL APPEND_ITER_REASON(ITER_REASON,'lam_stall')
+	      IF(LAM_N_STALL .EQ. 0)THEN
+	        LAM_N_STALL=1
+	        WRITE(LUER,'(A,I0,A,ES12.4,A,ES12.4)')
+	1        '  LAM_STALL: warmup attractor floored - no new'//
+	2        ' demand low for ',LAM_N_FLAT,' calls; low water ',
+	3        LAM_STALL_LOW,' still above exit gate ',VAL_EXIT_LAM
+	      END IF
+	    ELSE
+	      LAM_N_STALL=0
+	    END IF
+	  END IF
+!
 ! edited 11-Oct-2026: [BA_PROBE_LAM]-cadence bounded probe
 ! inside the RD_LAMBDA phase. The stable-exit gate above has no
 ! escape when the LAMBDA attractor floors above VAL_EXIT_LAM -- the
