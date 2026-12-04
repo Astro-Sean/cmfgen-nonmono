@@ -1,5 +1,23 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
+      (04-Dec-2026). Serves the erc publication grid (production
+      spectrum series) and doubles as a live exercise of the new
+      census instrumentation. Question: does the epoch-5 COMP_OBS
+      non-finite CMF intensity (NEW_IPLUS(1)=NaN, NU=2.60; job
+      13966034 died at it-end missing/stale RVTJ) recur on a clean
+      cold start, or was it seeded by the 4.04d warm donor state?
+      Exit: 5d FINAL completes with OBSFLUX, or fails again -- in
+      which case the new N_SOBFX_*/NFX_NEGOP counts in OUTGEN say
+      which manufactured-value path fired. Live-arm check at
+      submission: squeue held only the SN_B chains; no SN_A jobs.
+      Crashed dir preserved at
+      SN_A_Y_grid_erc/SN_A_s12_H10_Ni10_E07/cmfgen/_attic_nonchain/
+      5.00days_crashed_13966034 (full OUTGEN + state for forensics).
+      Arm: configs/SN_A_s12_H10_Ni10_E07_5-30d_seq_cold_sob_jfnk_
+      eps5em2.yaml; convert 13973341, 5d FINAL/OBS 13973342/343,
+      then seed+FINAL+OBS per epoch through 30d (13973344-58).
+
 - [~] Devil's-advocate resolution on the SOB path (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG. Question: an external
       adversarial review of DO_NONMONO_SOB charged that the
