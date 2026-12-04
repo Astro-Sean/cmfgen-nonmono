@@ -84,6 +84,19 @@ C
 	REAL(KIND=LDP) T1,T2,DBC,TOR
 	REAL(KIND=LDP) IBOUND,E1,E2,E3  		!To handle NI=2
 C
+C edited 04-Dec-2026: census for the non-finite -> finite fixups
+C below.  Each guard that converts an unrepresentable value into a
+C rate or derivative increments a counter; a throttled report
+C (first activation, then each power of ten) prints the cumulative
+C incidence on the error unit, so a run that manufactures rates at
+C scale cannot read as clean in OUTGEN.
+C
+	INTEGER LUER,ERROR_LU
+	EXTERNAL ERROR_LU
+	INTEGER, SAVE :: N_SOBFX_BL=0,N_SOBFX_ZV=0,
+	1                 N_SOBFX_D2=0,N_SOBFX_JB=0,N_SOBFX_REP=0
+	INTEGER N_SOBFX_TOT
+C
 C Zero arrays which are incremented as we integrate over angle.
 C Evaluate the SOBOLEV optical depth (GAMH) without angle factor.
 C
@@ -204,10 +217,13 @@ C edited 04-Dec-2026: underflowed line emissivity (empty upper
 C level; depth-14 Fe II rows, E07 4.04d) overflowed the T2 and
 C VB_BL/VC_BL quotients above and poisoned the escape bracket.
 C Post-loop fixup keeps the accumulation bitwise-identical on
-C finite paths: a non-finite bracket means the line has no
-C material, so transparent unit bracket and zero derivatives,
-C matching the NEG_OPACITY treatment. BETAC_BL needs no guard
-C (no division). Not flag-gated: the prior result was Inf/NaN.
+C finite paths.  ZNET_BL=1 is the NO-FIELD limit (JBAR=0 below):
+C the net rate falls back to spontaneous emission, so where this
+C fires at non-empty levels it biases toward upper-level
+C depopulation with a zeroed Jacobian row -- the true transparent
+C limit would be JBAR~J_cont, which is not available here.
+C BETAC_BL needs no guard (no division).  Not flag-gated: the
+C prior result was Inf/NaN.  N_SOBFX_BL counts activations.
 C
 	  DO I=1,NI
 	    IF(.NOT. (ABS(ZNET_BL(I)) .LE. HUGE(1.0_LDP))
@@ -216,6 +232,7 @@ C
 	      ZNET_BL(I)=1.0_LDP
 	      VB_BL(I)=0.0_LDP
 	      VC_BL(I)=0.0_LDP
+	      N_SOBFX_BL=N_SOBFX_BL+1
 	    END IF
 	  END DO		!End I loop
 C
@@ -243,12 +260,18 @@ C level: ETAL/ETAL_MAT or empty lower: CHIL/CHIL_MAT, or zero
 C BBCOR) made the superlevel-conversion ratios overflow and
 C poisoned ZNET/VB/VC/BETAC above and VB_2/VC_2/JBAR below
 C (depth-14 Fe II rows, E07 4.04d). Post-hoc fixup keeps the
-C arithmetic bitwise-identical on finite paths; a line with no
-C material is transparent: unit bracket, zero derivatives, zero
-C BETAC, zero JBAR. Not flag-gated: the prior result was Inf/NaN.
+C arithmetic bitwise-identical on finite paths; the substituted
+C values are the no-field/zeroed-derivative limits described
+C above, not the transparent limit. Not flag-gated: the prior
+C result was Inf/NaN. N_SOBFX_ZV/_D2/_JB count activations.
 C
 	DO J=1,NSIM
 	  DO I=1,ND
+	    IF(.NOT. (ABS(ZNET(I,J)) .LE. HUGE(1.0_LDP)) .OR.
+	1       .NOT. (ABS(VB(I,J)) .LE. HUGE(1.0_LDP)) .OR.
+	2       .NOT. (ABS(VC(I,J)) .LE. HUGE(1.0_LDP)) .OR.
+	3       .NOT. (ABS(BETAC(I,J)) .LE. HUGE(1.0_LDP)))
+	4       N_SOBFX_ZV=N_SOBFX_ZV+1
 	    IF(.NOT. (ABS(ZNET(I,J)) .LE. HUGE(1.0_LDP)))
 	1       ZNET(I,J)=1.0_LDP
 	    IF(.NOT. (ABS(VB(I,J)) .LE. HUGE(1.0_LDP)))
@@ -266,6 +289,9 @@ C
 	END DO
 C
 	DO I=1,ND
+	  IF(.NOT. (ABS(VB_2(I)) .LE. HUGE(1.0_LDP)) .OR.
+	1      .NOT. (ABS(VC_2(I)) .LE. HUGE(1.0_LDP)))
+	2      N_SOBFX_D2=N_SOBFX_D2+1
 	  IF(.NOT. (ABS(VB_2(I)) .LE. HUGE(1.0_LDP)))VB_2(I)=VB_BL(I)
 	  IF(.NOT. (ABS(VC_2(I)) .LE. HUGE(1.0_LDP)))VC_2(I)=VC_BL(I)
 	END DO
@@ -278,8 +304,28 @@ C
 	END DO
 C
 	DO I=1,ND
-	  IF(.NOT. (ABS(JBAR(I)) .LE. HUGE(1.0_LDP)))JBAR(I)=0.0_LDP
+	  IF(.NOT. (ABS(JBAR(I)) .LE. HUGE(1.0_LDP)))THEN
+	    JBAR(I)=0.0_LDP
+	    N_SOBFX_JB=N_SOBFX_JB+1
+	  END IF
 	END DO
+C
+C edited 04-Dec-2026: throttled census report.  First activation
+C prints, then each power-of-ten crossing of the cumulative total;
+C the comparison uses a real exponent so the throttle still works
+C past int32 range (the counters themselves are informational
+C only once a run is this sick).
+C
+	N_SOBFX_TOT=N_SOBFX_BL+N_SOBFX_ZV+N_SOBFX_D2+N_SOBFX_JB
+	IF(N_SOBFX_TOT .GT. 0 .AND.
+	1   DBLE(N_SOBFX_TOT) .GE. 10.0_LDP**N_SOBFX_REP)THEN
+	  LUER=ERROR_LU()
+	  WRITE(LUER,'(A,4(A,I10))')
+	1   ' SOBJBAR_SIM non-finite fixups (cumulative):',
+	2   '  BL=',N_SOBFX_BL,'  ZVBC=',N_SOBFX_ZV,
+	3   '  D2=',N_SOBFX_D2,'  JBAR=',N_SOBFX_JB
+	  N_SOBFX_REP=N_SOBFX_REP+1
+	END IF
 C
 	RETURN
 	END
