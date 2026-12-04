@@ -185,6 +185,10 @@
 !
 	REAL(KIND=LDP) GS_COMMIT_RES
 	INTEGER*8 GS_NBAD_CM,GS_NTOT_CM
+! KN_GATE_CLAMPS census: last sweep's negative-intensity and
+! NaN/negative-JNU clamp counts plus its dropped-slot total.
+	INTEGER GS_NNEG_SW,GS_NNANJ_SW
+	INTEGER*8 GS_NOSLOT_SW
 ! GS_FG_PRECHURN: GS_FG_IMMATURE evaluated before the store-churn OR
 ! (snapshot, not a saved state). FG_CHURN_MARG: immature ONLY via
 ! churn and inside the [FG_TRIAL_CHURN] factor (edited,
@@ -542,7 +546,8 @@
 ! cannot trigger a premature live update.
 !
 	INTEGER, SAVE :: N_MATURE=0
-	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY
+	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY,
+	1         GET_FG_SWEEP_CLAMPS
 	EXTERNAL GET_MOM_GS_CLS,GET_FG_GS_CLS
 !
 ! KN_GATE_DIVERGENCE prototype state: ring of the last GD_MMAX
@@ -1163,6 +1168,7 @@
 	4      GS_NBAD_STAL,GS_NBAD_PLAT,
 	5      GS_SW_CAPPED,GS_SW_CAPTOT,GS_RF_CAPPED,
 	6      GS_RF_ALLCONV,GS_COMMIT_RES,GS_NBAD_CM,GS_NTOT_CM)
+	  CALL GET_FG_SWEEP_CLAMPS(GS_NNEG_SW,GS_NNANJ_SW,GS_NOSLOT_SW)
 	  CALL GET_FG_SW_SYM(GS_SW_MAXSYM,GS_SYK,GS_SYR,GS_SYL,GS_SYC)
 	  CALL GET_MOM_GS_MATURITY(MOM_RAN,MOM_OK,MOM_CHG_FILE,
 	1      MOM_CAP_FILE,MOM_MAXCHG,MOM_CAPPED,MOM_NEGJ,
@@ -1387,6 +1393,22 @@
 	2        (GS_MAX_ALL .GT. GS_UNSAFE_TOL)
 	    END IF
 	  END IF
+! [KN_GATE_CLAMPS] (diagnostic, default F): the sweep-side clamp and
+! dropped-slot census is a correctness fact, not a convergence
+! metric -- a clamped point is not the discrete equation's answer,
+! and a dropped slot means the coupling was never applied there.
+! Under this key any nonzero count on the last sweep marks the
+! field immature before the churn term and the trial arm see the
+! gate, so a provably-dirty field cannot certify or earn a release
+! trial. Off keeps the legacy gate bit-identical.
+!
+	  IF(KN_GATE_CLAMPS .AND. .NOT. GS_FG_IMMATURE .AND.
+	1     (GS_NNEG_SW .GT. 0 .OR. GS_NNANJ_SW .GT. 0 .OR.
+	2      GS_NOSLOT_SW .GT. 0_8))THEN
+	    GS_FG_IMMATURE=.TRUE.
+	    CALL APPEND_ITER_REASON(ITER_REASON,'sweep_clamps')
+	  END IF
+!
 ! Snapshot before the churn OR (edited 20-Oct-2026): the
 ! [FG_TRIAL_CHURN] arm below needs the gate value excluding the churn
 ! term so a churn-only immature call can still arm the trial.
