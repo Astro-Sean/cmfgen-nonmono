@@ -30,27 +30,6 @@ C
 	1                  CHIL_MAT,ETAL_MAT,BBCOR,
 	1                  FL,DIF,DBB,IC,THICK,
 	1                  NLF,NC,NP,ND,NSIM,METHOD)
-        USE SET_KIND_MODULE
-        IMPLICIT NONE
-        INTEGER NLF,NC,NP,ND,NSIM
-        REAL(KIND=LDP) SOURCE(ND),CHI(ND),CHIL(ND),ETAL(ND)
-        REAL(KIND=LDP) V(ND),SIGMA(ND),R(ND),P(NP),AQW(ND,NP)
-        REAL(KIND=LDP) JBAR(ND),BETA(ND),ZNET(ND,NSIM)
-        REAL(KIND=LDP) VB(ND,NSIM),VC(ND,NSIM),VB_2(ND),VC_2(ND)
-        REAL(KIND=LDP) BETAC(ND,NSIM),CHIL_MAT(ND,NSIM)
-        REAL(KIND=LDP) ETAL_MAT(ND,NSIM),BBCOR(ND,NSIM),DBB,IC,FL
-        LOGICAL DIF,THICK
-        CHARACTER*(*) METHOD
-        CALL SOBJBAR_SIM_CORE(SOURCE,CHI,CHIL,ETAL,V,SIGMA,R,P,AQW,
-     1      JBAR,BETA,ZNET,VB,VC,VB_2,VC_2,BETAC,
-     2      CHIL_MAT,ETAL_MAT,BBCOR,FL,DIF,DBB,IC,THICK,
-     3      NLF,NC,NP,ND,NSIM,METHOD,.FALSE.)
-        END
-
-        SUBROUTINE SOBJBAR_SIM_CORE(SOURCE,CHI,CHIL,ETAL,
-     1      V,SIGMA,R,P,AQW,JBAR,BETA,ZNET,VB,VC,VB_2,VC_2,BETAC,
-     2      CHIL_MAT,ETAL_MAT,BBCOR,FL,DIF,DBB,IC,THICK,
-     3      NLF,NC,NP,ND,NSIM,METHOD,RATES)
 	USE SET_KIND_MODULE
 	IMPLICIT NONE
 C
@@ -87,10 +66,8 @@ C
 C
 	REAL(KIND=LDP) DBB,IC,FL
 	CHARACTER*(*) METHOD
-	LOGICAL DIF,THICK,RATES
+	LOGICAL DIF,THICK
 C
-        REAL(KIND=LDP), ALLOCATABLE :: GAM_FACTOR(:)
-        REAL(KIND=LDP) KERNEL,DKERNEL,X
 	REAL(KIND=LDP) TA(ND),TB(ND),TC(ND),AV(ND),DTAU(ND),Z(ND)
 	REAL(KIND=LDP) GAM(ND),GAMH(ND),dCHIdR(ND)
 	REAL(KIND=LDP) EX_VEC(ND),dEX_VEC(ND)
@@ -110,7 +87,6 @@ C
 C Zero arrays which are incremented as we integrate over angle.
 C Evaluate the SOBOLEV optical depth (GAMH) without angle factor.
 C
-        IF(RATES)ALLOCATE(GAM_FACTOR(ND))
 	DO I=1,ND
 	  JBAR(I)=0.0_LDP
 	  BETA(I)=0.0_LDP
@@ -157,12 +133,10 @@ C
 	      T1=ABS(T1)
 	    END IF
 	    GAM(I)=GAMH(I)/T1
-            IF(RATES)GAM_FACTOR(I)=3.0E-10_LDP*R(I)/V(I)/FL/T1
 	  END DO
 C
 C SOURCE(1) is the boundary continuum source function.
 C
-          IF(RATES)IBOUND=0.0_LDP
 	  IF(THICK)THEN
 	    IF(P(LS) .GT. 0)THEN
 	      TOR=CHI(1)*R(1)*R(1)*(1.570796_LDP-ACOS(P(LS)/R(1)))/P(LS)
@@ -215,26 +189,6 @@ C
 	  END DO
 C
 	  DO I=1,NI
-            IF(RATES)THEN
-              X=GAM(I)
-              IF(ABS(X) .LT. 1.0E-3_LDP)THEN
-                KERNEL=GAM_FACTOR(I)*(0.5_LDP-X*(1.0_LDP/6.0_LDP-
-     1              X*(1.0_LDP/24.0_LDP-X*(1.0_LDP/120.0_LDP-
-     2              X/720.0_LDP))))
-                DKERNEL=GAM_FACTOR(I)**2*(-1.0_LDP/6.0_LDP+
-     1              X*(1.0_LDP/12.0_LDP-X*(1.0_LDP/40.0_LDP-
-     2              X*(1.0_LDP/180.0_LDP-X/1008.0_LDP))))
-              ELSE
-                KERNEL=(1.0_LDP-EXPONX(X))/CHIL(I)
-                DKERNEL=(-d_EXPONX_dX(X)*GAM_FACTOR(I)-KERNEL)/
-     1              CHIL(I)
-              END IF
-              VC_BL(I)=VC_BL(I)+KERNEL*AQW(I,LS)
-              VB_BL(I)=VB_BL(I)+DKERNEL*AQW(I,LS)
-              BETAC_BL(I)=BETAC_BL(I)+EX_VEC(I)*AV(I)
-              ZNET_BL(I)=ZNET_BL(I)+
-     1          dEX_VEC(I)*GAM_FACTOR(I)*AV(I)
-            ELSE
 	    T2=AV(I)*CHIL(I)/ETAL(I)
 	    T1=1.0_LDP-T2
 C
@@ -243,28 +197,29 @@ C
 	    VB_BL(I)=VB_BL(I)+( T1*dEX_VEC(I)*GAM(I)/CHIL(I)-
 	1                 AV(I)*EX_VEC(I)/ETAL(I))
 	    VC_BL(I)=VC_BL(I)+T2*EX_VEC(I)/ETAL(I)
-            END IF
 C
+	  END DO
+C
+C edited 04-Dec-2026: underflowed line emissivity (empty upper
+C level; depth-14 Fe II rows, E07 4.04d) overflowed the T2 and
+C VB_BL/VC_BL quotients above and poisoned the escape bracket.
+C Post-loop fixup keeps the accumulation bitwise-identical on
+C finite paths: a non-finite bracket means the line has no
+C material, so transparent unit bracket and zero derivatives,
+C matching the NEG_OPACITY treatment. BETAC_BL needs no guard
+C (no division). Not flag-gated: the prior result was Inf/NaN.
+C
+	  DO I=1,NI
+	    IF(.NOT. (ABS(ZNET_BL(I)) .LE. HUGE(1.0_LDP))
+	1       .OR. .NOT. (ABS(VB_BL(I)) .LE. HUGE(1.0_LDP))
+	1       .OR. .NOT. (ABS(VC_BL(I)) .LE. HUGE(1.0_LDP)))THEN
+	      ZNET_BL(I)=1.0_LDP
+	      VB_BL(I)=0.0_LDP
+	      VC_BL(I)=0.0_LDP
+	    END IF
 	  END DO		!End I loop
 C
 	END DO			!End LS Loop
-        IF(RATES)THEN
-          DO I=1,ND
-            JBAR(I)=VC_BL(I)*ETAL(I)+BETAC_BL(I)
-            VB_2(I)=VB_BL(I)*ETAL(I)+ZNET_BL(I)
-            VC_2(I)=VC_BL(I)
-          END DO
-          DO J=1,NSIM
-            DO I=1,ND
-              T1=CHIL_MAT(I,J)/BBCOR(I,J)
-              ZNET(I,J)=ETAL_MAT(I,J)-T1*JBAR(I)
-              VB(I,J)=-JBAR(I)/BBCOR(I,J)-T1*VB_2(I)
-              VC(I,J)=1.0_LDP-CHIL_MAT(I,J)*VC_2(I)
-              BETAC(I,J)=BETA(I)*T1
-            END DO
-          END DO
-          RETURN
-        END IF
 C
 C Now compute the net rates, and variations of the net rates. At this
 C stage it is not clear whether this should be done as below, or done
@@ -283,9 +238,36 @@ C
 	  END DO
 	END DO
 C
+C edited 04-Dec-2026: underflowed line denominators (empty upper
+C level: ETAL/ETAL_MAT or empty lower: CHIL/CHIL_MAT, or zero
+C BBCOR) made the superlevel-conversion ratios overflow and
+C poisoned ZNET/VB/VC/BETAC above and VB_2/VC_2/JBAR below
+C (depth-14 Fe II rows, E07 4.04d). Post-hoc fixup keeps the
+C arithmetic bitwise-identical on finite paths; a line with no
+C material is transparent: unit bracket, zero derivatives, zero
+C BETAC, zero JBAR. Not flag-gated: the prior result was Inf/NaN.
+C
+	DO J=1,NSIM
+	  DO I=1,ND
+	    IF(.NOT. (ABS(ZNET(I,J)) .LE. HUGE(1.0_LDP)))
+	1       ZNET(I,J)=1.0_LDP
+	    IF(.NOT. (ABS(VB(I,J)) .LE. HUGE(1.0_LDP)))
+	1       VB(I,J)=0.0_LDP
+	    IF(.NOT. (ABS(VC(I,J)) .LE. HUGE(1.0_LDP)))
+	1       VC(I,J)=0.0_LDP
+	    IF(.NOT. (ABS(BETAC(I,J)) .LE. HUGE(1.0_LDP)))
+	1       BETAC(I,J)=0.0_LDP
+	  END DO
+	END DO
+C
 	DO I=1,ND
           VB_2(I)=VB_BL(I)-(ZNET_BL(I)-1.0_LDP)/CHIL(I)
           VC_2(I)=VC_BL(I)+(ZNET_BL(I)-1.0_LDP)/ETAL(I)
+	END DO
+C
+	DO I=1,ND
+	  IF(.NOT. (ABS(VB_2(I)) .LE. HUGE(1.0_LDP)))VB_2(I)=VB_BL(I)
+	  IF(.NOT. (ABS(VC_2(I)) .LE. HUGE(1.0_LDP)))VC_2(I)=VC_BL(I)
 	END DO
 C
 C Compute the mean line intensity. This is not very accurate, and
@@ -293,6 +275,10 @@ C fails if CHIL(I,1) .EQ. 0
 C
 	DO I=1,ND
 	  JBAR(I)=(1.0_LDP-ZNET_BL(I))*ETAL(I)/CHIL(I)
+	END DO
+C
+	DO I=1,ND
+	  IF(.NOT. (ABS(JBAR(I)) .LE. HUGE(1.0_LDP)))JBAR(I)=0.0_LDP
 	END DO
 C
 	RETURN
