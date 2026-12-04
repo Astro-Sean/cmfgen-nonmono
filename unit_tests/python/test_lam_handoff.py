@@ -215,7 +215,28 @@ REP.check(
 )
 REP.check(
     "pin: cmfgen_sub handoff runs LAM_HANDOFF_OK",
-    "ELSE IF(LAM_HANDOFF_OK(DO_LAMBDA_AUTO,RD_LAMBDA,MAXCH_CTRL," in cms,
+    re.search(
+        r"ELSE IF\(LAM_HANDOFF_OK\(DO_LAMBDA_AUTO,RD_LAMBDA,\s*\n"
+        r"\s*1\s*MERGE\(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP\),",
+        cms,
+    )
+    is not None,
+)
+# 04-Dec-2026: under DO_NONMONO_KNOP the applied step is clamp-censored,
+# so stability earning, handoff, and the T-unfix must read raw MAXCH
+# (the same demand the exit gates on). MERGE selects MAXCH only on the
+# KNOP route; SOB paths see MAXCH_CTRL=MAXCH and are unchanged.
+REP.check(
+    "pin: KNOP stability earning reads raw MAXCH",
+    "MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM" in sfp,
+)
+REP.check(
+    "pin: KNOP T-unfix reads raw MAXCH",
+    re.search(
+        r"MERGE\(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP\)\s*\.LT\.\s*50",
+        cms,
+    )
+    is not None,
 )
 REP.check(
     "pin: probe arm still requires BA_PROBE_LAM > 0",
