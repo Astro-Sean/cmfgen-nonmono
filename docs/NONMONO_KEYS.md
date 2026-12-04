@@ -118,6 +118,17 @@ the key is structurally incompatible, not a knob). Overrides of
 explicit user values (e.g. `GLOBAL_LINE`) print a banner warning
 to OUTGEN; auto-sets print ` SOB auto-set:` lines.
 
+Trace auto-sets under `DO_NONMONO_SOB` or `DO_NONMONO_KNOP`
+(Rule-4 block, applied only to keys left absent/at the -1
+sentinel): `BA_DEM_PFLOOR=1.0E-30`, `BA_TR_ABSMAX=1.0E-08`, and
+(05-Dec-2026) `POP_MASK_FLOOR=BA_DEM_PFLOOR` -- the correction
+mask pins exactly the rows the demand metric already exempts, so
+a floor-pinned level with a degenerate SE row (e.g. the E07
+deep-ejecta Fe II superlevels churning +-10 dex/iteration) can
+no longer commit an unresolvable update. `POP_MASK_PROBE`
+(default 10) keeps one unmasked call per streak for recovery.
+An explicit `POP_MASK_FLOOR`, including 0 = off, is respected.
+
 ## 1.5 Velocity-law dispatch (VEL_LAW)
 
 `VEL_LAW` is a stock key, but this fork modifies two of its
@@ -275,6 +286,26 @@ which stamps the same value in the initial VADAT.
   precond gate every call is LAMBDA, and these rows demonstrably
   do not contract. (21-Oct-2026)
 - `BA_DEM_PFLOOR` - demand floor used by the quarantine census.
+- `POP_MASK_FLOOR` (default 0 = off; absent-key auto-set to
+  `BA_DEM_PFLOOR` under `DO_NONMONO_SOB`/`DO_NONMONO_KNOP` since
+  05-Dec-2026) - post-solve correction mask in `solveba_v13.f`
+  (`POP_FLOOR_STEP`, runs every call): level rows with
+  `POPS(J,I) < POP_MASK_FLOOR` get `STEQ(J,I)=0`, holding the
+  level at its floor value. Post-solve, not matrix-level: the
+  near-null column stays in the factorisation, so the applied
+  update is a projection, not the exact Newton step -- defensible
+  because the masked correction was unsolvable garbage anyway
+  (see `docs/audits/ITEM2_POPULATION_FLOOR_AUDIT.md`). ED/T and
+  conservation rows are never masked; suppressed demands stay
+  loud via `BA_MASK_*` and the `POP_MASK:` OUTGEN line. For
+  matrix-level elimination of the same class see `BA_SYM_PIN`.
+- `POP_MASK_PROBE` (default 10) - recovery cadence: after that
+  many consecutive masked calls a row gets one unmasked call so a
+  temporarily underpopulated level can climb back above the floor
+  (the usual MAX_LAM/MAX_LIN clamps still bound the update).
+  `POP_MASK_PROBE<=0` masks every call.
+- `POP_TRACE_MAXFAC` (default 0 = off) - softer alternative: caps
+  per-row |STEQ| at MAXFAC instead of zeroing it.
 - `BA_EX_RELFRAC` - exit-only relative floor replacing the removed
   `BA_DEM_RELFRAC`.
 - `BA_DEM_RELFRAC` - REMOVED 17-Oct-2026 (commit b398571a): was a
