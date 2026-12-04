@@ -84,6 +84,14 @@
 	INTEGER MAX_SIM
 	EXTERNAL ERROR_LU
 !
+! edited 04-Dec-2026: census for the non-finite -> zero guards in
+! the BA Jacobian block (VB_SIM/VC_SIM overflow, SRAT overflow).
+! Each activation blinds a Jacobian row; the incidence must reach
+! OUTGEN rather than pass silently.
+!
+	INTEGER, SAVE :: N_SOBFX_VC=0,N_SOBFX_SR=0,N_SOBFX_REP=0
+	INTEGER N_SOBFX_TOT
+!
 	INTEGER GET_DIAG
 	INTEGER BNDST
 	INTEGER BNDEND
@@ -306,6 +314,7 @@ C is handled by the post-solve demand mask in SOLVEBA_V13.
 	2       HUGE(1.0_LDP)))THEN
 	        VB_SIM(I,SIM_INDX)=0.0_LDP
 	        VC_SIM(I,SIM_INDX)=0.0_LDP
+	        N_SOBFX_VC=N_SOBFX_VC+1
 	      END IF
 	      IF(NEG_OPACITY(I))VB_SIM(I,SIM_INDX)=0.0_LDP
 	    END DO
@@ -384,7 +393,10 @@ C edited 24-Nov-2026: same overflow hazard -- ETAL(K)/ETAL_MAT is
 C unrepresentable when ETAL_MAT is pinned near the population
 C floor, and a non-finite SRAT injects Inf/NaN into the cross-line
 C derivative. Zero it as in the VB_SIM/VC_SIM guard above.
-	      IF(.NOT. (ABS(SRAT) .LE. HUGE(1.0_LDP)))SRAT=0.0_LDP
+	      IF(.NOT. (ABS(SRAT) .LE. HUGE(1.0_LDP)))THEN
+	        SRAT=0.0_LDP
+	        N_SOBFX_SR=N_SOBFX_SR+1
+	      END IF
 	      RATE_FAC=EINA(SIM_INDX)*POPS(NUP,K)*U_STAR_RATIO(K,SIM_INDX)
 	      DO J=1,NUM_SIM_LINES
 	        OPAC_FAC=OSCIL(J)*OPLIN
@@ -435,6 +447,18 @@ C U_STAR_RATIO cannot produce 0*Inf.
 	      END DO
 	    END DO
 	  END DO
+	END IF
+!
+! edited 04-Dec-2026: throttled census report, same policy as
+! SOBJBAR_SIM -- first activation then each power-of-ten crossing.
+!
+	N_SOBFX_TOT=N_SOBFX_VC+N_SOBFX_SR
+	IF(N_SOBFX_TOT .GT. 0 .AND.
+	1   DBLE(N_SOBFX_TOT) .GE. 10.0_LDP**N_SOBFX_REP)THEN
+	  WRITE(LUER,'(A,2(A,I10))')
+	1   ' SUB_SOB_LINE_V3 non-finite fixups (cumulative):',
+	2   '  VBVC=',N_SOBFX_VC,'  SRAT=',N_SOBFX_SR
+	  N_SOBFX_REP=N_SOBFX_REP+1
 	END IF
 !
 	RETURN
