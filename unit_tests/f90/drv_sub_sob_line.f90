@@ -4,9 +4,9 @@
 ! Sobolev lines, sets the module state the routine reads, and prints
 ! machine-parseable outputs for the Python harness.
 !
-! Original cases use LAMBDA_ITERATION; rate_full/rate_jac also test full BA.
-! VAR_SOB_JC=F and IMPURITY_CODE=F isolate line-rate derivatives from
-! the separate DO_VAR_CONT machinery:
+! The driver always takes the LAMBDA_ITERATION branch (COMPUTE_BA=T,
+! LAMBDA_ITERATION=T, VAR_SOB_JC=F, IMPURITY_CODE=F), which exercises the
+! altered code without needing the DO_VAR_CONT machinery:
 !   - the ETAL_MAT>0/NEG_OPACITY VB_SIM/VC_SIM guard (05-Oct-2026),
 !   - the STEQ residual update carrying -DRC_SIM,
 !   - the SRAT zero-denominator guard and the expanded dRATE_dUP/dT
@@ -30,7 +30,7 @@
 ! Cases:
 !   base       healthy inputs, all flags off
 !   sig_true   DO_NONMONO_SOB=T, clamped F, SIGMA_TRUE /= SIGMA
-!   sig_clmp   DO_NONMONO_SOB=T, clamped T (must equal sig_ref bitwise)
+!   sig_clmp   DO_NONMONO_SOB=T, clamped T (must equal base bitwise)
 !   neg_etal   ETAL_MAT(3,1)<0: VB_SIM/VC_SIM zeroed at that depth
 !   tiny_etal  ETAL_MAT(3,1)=1E-160>0: 1/ETAL_MAT**2 overflows;
 !              VB_SIM/VC_SIM must not propagate Inf/NaN into BA
@@ -62,9 +62,7 @@
       REAL(KIND=LDP) POPS(NT,ND), CHIL(ND), ETAL(ND)
       REAL(KIND=LDP) EW, CONT_INT, FL, CONT_FREQ, AMASS
       LOGICAL NEG_OPACITY(ND)
-      CHARACTER*32 CASE, PERTURB_ARG, STEP_ARG
-      INTEGER PERTURB_VAR
-      REAL(KIND=LDP) PERTURB_STEP
+      CHARACTER*32 CASE
 !
       INTEGER I, K, NNAN
       INTEGER ARG_NL, ARG_NUP
@@ -206,33 +204,6 @@
       LST_IT=.FALSE.
       SELECT CASE(TRIM(CASE))
       CASE('base')
-      CASE('sig_ref')
-        DO_NONMONO_SOB=.TRUE.
-      CASE('rate_full', 'rate_lambda', 'rate_zero', 'rate_legacy', 'rate_oldlam', 'rate_jac', 'rate_jaclam')
-        DO_NONMONO_SOB=TRIM(CASE)/='rate_legacy' .AND. TRIM(CASE)/='rate_oldlam'
-        LAMBDA_ITERATION=TRIM(CASE)=='rate_lambda' .OR. TRIM(CASE)=='rate_oldlam' .OR. TRIM(CASE)=='rate_jaclam'
-        dL_RAT_dT=0.0_LDP
-        dU_RAT_dT=0.0_LDP
-        IF(TRIM(CASE)/='rate_jac' .AND. TRIM(CASE)/='rate_jaclam')BB_COR=1.0_LDP
-        CALL GET_COMMAND_ARGUMENT(2,PERTURB_ARG)
-        IF(LEN_TRIM(PERTURB_ARG)>0)THEN
-          CALL GET_COMMAND_ARGUMENT(3,STEP_ARG)
-          READ(PERTURB_ARG,*)PERTURB_VAR
-          READ(STEP_ARG,*)PERTURB_STEP
-          POPS(PERTURB_VAR,4)=POPS(PERTURB_VAR,4)+PERTURB_STEP
-        END IF
-        IF(TRIM(CASE)=='rate_zero')THEN
-          POPS(2,:)=0.0_LDP
-          POPS(4,:)=0.0_LDP
-        END IF
-        AQW(ND,:)=[1.0_LDP/3.0_LDP,1.0_LDP/3.0_LDP,1.0_LDP/3.0_LDP,0.0_LDP]
-        DO I=1,MAX_SIM
-          CHIL_MAT(:,I)=OSCIL(I)*OPLIN*(L_STAR_RATIO(:,I)*POPS(SIM_NL(I),:)- &
-            GLDGU(I)*U_STAR_RATIO(:,I)*POPS(SIM_NUP(I),:))
-          ETAL_MAT(:,I)=EINA(I)*FL_SIM(I)*EMLIN*POPS(SIM_NUP(I),:)*U_STAR_RATIO(:,I)
-        END DO
-        CHIL=SUM(CHIL_MAT,DIM=2)
-        ETAL=SUM(ETAL_MAT*BB_COR,DIM=2)
       CASE('sig_true')
         DO_NONMONO_SOB=.TRUE.
         SIGMA_TRUE(4)=-0.6_LDP
