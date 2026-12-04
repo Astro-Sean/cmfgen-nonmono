@@ -5293,6 +5293,16 @@
 	    END IF
 	    WRITE(LUER,'(2A)')
 	1     '   exit reason: ',TRIM(CONV_EXIT_WHY)
+! edited 04-Dec-2026: converged-exit audit certificate (LAM_HANDOFF_MOD)
+! -- the write-time counterpart of the ITER_SUM telemetry: released
+! demand classes, parked/masked census, L_out/L_in, fixed-T
+! qualifier. Printed unconditionally at the artifact write so the
+! record of what 'converged' means travels with the model.
+	    CALL CONV_AUDIT_WRITE(LUER,
+	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
+	2     BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
+	3     BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
+	4     LUM_RATIO_OI,FIXED_T)
 	  ELSE
 	    WRITE(LUER,'(A)')
 	1     ' Iteration budget exhausted before convergence;'//
@@ -5718,9 +5728,16 @@
 	  BA_STAGEB_ARM=BA_TRACE_NEEDED .AND. CONV_EXIT_MET .AND.
 	1    NUM_ITS_TO_DO .NE. 0
 !
-	  IF(DO_T_AUTO .AND. RD_FIX_T .AND. MAXCH_CTRL .LT. 50.0_LDP .AND.
-	1     .NOT. JFNK_UNCONVERGED_COMMIT .AND.
-	2     (LAST_LAMBDA .NE. MAIN_COUNTER))THEN
+! edited 04-Dec-2026: same control-metric censorship fix as the
+! stability earning -- under DO_NONMONO_KNOP the unfix reads raw
+! MAXCH, so an applied-quiet call on a still-demanding map cannot
+! reopen the temperature equation into a churning state. SOB
+! paths unchanged (MAXCH_CTRL=MAXCH).
+!
+	  IF(DO_T_AUTO .AND. RD_FIX_T .AND.
+	1     MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP) .LT. 50.0_LDP
+	2     .AND. .NOT. JFNK_UNCONVERGED_COMMIT .AND.
+	3     (LAST_LAMBDA .NE. MAIN_COUNTER))THEN
 ! A DO_T_AUTO unfix reopens the temperature equation -- drop any
 ! armed Stage-B phase so the next BA call is a full update.
 	       BA_TRACE_PHASE=.FALSE.
@@ -5774,6 +5791,15 @@
 	      CONV_EXIT_DONE=.TRUE.
 	      IF(CONV_DIAG_LVL .GE. 1)WRITE(LUER,'(2A)')
 	1       ' Converged exit; reason: ',TRIM(CONV_EXIT_WHY)
+! edited 04-Dec-2026: converged-exit audit certificate (LAM_HANDOFF_MOD)
+! -- prints what the iteration-state gate cannot see: released
+! exempted demand, parked/masked census, L_out/L_in, fixed-T
+! qualifier. Output-only, nonmono routes only.
+	      IF(CONV_DIAG_LVL .GE. 1)CALL CONV_AUDIT_WRITE(LUER,
+	1       (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
+	2       BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
+	3       BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
+	4       LUM_RATIO_OI,FIXED_T)
 	    END IF
 ! The pin is unconditional: the exit gate above already refuses to
 ! fire on the NG pass itself, so when it does fire -- including the
@@ -5878,11 +5904,20 @@
 ! lagged-field routes it adds the missing hold/immature/maturity-
 ! window coverage; on stock and plain SOB+LAM_ES=T it is always F,
 ! so those paths keep the stock predicate exactly.
-	    ELSE IF(LAM_HANDOFF_OK(DO_LAMBDA_AUTO,RD_LAMBDA,MAXCH_CTRL,
-	1           JFNK_UNCONVERGED_COMMIT,
-	2           (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
-	3           (CNT_STABLE_LAM .GE. N_STABLE_LAM),
-	4           LAM_FIELD_NOT_READY))THEN
+! edited 04-Dec-2026: under DO_NONMONO_KNOP the handoff demand
+! test reads raw MAXCH, matching the converged-exit demand leg --
+! MAXCH_CTRL is the applied step there, so a damped-quiet call can
+! sit on 1E7% raw demand, and committing unrestricted full steps on
+! that state is exactly the 400%-first-step failure the stable
+! count exists to prevent. SOB paths are unchanged: MAXCH_CTRL
+! =MAXCH on them.
+!
+	    ELSE IF(LAM_HANDOFF_OK(DO_LAMBDA_AUTO,RD_LAMBDA,
+	1           MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),
+	2           JFNK_UNCONVERGED_COMMIT,
+	3           (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
+	4           (CNT_STABLE_LAM .GE. N_STABLE_LAM),
+	5           LAM_FIELD_NOT_READY))THEN
 ! edited 29-Sep-2026: mark the one-time DO_LAM_AUTO switch so
 ! the start of full iterations is visible in OUTGEN.
 	       WRITE(LUER,'(A,I5,A,ES12.4,A)')
