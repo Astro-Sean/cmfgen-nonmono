@@ -103,6 +103,68 @@
       needs a user check-in: audit every ZNET_SIM consumer for
       unit consistency before any resubmission.
 
+DECLARED AUDIT 04-Dec-2026 (user-approved second phase):
+  Question: does any consumer of ZNET_SIM/VB_2/VC_2 in the
+  DO_NONMONO_SOB path still use legacy dimensionless-bracket
+  semantics after the rate-unit rewrite?
+  Evidence plan: map the exact units at the computation sites in
+  sobjbar_sim.f (legacy vs new), then classify every consumer in
+  cmfgen_sub.f and sub_sob_line_v3.f as legacy-gated, correctly
+  updated, or inconsistent; fix inconsistent sites minimally;
+  rebuild; focused suites plus acceptance build; replay from the
+  clean it475 checkpoint.
+  Exit criterion: consecutive committed full BA steps in the
+  replay with raw demands contracting and SE residual not
+  growing - matching the pre-repair counterfactual behaviour -
+  or REJECTED with evidence if the unit audit finds nothing and
+  the divergence persists.
+
+AUDIT PROGRESS 04-Dec-2026:
+  - Architecture mapped: ZNET_SIM is zeroed per continuum
+    frequency (INIT_LINE_OPAC_VAR_V2, inside DO 10000 ML loop)
+    and accumulates dimensionless bracket terms inline;
+    sub_sob_line_v3 runs later in the line loop where its own
+    SOBJBAR call overwrites ZNET_SIM before consuming - so the
+    inline path and the sub_sob_line path are each internally
+    consistent, and the earlier unit-corruption theory only
+    applies if the two share the array, which is version
+    independent and thus cannot be the regression source.
+  - rate-form accumulation variant (job 13962051): diverged
+    IDENTICALLY to the original repair (it480 demands 6e12 ->
+    1.6e16, se2 -> 1.8e12). The accumulation form is not the
+    driver; cancelled, evidence in
+    cmfgen_validation/E07_4p04_ratefix.
+  - Sharpened hypothesis: the dominant row is the depth-14 Fe II
+    168 row itself (demand -7e167 in ratefix it480 vs inert in
+    the counterfactual). The SOB_LINE_FRACTION helper repopulates
+    underflowed uninterpolated members with LTE fractions where
+    the original algebra yields 0 (inert) or NaN; activation of
+    previously inert stiff rows is the leading divergence
+    mechanism, not rate units.
+  - Bisection arm RESULT (job 13963572): CONVERGED - it481 first
+    full step 63.247 percent bitwise-identical to the
+    counterfactual, it482-483 contracting 0.44/0.40, se2 flat.
+    The helper preserves pre-repair numerics exactly where
+    finite; the rate-form machinery is convicted as the sole
+    divergence driver. Helper-only still showed depth-14
+    non-finite repairs (rows 143-168 - interpolated groups where
+    the helper still divides FULL/SUPER).
+  - Guarded-helper variant (job 13963689): same converged
+    trajectory, but identical 6-row NaN set persisted -> the
+    remaining route is NOT the ratio; it is the bracket division
+    RJ*CHIL_MAT/ETAL_MAT overflowing for denormal (nonzero)
+    emissivity - the 29-Oct guard only caught ETAL_MAT=0.
+  - Final minimal design: pre-repair + guarded
+    SOB_LINE_FRACTION (LTE fallback for uninterpolated groups and
+    for underflowed/underflowing denominators) + accumulation
+    guard widened to the division-overflow boundary. No
+    rate-form machinery: sobjbar_sim.f, sub_sob_line_v3.f,
+    sob_rh_couple.f reverted to 9fea8e76; repair-added test files
+    removed, pre-existing test files reverted. Cancelled 13963689
+    once convergence was proven (it488, demands 0.33-0.97, se2
+    7.5e7).
+
+
 - [~] WP-C compressing-branch census instrumentation
       (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
       First C1 reporting change: the nu census now carries NUC_AMAXU
@@ -4393,3 +4455,94 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       wiring assertion. The aggregate suite stayed 111/124 with
       the same pre-existing failures plus the intermittent cfr4
       Unicode decode flake.
+
+### 04-Dec-2026, continued -- residual-NaN source localisation (arm 4)
+
+Arms 1-3 convicted the rate-form machinery and cleared the helper and the
+bracket-division guard: helper-only (13963572) and widened-guard (13963948)
+replays converge bitwise-identically to the pre-repair counterfactual but both
+still show the chronic depth-14 pin-repairs (rows 143 144 145 151 156 168).
+One of those repairs fires inside a LAMBDA iteration, i.e. the non-finite
+value reaches the residual/diagonal solve and would still veto JFNK admission.
+
+Arm 4 hypothesis: the residual NaN originates in unguarded underflow
+divisions outside the helper path:
+
+- SOBJBAR_SIM legacy kernel accumulation: T2=AV*CHIL/ETAL and the
+  VB_BL/VC_BL terms divide by the line emissivity; its superlevel tail
+  (ST_ON_SL, BETAC, VB/VC, VB_2/VC_2, JBAR) divides by ETAL_MAT, CHIL_MAT,
+  BBCOR, ETAL, CHIL -- all underflow when the upper superlevel is empty.
+  Guards added, flag-gated under DO_NONMONO_SOB; inert fallback = the
+  NEG_OPACITY precedent (unit bracket, zero derivatives).
+- Dielectronic path in cmfgen_sub.f: the 29-Oct ZNET and BETAC guards
+  tested ETAL=0 only; denormal ETAL still overflows into NUST*ZNET=0*Inf
+  -> NaN in STEQ. Widened to the overflow boundary (same rule as the
+  ZNET_SIM guard; not flag-gated, prior result was NaN).
+- SOB_RH_COUPLE S_L=ETAL_MAT/CHIL_MAT: same zero-only guard; Inf could
+  enter DRC_SIM. Widened to the overflow boundary.
+
+Replay: job 13964348 (prerepair tree exe 9e732651), it475 seed, 20 its.
+Exit criterion: consecutive committed full steps matching the
+counterfactual demands AND zero non-finite-row repairs. If repairs
+persist, next step is a targeted capture of the first non-finite rate,
+not another guard arm.
+
+### 04-Dec-2026 -- arm-4 replay verdict (job 13964348): PASS WITH LIMITATIONS
+
+The sobfix build (pre-repair algebra + guarded SOB_LINE_FRACTION helper +
+widened ZNET_SIM guard + SOBJBAR underflow-division guards + widened
+dielectronic ZNET/BETAC guards + widened S_L guard) was replayed from the
+it475 seed over 20 iterations:
+
+- Full-step trajectory bitwise-matched the pre-repair counterfactual:
+  first full step 6.3247E+01%, then 0.44 -> 0.35% and contracting;
+  SE residual flat at 7.7991E7 throughout.
+- JFNK residual evaluation ran once per iteration in every replay arm
+  with zero catastrophic outcomes -- the residual is finite; the
+  JFNK-blocking residual NaN diagnosed in the original run (Fe II row
+  142, the L_STAR/U_STAR 0/0) is gone from the pinned-row list.
+- LIMITATION: six depth-14 rows (143 144 145 151 156 168) are still
+  pin-repaired inside the BA solve each full step. The identical row
+  list appears in the pure pre-repair counterfactual (12 reports) --
+  a chronic pre-existing condition of this model state (derivative-side
+  entries, contained by the pin mechanism), not a repair defect. They
+  do not enter the residual: all JFNK evals finite. Closing the audit
+  here; further elimination of those rows would be a separate bounded
+  investigation.
+
+Audit closed: FIX landed (pending commit). Production resubmission
+proceeds from the intact it475 checkpoint with this build.
+
+### 04-Dec-2026 -- final replay verdict (job 13965801): PASS
+
+Correction to the arm-4 note above: the first hardening attempt
+(boundary-guarded divisions inside the accumulation loops) still missed
+Inf values produced by large-numerator over denormal products, and it
+also broke bitwise identity on the valid path (branch inside the kernel
+loop; test_sob_tau_floor T1/T2 maxrel 3e-12). The committed version
+keeps every kernel loop textually identical to upstream and sweeps the
+accumulators after each loop: any non-finite ZNET_BL/VB_BL/VC_BL,
+ZNET/VB/VC/BETAC, VB_2/VC_2 or JBAR collapses to the transparent inert
+values (unit bracket, zero derivatives), the same treatment NEG_OPACITY
+rows already get. The sweep catches every overflow path, not just the
+ones with a guessable boundary.
+
+Postfix replay (job 13965801, exe built from the committed source) from
+the it475 seed, 20 iterations:
+
+- full steps committed every iteration from it481 to it497; demands
+  0.44 -> 0.40% with 1.07/1.08/1.18% transients that the controller
+  absorbed, matching the counterfactual pattern.
+- SE residual flat at 7.7991E7.
+- ZERO non-finite-row pin repairs across the whole run -- the first
+  build in this campaign with none (all prior arms carried 6 chronic
+  depth-14 Fe II rows, present even in the pre-repair counterfactual).
+- JFNK residual evaluations finite (zero catastrophic outcomes).
+
+Audit closed: FIX landed (commits 610b2dab, 05e9af84, 2a6f0d7d,
+d470c1b0, 82c7b3fd, 8004f3fe, d89775a0, 2b10990c, 0f85c1b2).
+Acceptance suite on the hardened tree: 110/124 pass; the three
+code-induced failures in the first sweep (link error plus tau-floor
+regression) were fixed by the post-hoc restructure and re-verified
+directly (tau_floor 19/19, sub_sob_line 25/25, sob_rh_couple 16/16,
+sobew_short_ray 41/41); the rest match the documented baseline.
