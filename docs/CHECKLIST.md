@@ -66,6 +66,73 @@
       pair-drop (documented, opt-in), and the ES-ALI/LAM
       heuristics (counted).
 
+- [~] Devil's-advocate resolution on the convergence apparatus
+      (04-Dec-2026). Serves SOB + formal-J + fixed-T + DIAG.
+      Question: an external adversarial review of the
+      DO_NONMONO_SOB/DO_NONMONO_KNOP convergence strategy charged
+      that (a) the CONV_EXIT_MET gate certifies iteration state
+      only -- no equation-residual or luminosity leg; (b) under
+      KNOP the applied metric MAXCH_CTRL=MAXCH_APP censors the
+      stability controller itself, so damped quiet reads as
+      'stable'; (c) 'Model Convergence: N%' is gates-passed/10,
+      not a residual; (d) release valves plus opt-in quarantine
+      can park demand out of the exit unseen; (e) no measured
+      contraction rate exists for the outer population map;
+      (f) KNOP has never converged on its only test model.
+      Evidence plan: adjudicate each charge against the source;
+      repair what is code-repairable (surface the gate-blind
+      state at the exit write, de-censor the controller metric
+      on the censored route, log contraction); record what is
+      not (a second-gate residual certificate, KNOP convergence
+      itself). Exit: every converged write prints what the gate
+      cannot see; KNOP can no longer earn stability on a
+      clamp-censored metric; stock path bitwise unchanged.
+      Adjudication: (a) VALID -- all ten gate legs are
+      iteration-state, LUM_RATIO_OI printed never gated;
+      (b) VALID-MAJOR, structural -- earning on the applied
+      metric manufactures stability evidence;
+      (c) VALID-MINOR -- legend text additionally stale
+      ('9 exit gates' vs 10 counted);
+      (d) PARTIALLY VALID -- valves are honest-labelled by
+      CONV_EXIT_WHY and floor-scoped by default, but the census
+      never surfaced at the exit write;
+      (e) VALID-MINOR -- no contraction observable existed;
+      (f) conceded -- the KNOP strategy is refuted on m15 by the
+      ledger's own records; it stays reference/diagnostic only,
+      no new guard added.
+      FIX LANDED (04-Dec-2026): (i) CONV_AUDIT_WRITE in
+      LAM_HANDOFF_MOD, called at both converged-exit write sites
+      in cmfgen_sub -- prints ex_maxch vs EPS, exempted demand
+      exm/exr vs BA_SAT_RAW, parked census (quarantine count,
+      floor-masked rows, deferred f-cap exits), L_out/L_in, and
+      under FIXED_T the explicit reduced-problem label
+      'populations+rates converged at fixed T; the energy
+      equation is not part of this exit'. Output-only, nonmono
+      routes only, changes no decision. (ii) Stability earning
+      (LAM_STABLE_STEP), the handoff demand test
+      (LAM_HANDOFF_OK), and the DO_T_AUTO unfix now read
+      MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP) -- raw demand on
+      KNOP, identical on SOB/stock since MAXCH_CTRL=MAXCH there.
+      Consequence on KNOP: a row still demanding a clamped
+      correction can no longer earn the handoff -- the honest
+      state for a non-contracting map is LAMBDA+probes. Probe
+      arm and VAL_FIX_BA scheduling deliberately still read
+      MAXCH_CTRL. (iii) ITER_SUM 'demand rho' row:
+      MAXCH(this)/MAXCH(prev call), the measured per-call
+      contraction of the population map. (iv) legend '9 exit
+      gates' -> '10'. Deferred to a declared item if pursued:
+      a true-residual gate leg at exit (RESID_TARGET semantics
+      on the product route -- under FIX_T the energy equation
+      is not in the system, so the honest form is an optional
+      flag-gated certificate that can hold the exit, not a
+      stock-altering leg), and the owed converged-state WP1 A/B.
+      Unit batteries: lam_handoff 68/68 (3 new source pins on
+      the merged metric), iter_conv_gate 21/21, conv_exit 53/53,
+      iter_output green; gs_drift_diag, knop_lagged_field,
+      fg_sw_sym, knop_ray failures are pre-existing stale pins
+      and fixture-archive link errors at HEAD, verified absent
+      of the edited regions.
+
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
       do the seven depth-14 residual NaNs first arise? Trace the
