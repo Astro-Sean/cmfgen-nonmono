@@ -6022,6 +6022,15 @@
 	      IF(.NOT. OLD_RD_LAMBDA)THEN
 	        BA_RDLAM_ACCEPT=.FALSE.
 	        LAM_FIELD_BLK=.FALSE.
+!
+! edited 04-Dec-2026 [LAM_STALL_N]: the re-armed warmup is a new
+! episode - the stall tracker's low water, flat count and verdict
+! latch must not carry over from the previous LAMBDA phase.
+!
+	        LAM_STALL_LOW=HUGE(1.0_LDP)
+	        LAM_N_FLAT=0
+	        LAM_N_STALL=0
+	        LAM_STALL_NOW=.FALSE.
 	      END IF
 !
 ! Don't wish to change ITERATION cycle values unless we have to.
@@ -6050,6 +6059,18 @@
 	    LAMBDA_ITERATION=.FALSE.
 	    FIX_IMPURITY=.FALSE.
 	  END IF
+!
+! edited 04-Dec-2026 [LAM_STALL_STOP, default F]: a declared
+! warmup stall ends the run through the standard
+! budget-exhausted write - cap the remaining budget so the next
+! call is the last. Placed after the IN_ITS rescan so a
+! user-edited NUM_ITS cannot re-arm the count against a floored
+! attractor, and gated on the live latch: once the verdict is
+! declared the plateau is the answer - a late new low clears the
+! latch but does not revive an already capped budget.
+!
+	  IF(LAM_STALL_NOW .AND. LAM_STALL_STOP .AND.
+	1   NUM_ITS_TO_DO .GT. 1)NUM_ITS_TO_DO=1
 	  GOTO 20000				!Begin another iteration
 	END IF
 !
