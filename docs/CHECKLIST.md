@@ -36,7 +36,19 @@
       calls landed; rv_sniin, par_opac, phase227_io, ng_shadow,
       auto_ion, fg_sw_sym, gs_drift_diag, jfnk_solver,
       sobew_angular_floor unchanged). No failure touches the new
-      path.
+      path. RESTART: the refuted V8M15i arm was cancelled
+      (13950206 N3 + pending 13950207-292; stalled 10d archived to
+      cmfgen/_attic_nonchain/10.00days_stalled_13950206) and the
+      chain resubmitted with LAM_STALL_N=400 + LAM_STALL_STOP=T in
+      vadat_overrides (13976306 convert; 2d 13976307 cold;
+      stepping stones 4.28d/7.88d warm-seeded per
+      max_seed_time_ratio; 10d 13976315 cold per cold_start_days;
+      20-50d seed+final chained). A floored arm now declares the
+      stall at ~it700 instead of grinding to the 1000-it budget or
+      the wall; a contracting arm is untouched (family slow spells
+      make new lows every ~50-200 its, 4x headroom). The a339i arm
+      keeps its queued chain (VADATs were written at submit; its
+      10d is converging, it~768 FULL_TFIX at <20% demand).
 
 - [~] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
       (04-Dec-2026). Serves the erc publication grid (production
