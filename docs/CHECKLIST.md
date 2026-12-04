@@ -50,7 +50,7 @@
       keeps its queued chain (VADATs were written at submit; its
       10d is converging, it~768 FULL_TFIX at <20% demand).
 
-- [~] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
+- [x] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
       (04-Dec-2026). Serves the erc publication grid (production
       spectrum series) and doubles as a live exercise of the new
       census instrumentation. Question: does the epoch-5 COMP_OBS
@@ -59,7 +59,23 @@
       cold start, or was it seeded by the 4.04d warm donor state?
       Exit: 5d FINAL completes with OBSFLUX, or fails again -- in
       which case the new N_SOBFX_*/NFX_NEGOP counts in OUTGEN say
-      which manufactured-value path fired. Live-arm check at
+      which manufactured-value path fired. ANSWERED: cold-started
+      5d converged at it642 (Model Convergence 100%, OBSFLUX +
+      RVTJ written, exit class 'exempted demand saturated'), so
+      the COMP_OBS NaN was donor-seeded from 4.04d's unconverged
+      write, not a cold-start defect. Census tail on the converged
+      run: 1006 CHECK_LINE_OPAC resets, zero N_SOBFX_* fixups.
+      Then resubmitted as the clean production test of the stall
+      verdict (04-Dec-2026, second submission): prior chain
+      cancelled (13973345 + pendings), converged 5d archived to
+      _attic_nonchain/5.00days_converged_13973342, partial 10d to
+      10.00days_partial_13973345; 13976339 convert, 5d 13976340
+      cold, seeds 10-30d chained on afterok:prev_final, all on
+      cmfgen_dev.exe with LAM_STALL_N=400 + LAM_STALL_STOP=T in
+      vadat_overrides. Historical 0.10-4.04d epoch dirs left in
+      place. Exit for the resubmitted arm: all six epochs produce
+      OBSFLUX with no LAM_STALL verdict, or a stalled epoch ends
+      bounded (~it700) with the verdict printed.
       submission: squeue held only the SN_B chains; no SN_A jobs.
       Crashed dir preserved at
       SN_A_Y_grid_erc/SN_A_s12_H10_Ni10_E07/cmfgen/_attic_nonchain/
