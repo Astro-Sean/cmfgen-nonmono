@@ -571,6 +571,25 @@
 	INTEGER N_STABLE_LAM
 	INTEGER CNT_STABLE_LAM
 !
+! LAM_STALL_* (04-Dec-2026): warmup-stall verdict for the
+! RD_LAMBDA phase. When the LAMBDA attractor floors above
+! VAL_EXIT_LAM the stable-count handoff can never fire, and on a
+! deck without BA_PROBE_LAM/NUM_LAM probing the warmup has no
+! other exit -- it grinds to NUM_ITS or the wall clock
+! (SN_B V8M15i 10d: 2400+ its flat at ~300% demand). The tracker
+! counts calls since the last new MAXCH_CTRL low and declares a
+! stall once the low water sits above the exit gate for
+! LAM_STALL_N flat calls. LAM_STALL_STOP truncates NUM_ITS_TO_DO
+! so the standard budget-exhausted write ends the run with the
+! plateau state and the verdict visible in OUTGEN.
+!
+	INTEGER LAM_STALL_N	!flat calls before a stall is declared (0=off)
+	LOGICAL LAM_STALL_STOP	!T: end the run on a declared stall
+	REAL(KIND=LDP) LAM_STALL_LOW	!lowest warmup MAXCH_CTRL seen
+	INTEGER LAM_N_FLAT	!calls since the last new low
+	INTEGER LAM_N_STALL	!stall episodes declared (report edge)
+	LOGICAL LAM_STALL_NOW	!latched verdict, read by CMFGEN_SUB
+!
 ! LAM_STABLE_PROVEN (no VADAT key): latched copy of the stability
 ! proof CNT_STABLE_LAM >= N_STABLE_LAM represents. The live count is
 ! zeroed by the same stable-exit release that makes the next call
