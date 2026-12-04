@@ -83,6 +83,41 @@
       RETURN
       END SUBROUTINE LAM_STABLE_STEP
 !
+! One step of the warmup-stall tracker, called once per RD_LAMBDA
+! LAMBDA call in SOLVE_FOR_POPS alongside LAM_STABLE_STEP
+! [LAM_STALL_N, default 0 = off]. When the LAMBDA attractor floors
+! above VAL_EXIT the stable count can never reach N_STABLE_LAM, so
+! the handoff never fires; on a deck without BA_PROBE_LAM probing
+! the warmup then has no exit at all and grinds to NUM_ITS or the
+! wall clock (SN_B V8M15i 10d: ~2400 its flat at ~3E2% demand,
+! three wall-clock requeues). The tracker holds the lowest warmup
+! MAXCH_CTRL seen (LOW) and the calls since the last new low
+! (N_FLAT): a run still improving resets, a floored one counts.
+! STALL reports the current-call verdict -- the attractor's best
+! demand (LOW) still sits above the exit gate while no new low has
+! landed for N_STALL calls -- and is recomputed per call, so a
+! late new low clears it until the count re-earns. It never
+! touches the solve state; CMFGEN_SUB reads the verdict to
+! truncate the budget when LAM_STALL_STOP is armed.
+!
+      SUBROUTINE LAM_STALL_STEP(MAXCH_CTRL,VAL_EXIT,N_STALL,&
+     &     LOW,N_FLAT,STALL)
+      REAL(KIND=LDP), INTENT(IN) :: MAXCH_CTRL,VAL_EXIT
+      INTEGER, INTENT(IN) :: N_STALL
+      REAL(KIND=LDP), INTENT(INOUT) :: LOW
+      INTEGER, INTENT(INOUT) :: N_FLAT
+      LOGICAL, INTENT(OUT) :: STALL
+      IF(MAXCH_CTRL .LT. LOW)THEN
+        LOW=MAXCH_CTRL
+        N_FLAT=0
+      ELSE
+        N_FLAT=N_FLAT+1
+      END IF
+      STALL=N_STALL .GT. 0 .AND. N_FLAT .GE. N_STALL .AND.&
+     &  LOW .GT. VAL_EXIT
+      RETURN
+      END SUBROUTINE LAM_STALL_STEP
+!
 ! The one-time DO_LAMBDA_AUTO handoff predicate, called from
 ! CMFGEN_SUB. NONMONO_ACTIVE is (DO_NONMONO_SOB .OR.
 ! DO_NONMONO_KNOP) at the call site; FIELD_NRDY is the
