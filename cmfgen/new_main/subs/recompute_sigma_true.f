@@ -84,6 +84,26 @@
 	  RETURN
 	END IF
 !
+! edited 04-Dec-2026: a strictly negative V reaching a refresh
+! (post-NG or hydro-revised field) would slide into the untested
+! signed-gradient infall branch of SIGMA_TRUE_CORE, which warns
+! once and continues -- the same untested path the setup-time
+! check in CMFGEN_SUB rejects outright.  Stop on V<0 at every
+! refresh for the same reason.  V=0 is NOT handled here: it
+! reaches SIGMA_TRUE_CORE as an undefined-gradient cell, already
+! fail-closed under the N_UNDEF abort / ALLOW_SIGMA_UNDEF gate
+! below (pinned by the E1 driver cases).
+!
+	IF(ANY(V(1:ND) .LT. 0.0_LDP))THEN
+	  LUER=ERROR_LU()
+	  WRITE(LUER,'(A)')' Error: non-monotonic velocity field has V < 0'
+	  WRITE(LUER,'(A)')' DO_NONMONO_SOB/DO_NONMONO_KNOP require'//
+	1   ' positive radial outflow (refresh-time check)'
+	  WRITE(LUER,'(A,ES16.8,A,I6)')' MINVAL(V)=',MINVAL(V(1:ND)),
+	1   ' at depth ',MINLOC(V(1:ND),DIM=1)
+	  STOP
+	END IF
+!
 	IF(DO_NONMONO_SOB)THEN
 	  DO I=1,ND
 	    IF(SIGMA(I) .LT. -0.999_LDP)SIGMA(I)=-0.999_LDP
