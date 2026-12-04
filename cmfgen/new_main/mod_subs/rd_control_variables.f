@@ -4519,6 +4519,32 @@
 	      WRITE(LUER,'(A)')' Trace auto-set: BA_TR_ABSMAX=1.0E-08'//
 	1     ' (-1 auto)'
 	    END IF
+!
+! edited 05-Dec-2026: absent-key POP_MASK_FLOOR follows
+! BA_DEM_PFLOOR on the non-monotonic routes. A level already exempt
+! from the demand metric (POPS < BA_DEM_PFLOOR) carries no physical
+! information in its demanded correction -- on the E07 5.00-day
+! proxy-seeded run the degenerate Fe II superlevel rows churned
+! +-10 dex per iteration (demands 1E20-1E162) with capped
+! corrections committing every call; nothing gated on them, but the
+! oscillation perturbs the local SE state and can flicker a flare
+! into the active exempted band. Pinning the correction at the same
+! floor makes the exemption consistent: a meaningless demand no
+! longer applies a meaningless update. POP_MASK_PROBE (default 10)
+! preserves recovery eligibility. Tying the mask to the resolved
+! demand floor (not a literal) keeps the two floors identical for
+! any explicit BA_DEM_PFLOOR, and an explicit BA_DEM_PFLOOR=0 also
+! leaves the mask off. Explicit POP_MASK_FLOOR values, including
+! 0 = off, are respected.
+!
+	    CALL GET_KEY_STRING(TMP_STRING,'POP_MASK_FLOOR',L_FALSE,
+	1     L_FALSE_TMP)
+	    IF(.NOT. L_FALSE_TMP)THEN
+	      POP_MASK_FLOOR=BA_DEM_PFLOOR
+	      WRITE(LUER,'(A,ES10.3,A)')
+	1     ' Trace auto-set: POP_MASK_FLOOR=',POP_MASK_FLOOR,
+	2     ' (absent key; follows BA_DEM_PFLOOR)'
+	    END IF
 	  END IF
 !
 ! DO_NONMONO_SOB only steers the Sobolev line routines (SUB_SOB_LINE_V3,
