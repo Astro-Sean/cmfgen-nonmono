@@ -67,6 +67,10 @@ def prov(name):
     return "proven=T" in vals.get(name, "").replace(" ", "")
 
 
+def stall(name):
+    return "stall=T" in vals.get(name, "").replace(" ", "")
+
+
 # ---- LAM_FIELD_GATE -----------------------------------------------
 # No lagged field: only held/frozen block; lagged terms unjudged.
 REP.check("gate: no-lagged clean passes", not tf("G_nolag_clean"))
@@ -179,6 +183,44 @@ REP.check(
 REP.check(
     "split: clean field opens handoff and exit",
     tf("P3_clean_handoff") and tf("P3_clean_exit"),
+)
+
+# ---- LAM_STALL_STEP (04-Dec-2026) ----------------------------------
+# The warmup-stall tracker: LOW is the running demand low water,
+# N_FLAT the calls since the last new low, STALL the verdict (flat
+# count earned while the low water still sits above the exit gate).
+REP.check(
+    "stall: a contracting run never flags",
+    cnt("T_contract") == 0 and not stall("T_contract"),
+)
+REP.check(
+    "stall: floored plateau holds off until n_stall flat calls",
+    cnt("T_flat3") == 2 and not stall("T_flat3")
+    and cnt("T_flat4") == 3 and not stall("T_flat4"),
+)
+REP.check(
+    "stall: floored plateau earns the verdict at n_stall",
+    cnt("T_flat5") == 4 and stall("T_flat5"),
+)
+REP.check(
+    "stall: below-gate floor is not a stall (stable can earn)",
+    cnt("T_floor_low") == 7 and not stall("T_floor_low"),
+)
+REP.check(
+    "stall: a new low clears the verdict",
+    cnt("T_newlow") == 0 and not stall("T_newlow"),
+)
+REP.check(
+    "stall: n_stall=0 disarms the tracker",
+    cnt("T_disarmed") == 7 and not stall("T_disarmed"),
+)
+REP.check(
+    "stall: limit-cycle flat spell earns the verdict",
+    cnt("T_limitcycle") == 4 and stall("T_limitcycle"),
+)
+REP.check(
+    "stall: a late new low in the cycle clears it",
+    cnt("T_cyclelow") == 0 and not stall("T_cyclelow"),
 )
 
 # ---- Production integration source pins ---------------------------
@@ -346,6 +388,41 @@ REP.check(
     "LOGICAL BA_REL_TRUST" in cvm
     and re.search(
         r"BA_REL_TRUST=\.FALSE\.\s*\n\s*CALL RD_STORE_LOG",
+        rcv,
+    )
+    is not None,
+)
+# 04-Dec-2026: warmup-stall verdict -- the tracker runs inside the
+# RD_LAMBDA block on the same merged metric as the stable count,
+# CMFGEN_SUB reads the latch for the bounded stop, and both keys
+# parse optional/off so stock VADATs are bit-identical.
+REP.check(
+    "pin: stall tracker runs inside RD_LAMBDA on the merged metric",
+    "CALL LAM_STALL_STEP(" in sfp
+    and "MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM" in sfp,
+)
+REP.check(
+    "pin: stall verdict appends iter_reason and prints",
+    "lam_stall" in sfp and "LAM_STALL: warmup" in sfp,
+)
+REP.check(
+    "pin: cmfgen_sub caps the budget on the live latch",
+    re.search(
+        r"LAM_STALL_NOW \.AND\. LAM_STALL_STOP \.AND\.\s*\n"
+        r"\s*1\s*NUM_ITS_TO_DO \.GT\. 1\)NUM_ITS_TO_DO=1",
+        cms,
+    )
+    is not None,
+)
+REP.check(
+    "pin: RD_LAMBDA re-arm resets the stall episode state",
+    "LAM_STALL_LOW=HUGE(1.0_LDP)" in cms and "LAM_STALL_NOW=.FALSE." in cms,
+)
+REP.check(
+    "pin: stall keys declared optional and parsed default off",
+    "INTEGER LAM_STALL_N" in cvm
+    and re.search(
+        r"LAM_STALL_N=0\s*\n\s*CALL RD_STORE_INT\(LAM_STALL_N,'LAM_STALL_N'",
         rcv,
     )
     is not None,
