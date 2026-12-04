@@ -2123,9 +2123,11 @@
 ! autoionizing state is empty; the net-bracket consumers all
 ! multiply ZNET by NUST or ETAL (both ~0 there), so bracket=1 is the
 ! physically consistent limit. Not flag-gated: the prior result
-! was Inf/NaN.
+! was Inf/NaN. 04-Dec-2026: boundary widened from zero to the
+! overflow boundary of the division, covering denormal ETAL
+! (depth-14 Fe II rows, E07 4.04d).
 !
-	    IF(ETAL(I) .GT. 0.0_LDP)THEN
+	    IF(ETAL(I) .GT. RJ(I)*CHIL(I)/HUGE(1.0_LDP))THEN
 	      ZNET(I)=1.0_LDP-RJ(I)*CHIL(I)/ETAL(I)
 	    ELSE
 	      ZNET(I)=1.0_LDP
@@ -2229,8 +2231,9 @@
 ! NUST*BETAC and ETAL*BETAC below -- both vanish with ETAL, so 0 is
 ! the consistent limit where the upper state is empty. Avoids
 ! 0*Inf on the same empty-level restarts as the ZNET guards.
+! 04-Dec-2026: boundary widened to cover denormal ETAL.
 !
-	      IF(ETAL(I) .GT. 0.0_LDP)THEN
+	      IF(ETAL(I) .GT. CHIL(I)/HUGE(1.0_LDP))THEN
 	        BETAC(I)=CHIL(I)/ETAL(I)
 	      ELSE
 	        BETAC(I)=0.0_LDP
@@ -2870,8 +2873,15 @@
 ! to the net bracket; LINE_QW_SUM and JBAR_SIM still take the weight
 ! since both are well defined at ETAL_MAT=0. Not flag-gated: the
 ! prior result was NaN, so no valid behaviour is altered.
+! edited 04-Dec-2026: guard widened from ETAL_MAT=0 to the overflow
+! boundary of the division itself: the bracket term is skipped when
+! RJ*CHIL_MAT/ETAL_MAT would exceed HUGE, covering denormal
+! emissivity (depth-14 Fe II, E07 4.04d). Below the boundary the
+! accumulated bracket stays representable and ETAL_MAT*ZNET later
+! recovers the finite rate.
 !
-	      IF(ETAL_MAT(I,SIM_INDX) .GT. 0.0_LDP)
+	      IF(ETAL_MAT(I,SIM_INDX) .GT.
+	1          RJ(I)*CHIL_MAT(I,SIM_INDX)/HUGE(1.0_LDP))
 	1      ZNET_SIM(I,SIM_INDX)=ZNET_SIM(I,SIM_INDX) + LINE_QW_SIM(I,SIM_INDX)*
 	2          (1.0_LDP-RJ(I)*CHIL_MAT(I,SIM_INDX)/ETAL_MAT(I,SIM_INDX))
 	      JBAR_SIM(I,SIM_INDX)=JBAR_SIM(I,SIM_INDX) + LINE_QW_SIM(I,SIM_INDX)*RJ(I)
@@ -4051,19 +4061,19 @@
 	    IF(VEC_SPEC(I) .EQ. ION_ID(ID))THEN
 	      MNL=ATM(ID)%F_TO_S_XzV(MNL_F)
 	      MNUP=ATM(ID)%F_TO_S_XzV(MNUP_F)
+!
+! T1 is used to represent b(level)/b(super level). If no interpolation of
+! the b values in a super level has been performed, this ratio will be unity .
+! This ratio is NOT treated in the linearization.
+!
               IF(DO_NONMONO_SOB)THEN
                 SOB_L_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
      1            ATM(ID)%F_TO_S_XzV .EQ. MNL)
                 SOB_U_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
      1            ATM(ID)%F_TO_S_XzV .EQ. MNUP)
               END IF
-!
-! T1 is used to represent b(level)/b(super level). If no interpolation of
-! the b values in a super level has been performed, this ratio will be unity .
-! This ratio is NOT treated in the linearization.
-!
 	      DO K=1,ND
-                IF(DO_NONMONO_SOB)THEN
+              IF(DO_NONMONO_SOB)THEN
                   L_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
      1              ATM(ID)%XzV_F(MNL_F,K),ATM(ID)%XzV(MNL,K),
      2              ATM(ID)%XzVLTE_F_ON_S(MNL_F,K),
@@ -4291,16 +4301,10 @@
 	    WRITE(LU_EW,40005)EW_STRING(1:L)
 	    WRITE(LU_HT,40002)EW_STRING(1:L)
 	    WRITE(LU_NET,40003)(ZNET_SIM(I,SIM_INDX),I=1,ND)
-            IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
-              WRITE(LU_DR,40003)(ZNET_SIM(I,SIM_INDX)/
-     1          (FL_SIM(SIM_INDX)*EMLIN),I=1,ND)
-              WRITE(LU_HT,40003)(ZNET_SIM(I,SIM_INDX),I=1,ND)
-            ELSE
 	    WRITE(LU_DR,40003)((ZNET_SIM(I,SIM_INDX)*POPS(NUP,I)*
 	1                        EINA(SIM_INDX)),I=1,ND)
 	    WRITE(LU_HT,40003)
 	1        (ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX),I=1,ND)
-            END IF
 	  END DO
 40002	  FORMAT(//,A)
 40003	  FORMAT(3X,1P,5E16.5)
@@ -4311,11 +4315,7 @@
 !
 	DO SIM_INDX=1,NUM_SIM_LINES
 	  DO I=1,ND
-            IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
-              LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)
-            ELSE
 	    LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX)
-            END IF
 	  END DO
 	END DO
 !
@@ -6700,8 +6700,11 @@
 ! edited 29-Oct-2026: eval-sweep mirror of the real-sweep
 ! guard -- ETAL_MAT=0 resonances contribute no bracket term
 ! (0*Inf -> NaN in STEQ_T on empty upper levels).
+! edited 04-Dec-2026: widened to the division-overflow boundary,
+! mirror of the real-sweep edit; see the comment there.
 !
-	      IF(ETAL_MAT(I,SIM_INDX) .GT. 0.0_LDP)
+	      IF(ETAL_MAT(I,SIM_INDX) .GT.
+	1          RJ(I)*CHIL_MAT(I,SIM_INDX)/HUGE(1.0_LDP))
 	1      ZNET_SIM(I,SIM_INDX)=ZNET_SIM(I,SIM_INDX) + LINE_QW_SIM(I,SIM_INDX)*
 	2          (1.0_LDP-RJ(I)*CHIL_MAT(I,SIM_INDX)/ETAL_MAT(I,SIM_INDX))
 	      JBAR_SIM(I,SIM_INDX)=JBAR_SIM(I,SIM_INDX) + LINE_QW_SIM(I,SIM_INDX)*RJ(I)
@@ -7362,24 +7365,24 @@
 	      IF(VEC_SPEC(I) .EQ. ION_ID(ID))THEN
 	        MNL=ATM(ID)%F_TO_S_XzV(MNL_F)
 	        MNUP=ATM(ID)%F_TO_S_XzV(MNUP_F)
-                IF(DO_NONMONO_SOB)THEN
-                  SOB_L_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
-     1              ATM(ID)%F_TO_S_XzV .EQ. MNL)
-                  SOB_U_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
-     1              ATM(ID)%F_TO_S_XzV .EQ. MNUP)
-                END IF
+            IF(DO_NONMONO_SOB)THEN
+              SOB_L_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1          ATM(ID)%F_TO_S_XzV .EQ. MNL)
+              SOB_U_SEQ=COUNT(ATM(ID)%INT_SEQ_XzV .NE. 0 .AND.
+     1          ATM(ID)%F_TO_S_XzV .EQ. MNUP)
+            END IF
 	        DO K=1,ND
-                  IF(DO_NONMONO_SOB)THEN
-                    L_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
-     1                ATM(ID)%XzV_F(MNL_F,K),ATM(ID)%XzV(MNL,K),
-     2                ATM(ID)%XzVLTE_F_ON_S(MNL_F,K),
-     3                SOB_L_SEQ)*
-     4                ATM(ID)%W_XzV_F(MNUP_F,K)/ATM(ID)%W_XzV_F(MNL_F,K)
-                    U_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
-     1                ATM(ID)%XzV_F(MNUP_F,K),ATM(ID)%XzV(MNUP,K),
-     2                ATM(ID)%XzVLTE_F_ON_S(MNUP_F,K),
-     3                SOB_U_SEQ)
-                  ELSE
+            IF(DO_NONMONO_SOB)THEN
+              L_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1          ATM(ID)%XzV_F(MNL_F,K),ATM(ID)%XzV(MNL,K),
+     2          ATM(ID)%XzVLTE_F_ON_S(MNL_F,K),
+     3          SOB_L_SEQ)*
+     4          ATM(ID)%W_XzV_F(MNUP_F,K)/ATM(ID)%W_XzV_F(MNL_F,K)
+              U_STAR_RATIO(K,SIM_INDX)=SOB_LINE_FRACTION(
+     1          ATM(ID)%XzV_F(MNUP_F,K),ATM(ID)%XzV(MNUP,K),
+     2          ATM(ID)%XzVLTE_F_ON_S(MNUP_F,K),
+     3          SOB_U_SEQ)
+            ELSE
 	          T1=(ATM(ID)%XzV_F(MNL_F,K)/ATM(ID)%XzVLTE_F(MNL_F,K)) /
 	1                (ATM(ID)%XzV(MNL,K)/ATM(ID)%XzVLTE(MNL,K))
 	          L_STAR_RATIO(K,SIM_INDX)=T1*ATM(ID)%W_XzV_F(MNUP_F,K)*
@@ -7389,7 +7392,7 @@
 	1             (ATM(ID)%XzV(MNUP,K)/ATM(ID)%XzVLTE(MNUP,K))
 	          U_STAR_RATIO(K,SIM_INDX)=T2*ATM(ID)%XzVLTE_F(MNUP_F,K)/
 	1              ATM(ID)%XzVLTE(MNUP,K)
-                  END IF
+            END IF
 	          dL_RAT_dT(K,SIM_INDX)=L_STAR_RATIO(K,SIM_INDX)*
 	1         (-1.5_LDP-HDKT*ATM(ID)%EDGEXzV_F(MNL_F)/T(K)
 	1               -ATM(ID)%dlnXzVLTE_dlnT(MNL,K))/T(K)
@@ -7507,11 +7510,7 @@
 !
 	  DO SIM_INDX=1,NUM_SIM_LINES
 	    DO I=1,ND
-              IF(DO_NONMONO_SOB .AND. SOBOLEV)THEN
-                LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)
-              ELSE
 	      LLUMST(I)=LLUMST(I)+ZNET_SIM(I,SIM_INDX)*ETAL_MAT(I,SIM_INDX)
-              END IF
 	    END DO
 	  END DO
 !
