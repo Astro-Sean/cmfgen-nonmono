@@ -160,10 +160,17 @@ actual solver, not only the gradient helper.
 - detects: sign-flipped GAM handling firing on expanding flow,
   extra upwind branches active at GAM>=0, boundary differences
 - type: unit (manufactured driver, paired new/ref build)
-- status note: `test_knop_ray.py` proves convergence on a
-  compressing band; the V13 A/B comparison is not built yet.
+- status note: BUILT + PASSING as `knray kn001` (NCASE 100,
+  DRV_KN001) / `test_knop_ray.py` T46. drv_fg13's manufactured
+  atmosphere (monotonic V, NC=6, NP=18) feeds identical arrays to
+  both solvers per frequency. Measured: JNU, FEDD and IPLUS_P
+  bitwise identical across all 6 frequencies (252 elements, 0
+  nonzero diffs) -- the expansion-only discrete operators coincide
+  exactly, not just within roundoff. Requires the upgraded stub
+  `stub_vadat_v13.f` (real TUVGHD_RH/TUNE/WRITE_DIRECT_INFO_V3 for
+  the V13 arm).
 
-**KN002** constant-source-function transfer `[ ]`
+**KN002** constant-source-function transfer `[x]`
 - property: formal solution reproduces I(z) for prescribed S, I_bnd
 - input: V001 + constant S(z), known I(0)/I(NI); slab geometry
 - expected: I(z) = I_bnd e^-tau + S(1-e^-tau) along each ray
@@ -173,6 +180,12 @@ actual solver, not only the gradient helper.
 - detects: source-term indexing errors, wrong tau accumulation,
   boundary intensity misapplication
 - type: unit
+- status note: BUILT + PASSING as `knray slab` (NCASE 8) /
+  `test_knop_ray.py` T45. GAM=0 collapses the coupling (S'=SR) and
+  ETA=S0*CHI node-by-node makes the source constant at every ray
+  point. Measured on the committed field: max rel err vs the
+  closed form 4.7e-8 both marches (ES16.8 print-precision floor),
+  |SR-S0|=7e-11, NPASS=2.
 
 **KN003** pure absorption `[ ]`
 - property: exponential attenuation with no emissivity
