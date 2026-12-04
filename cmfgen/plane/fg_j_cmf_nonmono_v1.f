@@ -8468,6 +8468,29 @@ C
 	RETURN
 	END
 !
+! GET_FG_SWEEP_CLAMPS (Dec-2026): read-back of the sweep-side clamp
+! and dropped-slot censuses for the SOLVE_FOR_POPS maturity gate
+! (KN_GATE_CLAMPS). The _SWEEP counters accumulate inside
+! FG_J_CMF_NONMONO_V1 across an iteration's frequency calls and are
+! only reset at the next INIT, so at gate time they still carry the
+! just-finished sweep's totals; FG_NOSLOT_CNT covers compression
+! cells that lost their matched slot on the last sweep. A clamped
+! point is by construction not the discrete equation's answer, so a
+! nonzero census marks a provably-dirty field. Diagnostic only;
+! exports solver state unchanged. edited by Sean Brennan
+!
+	SUBROUTINE GET_FG_SWEEP_CLAMPS(NNEG,NNANJ,NOSLOT)
+	USE FG_J_CMF_NONMONO_MOD_V1, ONLY:
+	1     N_NEG_INT_SWEEP,N_NAN_JNU_SWEEP,FG_NOSLOT_CNT
+	IMPLICIT NONE
+	INTEGER NNEG,NNANJ
+	INTEGER*8 NOSLOT
+	NNEG=N_NEG_INT_SWEEP
+	NNANJ=N_NAN_JNU_SWEEP
+	NOSLOT=FG_NOSLOT_CNT
+	RETURN
+	END
+!
 ! GET_FG_GS_CLS: read-back of the argmax-jitter classification for
 ! the SOLVE_FOR_POPS settle-tolerance gate (GS_SETTLE_TOL).
 !
