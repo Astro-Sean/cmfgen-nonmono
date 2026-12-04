@@ -18,6 +18,9 @@ program drv_lam_handoff
   logical lam_ok,all_met
   integer npass
   character(len=160) fails
+  real(kind=ldp) low
+  integer nflat
+  logical stall
 !
 ! ---- LAM_FIELD_GATE(has_lagged, held, freeze, raw_immature,
 !                     n_mature, rel_stable) -------------------------
@@ -211,6 +214,71 @@ program drv_lam_handoff
     -1,.false.,.false.,0,lam_ok,all_met,npass,fails)
   write(*,'(A,L1,A,A)') 'P3_clean_exit=',all_met, &
     ' fails=',trim(fails)
+!
+! ---- LAM_STALL_STEP(maxch,val_exit,n_stall -> low,nflat,stall) -----
+! 04-Dec-2026 [LAM_STALL_N]: the warmup-stall tracker. LOW is the
+! running demand low water, N_FLAT the calls since the last new low,
+! STALL the per-call verdict (flat count earned AND low water still
+! above the exit gate).
+!
+! Contracting run: every call sets a new low -- the flat count stays
+! 0 and the verdict never fires.
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,10
+    call lam_stall_step(300.0_LDP-10.0_LDP*i,5.0_LDP,4,low,nflat,stall)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_contract=',nflat,' stall=',stall
+!
+! Floored plateau: demand pinned above the gate earns the verdict
+! exactly at n_stall flat calls, not before. (The first call sets
+! the low water, so N calls leave N_FLAT=N-1.)
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,3
+    call lam_stall_step(300.0_LDP,5.0_LDP,4,low,nflat,stall)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_flat3=',nflat,' stall=',stall
+  call lam_stall_step(300.0_LDP,5.0_LDP,4,low,nflat,stall)
+  write(*,'(A,I0,A,L1)') 'T_flat4=',nflat,' stall=',stall
+  call lam_stall_step(300.0_LDP,5.0_LDP,4,low,nflat,stall)
+  write(*,'(A,I0,A,L1)') 'T_flat5=',nflat,' stall=',stall
+!
+! Below-gate floor: flat demand parked under the exit gate is not a
+! stall -- the stable count can still earn the handoff.
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,8
+    call lam_stall_step(2.0_LDP,5.0_LDP,4,low,nflat,stall)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_floor_low=',nflat,' stall=',stall
+!
+! A new low clears the verdict; the flat count must re-earn.
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,4
+    call lam_stall_step(300.0_LDP,5.0_LDP,4,low,nflat,stall)
+  end do
+  call lam_stall_step(250.0_LDP,5.0_LDP,4,low,nflat,stall)
+  write(*,'(A,I0,A,L1)') 'T_newlow=',nflat,' stall=',stall
+!
+! n_stall=0 leaves the tracker disarmed (the stock path is
+! bit-identical -- the routine is never even called).
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,8
+    call lam_stall_step(300.0_LDP,5.0_LDP,0,low,nflat,stall)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_disarmed=',nflat,' stall=',stall
+!
+! V8M15i shape: descend, then a flat spell (oscillation above the
+! low) earns the verdict; one shallow new low clears it. This is
+! the bounded-grind signature the key exists to name.
+  low=huge(1.0_LDP); nflat=0; stall=.false.
+  do i=1,10
+    call lam_stall_step(900.0_LDP-20.0_LDP*i,5.0_LDP,4,low,nflat,stall)
+  end do
+  do i=1,4
+    call lam_stall_step(700.0_LDP+20.0_LDP*i,5.0_LDP,4,low,nflat,stall)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_limitcycle=',nflat,' stall=',stall
+  call lam_stall_step(650.0_LDP,5.0_LDP,4,low,nflat,stall)
+  write(*,'(A,I0,A,L1)') 'T_cyclelow=',nflat,' stall=',stall
 !
   write(*,'(A)') 'DONE'
 end program drv_lam_handoff
