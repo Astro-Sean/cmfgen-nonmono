@@ -76,8 +76,32 @@
       remove the stale staged checkpoint before copying the converged
       handoff, so only the 4.04d epoch resumes the replay state.
       Executable is the live cmfgen_dev.exe md5 2dae32ad9903 built
-      from the committed tree. Owed: monitor the early iterations of
-      13950498 for finite residuals and contraction.
+      from the committed tree. VERDICT 04-Dec-2026, REPAIR REJECTED
+      for production in current form: production solver 13950498
+      resumed cleanly (finite residuals everywhere, zero non-finite
+      rows, zero catastrophic JFNK admissions; the NaN root-cause
+      repair itself works) but every full BA step detonated: raw
+      demands 1e13-1e18 percent oscillating in sign in near-empty
+      He I singlet rows at depths 1-3, SE residual 7e7 to 1e11+,
+      controller cycling lambda-recovery/full-step-detonation.
+      User approved cancel and investigate; chain cancelled,
+      evidence archived in cmfgen_validation/
+      E07_4p04_nanfix_diverged_13950498. DECISIVE COUNTERFACTUAL:
+      job 13961122, pre-repair executable (git 9fea8e76) from the
+      SAME it475 checkpoint with identical VADAT: consecutive full
+      steps contract smoothly at 0.33-0.44 percent, SE residual
+      flat at 7.5e7, zero He I boundary rows in the census. Same
+      checkpoint, same controls, only the executable differs, so
+      the divergence is caused by the repaired rate/linearization
+      algebra, not the state. Prime suspects: ZNET_SIM unit
+      semantics (rate vs dimensionless bracket) reaching ungated
+      consumers that still multiply by ETAL_MAT (EINA line-power
+      and STEQ_T terms in both line passes), and the restructured
+      VB_2/VC_2 derivative mapping. The original full steps never
+      exceeded 0.39 percent in the archived run; the boundary He I
+      stiffness never appeared there at any iteration. Next phase
+      needs a user check-in: audit every ZNET_SIM consumer for
+      unit consistency before any resubmission.
 
 - [~] WP-C compressing-branch census instrumentation
       (03-Dec-2026; serves the SOB + USE_LAM_ES=F moment-route cell).
