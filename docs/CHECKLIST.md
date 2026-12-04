@@ -1,5 +1,24 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] Warmup-stall verdict for the spectral series (04-Dec-2026).
+      Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
+      Question: SN_B_E07_V8M15i 10d ground 2400+ its in RD_LAMBDA
+      warmup at ~300% demand (limit cycle 2.2-2.9 dex, N3
+      requeue, ~45 h wall) because every warmup escape is off on
+      the deck -- LAM_EXIT=5/N_STABLE=5 unreachable, BA_PROBE_LAM=0,
+      NUM_LAM-only path absent in RD_LAMBDA. An attractor floored
+      above the handoff gate currently means unbounded silent
+      grind. Fix (bounded, flag-gated, no physics change): a
+      warmup stall verdict [LAM_STALL_N] that counts calls since
+      the last new MAXCH_CTRL low, declares LAM_STALL once the low
+      water sits above VAL_EXIT_LAM for N flat calls, prints the
+      verdict in OUTGEN, and optionally [LAM_STALL_STOP] truncates
+      the budget so the existing exhausted-write path ends the run
+      with the plateau state + visible verdict. Exit: detector
+      fires on the V8M15i trajectory shape and stays silent on a
+      contracting one (unit pins); stock path bitwise unchanged;
+      the series retry becomes a bounded attempt.
+
 - [~] SN_A_s12_H10_Ni10_E07 5-30d resubmit, cold start at 5d
       (04-Dec-2026). Serves the erc publication grid (production
       spectrum series) and doubles as a live exercise of the new
@@ -128,10 +147,22 @@
       stock-altering leg), and the owed converged-state WP1 A/B.
       Unit batteries: lam_handoff 68/68 (3 new source pins on
       the merged metric), iter_conv_gate 21/21, conv_exit 53/53,
-      iter_output green; gs_drift_diag, knop_lagged_field,
-      fg_sw_sym, knop_ray failures are pre-existing stale pins
-      and fixture-archive link errors at HEAD, verified absent
-      of the edited regions.
+      iter_output green. Full suite 109/124; all 15 failures
+      verified environmental and present at HEAD -- stale pins
+      (gs_drift_diag, knop_lagged_field, ng_shadow), missing
+      run fixtures (auto_ion, sobew_angular_floor, rv_sniin),
+      stale fixture-archive link errors (fg_sw_sym, knop_ray,
+      knop_mode1, knop_lagged_map, knop_oneway, knop_operator),
+      and the documented jfnk_solver stag_graded preconditioner
+      failure; none touch the edited files or their call paths.
+      Calibration data for the owed residual-certificate key
+      (from the m15 2.82d VAL_sob converged write): BA_SE_RES
+      1.3E11 absolute at exit -- a gate leg needs relative
+      normalisation, not this channel; LUM_RATIO_OI 1.452
+      (drift 3E-5), structurally offset under FIX_T + shock
+      deposition, so a hard luminosity leg would be wrong for
+      this model class; exempted demand released 4.6E-2 pct
+      (margin -1.34 dex), exit demand 4.9E-2 pct vs EPS=1.
 
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
