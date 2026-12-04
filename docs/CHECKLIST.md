@@ -1,5 +1,53 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] Devil's-advocate resolution on the SOB path (04-Dec-2026).
+      Serves SOB + formal-J + fixed-T + DIAG. Question: an external
+      adversarial review of DO_NONMONO_SOB charged that the
+      non-finite->manufactured fixups (04-Dec and 24-Nov guards),
+      the CHECK_LINE_OPAC opacity substitution, and the V<=0
+      invariant gap at RECOMPUTE_SIGMA_TRUE let a run read as
+      clean while physics is silently replaced. Evidence plan:
+      adjudicate each charge, instrument every
+      non-finite->finite conversion and every opacity reset with
+      always-on counters + throttled LUER reports (OUTGEN), and
+      extend the V<=0 stop from setup to every
+      RECOMPUTE_SIGMA_TRUE call. Exit: no silent manufactured
+      value can pass uncounted in OUTGEN; stock path bitwise
+      unchanged; sob unit batteries stay green. The two-gradient
+      (clamped-SIGMA continuum) charge is not re-opened here:
+      WP1 (27-29-Nov-2026) already ran the decisive A/B -- Knop
+      J vs clamped-V13 J on the same seed -- and the verdict is
+      recorded under the WP1 item below (real EUV J bias
+      ~15-20% mid-CSM, ~2-4% at line-flux level, plateau state).
+      Owed check: converged-state A/B (leg-2 was cancelled at
+      plateau); physics-fallback semantics for the ZNET_BL=1
+      fixup (no-field limit, not the labelled transparent limit)
+      deferred to a declared item below if census shows it fires
+      at populated depths.
+      FIX LANDED (04-Dec-2026): always-on census counters +
+      throttled LUER reports (first activation, then each
+      power-of-ten crossing) on every non-finite -> manufactured
+      conversion -- SOBJBAR_SIM (BL bracket, ZVBC, VB_2/VC_2,
+      JBAR), SUB_SOB_LINE_V3 (VB_SIM/VC_SIM overflow, SRAT),
+      SOB_RH_COUPLE (RH_NSLF, denormal-CHIL_MAT arm only), and
+      CHECK_LINE_OPAC (NFX_NEGOP, both branches). Comments
+      corrected: the ZNET_BL=1 substitute is the no-field limit
+      (JBAR=0, depopulation-biased), not the labelled transparent
+      limit. V<0 at refresh now STOPs under the nonmono flags in
+      RECOMPUTE_SIGMA_TRUE (untested infall branch closed); V=0
+      stays on the existing N_UNDEF/ALLOW_SIGMA_UNDEF gate.
+      Stock-path arithmetic untouched (counters only); suite back
+      at the documented baseline after the V<=0-vs-V<0 refinement
+      (test_velocity_profiles 103/103, sigma_true 16/16,
+      sub_sob_line 25/25, tau_floor 19/19, sob_rh 16/16,
+      conv_exit 53/53, iter_conv_gate 18/18, lam_handoff 66/66).
+      Accepted as adjudicated caveats, no code: the
+      reduced-problem structure of a 'converged' write (FIX_T,
+      floor-masked and released-saturated demand -- all already
+      reported by CONV_EXIT_WHY), the sob_rh_couple V<=0
+      pair-drop (documented, opt-in), and the ES-ALI/LAM
+      heuristics (counted).
+
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
       do the seven depth-14 residual NaNs first arise? Trace the
