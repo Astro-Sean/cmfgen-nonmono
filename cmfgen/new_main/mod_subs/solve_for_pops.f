@@ -546,6 +546,8 @@
 ! cannot trigger a premature live update.
 !
 	INTEGER, SAVE :: N_MATURE=0
+! Previous call's raw MAXCH for the demand-contraction row below.
+	REAL(KIND=LDP), SAVE :: DEM_PREV=-1.0_LDP
 	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY,
 	1         GET_FG_SWEEP_CLAMPS
 	EXTERNAL GET_MOM_GS_CLS,GET_FG_GS_CLS
@@ -3797,9 +3799,25 @@
 ! damped probe would otherwise latch LAM_STABLE_PROVEN and open the
 ! one-time handoff against a still-churning lagged field).
 !
+! edited 04-Dec-2026: under DO_NONMONO_KNOP the stability count
+! must read raw MAXCH, not MAXCH_CTRL. Under KNOP MAXCH_CTRL is the
+! applied (post-clamp) step -- a trust-capped or heavily damped
+! call can read quiet while the linearization still demands the
+! clamped-sentinel correction, so earning stability on the applied
+! metric certifies damped quiet, not contraction. The converged
+! exit itself gates on raw MAXCH for exactly this reason (the
+! 9999-split comment below). MERGE picks MAXCH only on the KNOP
+! route; under SOB MAXCH_CTRL=MAXCH, so this is bit-identical on
+! the production route. Consequence on KNOP: a row that keeps
+! demanding a clamped correction can no longer earn the handoff --
+! the honest state for a non-contracting map is staying in
+! LAMBDA+probes, not releasing full steps.
+!
 	  CALL LAM_STABLE_STEP(FORCE_LAMBDA,LUM_BLOCKED,GS_FREEZE,
-	1    LAM_FIELD_NOT_READY,MAXCH_CTRL,VAL_EXIT_LAM,N_STABLE_LAM,
-	2    BA_RDLAM_ACCEPT,CNT_STABLE_LAM,LAM_STABLE_PROVEN)
+	1    LAM_FIELD_NOT_READY,
+	2    MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM,
+	3    N_STABLE_LAM,
+	4    BA_RDLAM_ACCEPT,CNT_STABLE_LAM,LAM_STABLE_PROVEN)
 !
 ! edited 11-Oct-2026: [BA_PROBE_LAM]-cadence bounded probe
 ! inside the RD_LAMBDA phase. The stable-exit gate above has no
@@ -4461,7 +4479,7 @@
 	    WRITE(LUER,'(A)')'   conv exit      = live evaluation of the'//
 	1    ' CMFGEN_SUB converged-exit test on the total system;'//
 	2    ' [MET] the exit would fire on this call, [HOLD] lists'//
-	3    ' the gates still failing; N% = share of the 9 exit'//
+	3    ' the gates still failing; N% = share of the 10 exit'//
 	4    ' gates passing, worst margin = worst numeric channel'//
 	5    ' vs its gate in dex'
 	    WRITE(LUER,'(A)')'   se / se2       = max SE residual;'//
@@ -4531,6 +4549,20 @@
 !
 	  CALL ILF_METRIC_ROW(LUER,'pops',ILF_ES_TRIM(MAXCH),
 	1    ILF_ES_TRIM(MAXCH_APP),POP_ST,'demand / applied correction')
+!
+! edited 04-Dec-2026: contraction-rate telemetry. The exit gate
+! sees demand magnitude only; rho = MAXCH(this)/MAXCH(prev call)
+! is the measured per-call contraction of the population map. A
+! plateaued or limit-cycling run reads rho ~ 1; a converging one
+! reads rho < 1. Magnitude and rate answer different questions --
+! this is the instrument the convergence claims were missing.
+!
+	  IF(DEM_PREV .GT. 0.0_LDP)THEN
+	    CALL ILF_METRIC_ROW(LUER,'demand rho',
+	1    ILF_ES_TRIM(MAXCH/DEM_PREV),'-','[INFO]',
+	2    'MAXCH this/prev call; contracting when <1')
+	  END IF
+	  DEM_PREV=MAXCH
 	  IF(NG_DEM_PRE .GE. 0.0_LDP)THEN
 	    CALL ILF_METRIC_ROW(LUER,'ng rebound',ILF_ES_TRIM(NG_DEM_PRE),
 	1    ILF_ES_TRIM(MAXCH),'[INFO]',
