@@ -1393,6 +1393,29 @@ def main():
         p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
     )
 
+    # The same auto-set arms on the KNOP route (the Item-2 machinery
+    # was built for the KNOP stall); an absent key resolves the same
+    # way there.
+    d = write_vadat(
+        WORKDIR / "vadat_popmask_knop",
+        {
+            "DO_NONMONO_SOB": "F",
+            "DO_NONMONO_KNOP": "T",
+            "GLOBAL_LINE": "BLANK",
+            "DO_JFNK": "F",
+        },
+    )
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "KNOP absent-key: POP_MASK_FLOOR follows BA_DEM_PFLOOR",
+        "RESULT_OK" in p.stdout
+        and "Trace auto-set: POP_MASK_FLOOR=" in p.stdout
+        and abs(float(v.get("POP_MASK_FLOOR", "nan").replace("D", "E")) - 1e-30)
+        < 1e-40,
+        p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
+    )
+
     # NG_SHADOW_DIAG: module-initialized F, no auto-set, so an
     # absent key stays off; explicit T opts in.
     d = write_vadat(WORKDIR / "vadat_ng_shadow_def", {})
