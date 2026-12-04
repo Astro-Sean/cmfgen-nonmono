@@ -13,6 +13,7 @@ the printed census fields: exit class (NXIT), residual, store
 writes, matching census (NMATCH/NMAX), and store finiteness.
 """
 
+import math
 import re
 import sys
 from pathlib import Path
@@ -56,12 +57,28 @@ HELPERS = [
     "new_main/mod_subs/iter_log_fmt_mod.f90",
     "plane/fg_j_cmf_nonmono_v1.f",
     "plane/mom_j_cmf_nonmono_v1.f",
+    # KN001 (T46): stock V13 arm of the monotonic-limit A/B, plus its
+    # angular-quadrature helpers.
+    "plane/fg_j_cmf_v13.f",
+    "subs/genangqw_v2.f",
+    "subs/nordangqw_v2.f",
+    "subs/jweight_v2.f",
+    "subs/hweight_v2.f",
+    "subs/kweight_v2.f",
+    "subs/nweight_v2.f",
+    "subs/tuvghd_rh.f",
+    "unix/tune.f",
+    "subs/set_acc_dmu.f",
+    "tools/chk_little_endian.f",
+    "tools/get_lu.f",
 ]
 
 
 def build():
     return compile_and_link_prod(
-        "knray", [SRC / h for h in HELPERS] + [F90DIR / "stub_vadat.f", F90DIR / "drv_knop_ray.f90"]
+        "knray",
+        [SRC / h for h in HELPERS]
+        + [F90DIR / "stub_vadat_v13.f", F90DIR / "drv_knop_ray.f90"],
     )
 
 
@@ -1762,6 +1779,105 @@ def main():
         and d.get("RF_NCCAP", 0) == 2,
         f"NCCAP={d.get('RF_NCCAP')} "
         f"vc={[store.get(('vc', i)) for i in (1, 2, 3)]}",
+    )
+
+    # -- T45 (KN002, verification plan): the constant-source slab is
+    #    the one manufactured problem whose answer is known a priori.
+    #    'slab' runs GAM=0 everywhere so the coupling vanishes and
+    #    S'=SR, and sets ETA=S0*CHI node-by-node so the modified
+    #    source is the constant S0 at every ray point (log-ETA then
+    #    differs from log-CHI by a constant, which the monotone-cubic
+    #    interpolation preserves). The parabolic exponential-
+    #    integrator march is exact for constant S (A0+A1+A2=1, the
+    #    dS terms vanish), so the committed field must equal
+    #      I_M(i) = S0*(1-exp(-tau_M(i))),  tau_M(i)=sum_{j<i} DTAU(j)
+    #      I_P(i) = I_core*exp(-tau_P(i)) + S0*(1-exp(-tau_P(i))),
+    #               tau_P(i)=sum_{j>=i} DTAU(j)
+    #    with tau accumulated from the dumped DTAU column. The ES16.8
+    #    print precision sets the resolved floor near 1e-7; the plan's
+    #    assertion band is 1e-6.
+    r = run(bin_, "slab", cwd=WORKDIR, check=False)
+    d, _ = parse(r.stdout)
+    db = _db(r.stdout)
+    S0 = 1.5e-3
+    err_m = err_p = dev_sr = 9.9e9
+    if "RESULT_OK" in d and "__err__" not in db and "DBR" in db:
+        rows = db["DBR"]
+        ni = max(i for i, _ in rows)
+        ncf = max(l for _, l in rows)
+        err_m = err_p = dev_sr = 0.0
+        for l in range(1, ncf + 1):
+            tm = 0.0
+            for i in range(1, ni + 1):
+                rw = rows[(i, l)]
+                dev_sr = max(dev_sr, abs(rw[10] - S0))
+                pred = 0.0 if i == 1 else S0 * (1.0 - math.exp(-tm))
+                err_m = max(err_m, abs(rw[8] - pred) / max(pred, 1e-30))
+                if i < ni:
+                    tm += rw[3]
+            icore = rows[(ni, l)][9]
+            tp = 0.0
+            for i in range(ni, 0, -1):
+                rw = rows[(i, l)]
+                pred = icore * math.exp(-tp) + S0 * (1.0 - math.exp(-tp))
+                err_p = max(err_p, abs(rw[9] - pred) / max(pred, 1e-30))
+                if i > 1:
+                    tp += rw[3]
+    rep.check(
+        "T45 KN002 constant-source slab: committed field equals the "
+        "analytic exponential attenuation",
+        "RESULT_OK" in d
+        and err_m < 1.0e-6
+        and err_p < 1.0e-6
+        and dev_sr < 1.0e-9,
+        f"err_M={err_m:.3e} err_P={err_p:.3e} "
+        f"|SR-S0|={dev_sr:.3e} NPASS={d.get('NPASS')}",
+    )
+
+    # -- T46 (KN001, verification plan): monotonic-limit A/B of the
+    #    non-monotonic solver against stock FG_J_CMF_V13. 'kn001'
+    #    drives drv_fg13's manufactured atmosphere (monotonic V) with
+    #    identical model arrays through both solvers back-to-back per
+    #    frequency and prints JNU, FEDD and IPLUS_P per arm. With
+    #    SIGMA>-1 everywhere the expansion branch is the only donor
+    #    path, so the nonmono discrete equations should collapse to
+    #    the stock ones. The plan's tolerance is 1e-10; measured
+    #    agreement is bitwise at the ES16.8 print precision.
+    def _kn1(text, tag):
+        out = {}
+        for ln in text.splitlines():
+            t = ln.split()
+            if t and t[0] == tag:
+                out[int(t[1])] = [float(x) for x in _F.findall(ln)]
+        return out
+
+    r = run(bin_, "kn001", cwd=WORKDIR, check=False)
+    d_j = d_f = d_i = 9.9e9
+    if "RESULT_OK" in r.stdout:
+        for va, na in (("KN1V", "KN1N"), ("KN1FV", "KN1FN"),
+                       ("KN1IV", "KN1IN")):
+            a, b = _kn1(r.stdout, va), _kn1(r.stdout, na)
+            if not a or a.keys() != b.keys():
+                continue
+            dd = max(
+                abs(x - y) / max(abs(y), 1e-30)
+                for l in a
+                for x, y in zip(a[l], b[l])
+            )
+            if va == "KN1V":
+                d_j = dd
+            elif va == "KN1FV":
+                d_f = dd
+            else:
+                d_i = dd
+    rep.check(
+        "T46 KN001 monotonic limit: nonmono solver reduces to stock "
+        "FG_J_CMF_V13",
+        "RESULT_OK" in r.stdout
+        and d_j < 1.0e-10
+        and d_f < 1.0e-10
+        and d_i < 1.0e-10,
+        f"JNU diff={d_j:.3e} FEDD diff={d_f:.3e} IPLUS diff={d_i:.3e}",
     )
 
     rep.summary()
