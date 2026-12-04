@@ -1352,6 +1352,47 @@ def main():
         p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
     )
 
+    # POP_MASK_FLOOR absent key under SOB: the 05-Dec-2026 auto-set
+    # resolves it to the demand floor BA_DEM_PFLOOR (the template
+    # carries no POP_MASK_* keys and BA_DEM_PFLOOR=1.0D-30).
+    d = write_vadat(WORKDIR / "vadat_popmask_def", {})
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "SOB absent-key: POP_MASK_FLOOR follows BA_DEM_PFLOOR",
+        "RESULT_OK" in p.stdout
+        and "Trace auto-set: POP_MASK_FLOOR=" in p.stdout
+        and abs(float(v.get("POP_MASK_FLOOR", "nan").replace("D", "E")) - 1e-30)
+        < 1e-40
+        and abs(float(v.get("BA_DEM_PFLOOR", "nan").replace("D", "E")) - 1e-30)
+        < 1e-40,
+        p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
+    )
+
+    # Explicit POP_MASK_FLOOR=0 is respected (the mask stays off).
+    d = write_vadat(WORKDIR / "vadat_popmask_off", {"POP_MASK_FLOOR": "0.0D0"})
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "SOB explicit POP_MASK_FLOOR=0 respected",
+        "RESULT_OK" in p.stdout
+        and abs(float(v.get("POP_MASK_FLOOR", "nan").replace("D", "E"))) < 1e-40
+        and "Trace auto-set: POP_MASK_FLOOR" not in p.stdout,
+        p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
+    )
+
+    # An explicit BA_DEM_PFLOOR moves the auto-set floor with it.
+    d = write_vadat(WORKDIR / "vadat_popmask_follow", {"BA_DEM_PFLOOR": "1.0D-40"})
+    p = run_vadat(exe, d)
+    v = parse(p.stdout)
+    rep.check(
+        "SOB absent-key: POP_MASK_FLOOR follows explicit BA_DEM_PFLOOR",
+        "RESULT_OK" in p.stdout
+        and abs(float(v.get("POP_MASK_FLOOR", "nan").replace("D", "E")) - 1e-40)
+        < 1e-50,
+        p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
+    )
+
     # NG_SHADOW_DIAG: module-initialized F, no auto-set, so an
     # absent key stays off; explicit T opts in.
     d = write_vadat(WORKDIR / "vadat_ng_shadow_def", {})
