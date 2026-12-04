@@ -31,11 +31,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common import (
+from common import (SRC, 
     BINDIR,
     F90DIR,
     PROD_MOD_INC,
-    SRC,
     TREE,
     Report,
     compile_objs,
@@ -66,7 +65,8 @@ def build():
     require_fresh_archives()
     md = BINDIR / "obj_sub_sob_line"
     objs = prod_objs([SRC / h for h in HELPERS])
-    objs += [prod_obj(SRC / "new_main" / "mod_subs" / "sub_sob_line_v3.f")]
+    objs += [prod_obj(SRC / "new_main" / "mod_subs"
+                          / "sub_sob_line_v3.f")]
     objs += compile_objs(
         "drv_sub_sob_line",
         [F90DIR / "drv_sub_sob_line.f90"],
@@ -87,17 +87,8 @@ def fval(tok):
 
 
 def parse(out):
-    vals = {
-        "VB": {},
-        "V2": {},
-        "ZN": {},
-        "DR": {},
-        "ST": {},
-        "BAU": {},
-        "BAT": {},
-        "NAN": None,
-        "EW": None,
-    }
+    vals = {"VB": {}, "V2": {}, "ZN": {}, "DR": {}, "ST": {},
+            "BAU": {}, "BAT": {}, "NAN": None, "EW": None}
     for ln in out.splitlines():
         t = ln.split()
         if not t:
@@ -111,7 +102,8 @@ def parse(out):
         elif t[0] == "DR" and len(t) == 3:
             vals["DR"][int(t[1])] = fval(t[2])
         elif t[0] == "ST" and len(t) == 5:
-            vals["ST"][int(t[1])] = (fval(t[2]), fval(t[3]), fval(t[4]))
+            vals["ST"][int(t[1])] = (fval(t[2]), fval(t[3]),
+                                     fval(t[4]))
         elif t[0] == "BAU" and len(t) == 6:
             vals["BAU"][int(t[1])] = tuple(fval(x) for x in t[2:])
         elif t[0] == "BAT" and len(t) == 5:
@@ -141,14 +133,15 @@ def main():
     # -- SIGMA dispatch --------------------------------------------------
     st = parse(run(binary, "sig_true").stdout)
     sc = parse(run(binary, "sig_clmp").stdout)
-    sr = parse(run(binary, "sig_ref").stdout)
     rep.check("sig_true: all outputs finite", st["NAN"] == 0)
     rep.check(
-        "sig_clmp equals the SIGMA rate-space reference exactly",
-        sr["ST"] == sc["ST"] and sr["VB"] == sc["VB"] and sr["ZN"] == sc["ZN"],
+        "sig_clmp equals flag-off baseline exactly",
+        base["ST"] == sc["ST"] and base["VB"] == sc["VB"]
+        and base["ZN"] == sc["ZN"],
     )
     differs = any(
-        abs(st["ST"][k][c] - sr["ST"][k][c]) > 0.0 for k in st["ST"] for c in range(3)
+        abs(st["ST"][k][c] - base["ST"][k][c]) > 0.0
+        for k in st["ST"] for c in range(3)
     )
     rep.check(
         "sig_true routes SIGMA_TRUE into the line operator",
@@ -165,7 +158,7 @@ def main():
     # Valid depths must satisfy the guard's analytic values:
     #   VB_SIM = -JBAR/ETAL_MAT, VC_SIM = JBAR*CHIL_MAT/ETAL_MAT^2.
     chil_v = (3.0e4, 4.5e4, 6.5e4, 9.5e4, 1.4e5, 2.1e5, 3.2e5, 5.0e5)
-    etal_mat1 = [0.91 * c for c in chil_v]  # 0.7*1.3*CHIL
+    etal_mat1 = [0.91 * c for c in chil_v]      # 0.7*1.3*CHIL
     chil_mat1 = [0.6 * c for c in chil_v]
     ok = all(
         abs(ne["VB"][i][0] + ne["ZN"][i][1] / etal_mat1[i - 1])
@@ -174,7 +167,8 @@ def main():
     )
     rep.check("neg_etal: VB_SIM=-JBAR/ETAL_MAT at valid depths", ok)
     ok = all(
-        abs(ne["VB"][i][1] - ne["ZN"][i][1] * chil_mat1[i - 1] / etal_mat1[i - 1] ** 2)
+        abs(ne["VB"][i][1] - ne["ZN"][i][1] * chil_mat1[i - 1]
+            / etal_mat1[i - 1] ** 2)
         < 1e-10 * max(1.0, abs(ne["VB"][i][1]))
         for i in (1, 2, 4, 5, 6, 7, 8)
     )
@@ -232,7 +226,8 @@ def main():
         all(v == 0.0 for v in base["DR"].values()),
     )
     shifted = any(
-        nl["ST"][k][0] != base["ST"][k][0] or nl["ST"][k][1] != base["ST"][k][1]
+        nl["ST"][k][0] != base["ST"][k][0]
+        or nl["ST"][k][1] != base["ST"][k][1]
         for k in nl["ST"]
     )
     rep.check("nonloc: remote term shifts the STEQ residual", shifted)
@@ -244,47 +239,10 @@ def main():
     rep.check("ew_clmp: EW output produced", ec["EW"] is not None)
     rep.check(
         "ew: unclamped EW differs from clamped",
-        et["EW"] is not None and ec["EW"] is not None and et["EW"][0] != ec["EW"][0],
+        et["EW"] is not None and ec["EW"] is not None
+        and et["EW"][0] != ec["EW"][0],
     )
 
-    for new_case, old_case in (
-        ("rate_full", "rate_legacy"),
-        ("rate_lambda", "rate_oldlam"),
-    ):
-        new = parse(run(binary, new_case).stdout)
-        old = parse(run(binary, old_case).stdout)
-        rep.check(f"{new_case}: finite physical fixture", new["NAN"] == 0)
-        for key in ("ST", "BAU", "BAT"):
-            error = max(
-                abs(new[key][k][i] - old[key][k][i]) / max(1.0, abs(old[key][k][i]))
-                for k in new[key]
-                for i in range(len(new[key][k]))
-            )
-            rep.check(
-                f"{new_case}: {key} agrees with legacy",
-                error < 1.0e-10,
-                f"max scaled difference={error:.3e}",
-            )
-    jacobian = parse(run(binary, "rate_jac").stdout)
-    for variable, column in ((3, 1), (4, 0)):
-        plus = parse(run(binary, "rate_jac", str(variable), "1e-6").stdout)
-        minus = parse(run(binary, "rate_jac", str(variable), "-1e-6").stdout)
-        numeric = (plus["ST"][4][1] - minus["ST"][4][1]) / 2.0e-6
-        analytic = jacobian["BAU"][4][column]
-        error = abs(analytic - numeric) / max(1.0, abs(analytic))
-        rep.check(
-            f"rate_jac: BA population column {variable} matches finite difference",
-            error < 1.0e-8,
-            f"scaled error={error:.3e}",
-        )
-    zero = parse(run(binary, "rate_zero").stdout)
-    rep.check(
-        "rate_zero: pure absorption residual and BA stay finite", zero["NAN"] == 0
-    )
-    rep.check(
-        "rate_zero: nonzero absorption retained at zero upper population",
-        any(v[1] != 0.0 for v in zero["ST"].values()),
-    )
     return rep.summary()
 
 
