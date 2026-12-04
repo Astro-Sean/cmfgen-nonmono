@@ -64,7 +64,6 @@
 ! Local variables.
 !
 	REAL(KIND=LDP) VB(ND)
-        REAL(KIND=LDP) SOB_SIGMA(ND),RATE_CHI,RATE_ETA
 	REAL(KIND=LDP) VC(ND)
 	REAL(KIND=LDP) T1,T2,T3,T4
 	REAL(KIND=LDP) SRAT
@@ -142,15 +141,13 @@ C V13 continuum solve is built on.  Consistency probe for the
 C sigma < -1 ex_maxch demand floor, not a physics option --
 C compressed-zone Sobolev optical depths come out too thick.
 C
-	  IF(DO_NONMONO_SOB)THEN
-            SOB_SIGMA=SIGMA_TRUE
-            IF(DO_SOB_CLAMPED_LINES)SOB_SIGMA=SIGMA
-	    CALL SOBJBAR_SIM_CORE(SOURCE,CHI,CHIL,ETAL,V,SOB_SIGMA,R,P,AQW,
+	  IF(DO_NONMONO_SOB .AND. .NOT. DO_SOB_CLAMPED_LINES)THEN
+	    CALL SOBJBAR_SIM(SOURCE,CHI,CHIL,ETAL,V,SIGMA_TRUE,R,P,AQW,
 	1                  JBAR,BETA,
 	1                  ZNET_SIM,VB_SIM,VC_SIM,VB_2,VC_2,BETAC_SIM,
 	1                  CHIL_MAT,ETAL_MAT,BB_COR,
 	1                  FL,DIF,DBB,IC,THK_CONT,
-	1                  NLF,NC,NP,ND,NUM_SIM_LINES,METHOD,L_TRUE)
+	1                  NLF,NC,NP,ND,NUM_SIM_LINES,METHOD)
 	  ELSE
 	    CALL SOBJBAR_SIM(SOURCE,CHI,CHIL,ETAL,V,SIGMA,R,P,AQW,
 	1                  JBAR,BETA,
@@ -258,7 +255,6 @@ C
 	      T1=FL_SIM(SIM_INDX)*EMLIN
 	      DO L=1,ND	  		  	!S.E. equation depth
 	        T2=ETAL_MAT(L,SIM_INDX)*BETAC_SIM(L,SIM_INDX)
-                IF(DO_NONMONO_SOB)T2=BETAC_SIM(L,SIM_INDX)
 	        T3=1.0E-06_LDP*RJ(L)
 	        DO K=BNDST(L),BNDEND(L)	 	!Variable depth.
 	          LS=BND_TO_FULL(K,L)
@@ -283,12 +279,7 @@ C
 C If we are doing a lambda iteration, we are assuming that JBAR is fixed.
 C Thus, dZ/dCHIL and dZ/dETAL is given by the following.
 C
-        IF(DO_NONMONO_SOB .AND. LAMBDA_ITERATION)THEN
-          VB_2=0.0_LDP
-          VC_2=0.0_LDP
-        END IF
-	IF(COMPUTE_BA .AND. LAMBDA_ITERATION .AND.
-     1      .NOT. DO_NONMONO_SOB)THEN
+	IF(COMPUTE_BA .AND. LAMBDA_ITERATION)THEN
 	  DO SIM_INDX=1,NUM_SIM_LINES
 	    DO I=1,ND
 C Guard against a transient non-physical iterate: ETAL_MAT is
@@ -343,12 +334,8 @@ C
               T3=1.0_LDP
 	  END IF
           DO K=1,ND
-            IF(DO_NONMONO_SOB)THEN
-              T2=ZNET_SIM(K,SIM_INDX)-DRC_SIM(K,SIM_INDX)
-            ELSE
 	    T2=ETAL_MAT(K,SIM_INDX)*ZNET_SIM(K,SIM_INDX)
 	1       -DRC_SIM(K,SIM_INDX)
-            END IF
 	    SE(ID)%STEQ(MNUP,K)=SE(ID)%STEQ(MNUP,K) - T2/T1
 	    SE(ID)%STEQ(MNL,K) =SE(ID)%STEQ(MNL,K) + T2/T1
 	    STEQ_T(K)=STEQ_T(K) - T2*T3
@@ -407,23 +394,6 @@ C derivative. Zero it as in the VB_SIM/VC_SIM guard above.
 	        U1=SIM_NUP(J);   U2=SE(ID)%LNK_TO_IV(U1)
 !
 	        IF(L2 .NE. 0 .AND. U2 .NE. 0)THEN
-                  IF(DO_NONMONO_SOB)THEN
-                    RATE_CHI=-CHIL_MAT(K,SIM_INDX)*VB_2(K)/
-     1                BB_COR(K,SIM_INDX)
-                    RATE_ETA=-CHIL_MAT(K,SIM_INDX)*VC_2(K)*
-     1                BB_COR(K,J)/BB_COR(K,SIM_INDX)
-                    IF(J .EQ. SIM_INDX)THEN
-                      RATE_CHI=RATE_CHI-JBAR(K)/BB_COR(K,SIM_INDX)
-                      RATE_ETA=RATE_ETA+1.0_LDP
-                    END IF
-                    IF(NEG_OPACITY(K))RATE_CHI=0.0_LDP
-                    dRATE_dUP=(STIM_FAC*RATE_CHI+EMIS_FAC*RATE_ETA)*
-     1                U_STAR_RATIO(K,J)/T4
-                    dRATE_dLOW=OPAC_FAC*RATE_CHI*L_STAR_RATIO(K,J)/T4
-                    dRATE_dT=(OPAC_FAC*POPS(L1,K)*dL_RAT_dT(K,J)*
-     1                RATE_CHI+POPS(U1,K)*dU_RAT_dT(K,J)*
-     2                (STIM_FAC*RATE_CHI+EMIS_FAC*RATE_ETA))/T4
-                  ELSE
 	          IF(J .EQ. SIM_INDX)THEN
 C Use the expanded form: RATE_FAC*ZNET/POPS(NUP) is algebraically
 C identical but evaluates to 0*Inf=NaN when POPS(NUP)=0.
@@ -451,7 +421,6 @@ C U_STAR_RATIO cannot produce 0*Inf.
 	1                 POPS(SIM_NUP(J),K)*dU_RAT_dT(K,J)*(
 	1                 EMIS_FAC*VC_2(K)*BB_COR(K,J)+STIM_FAC*VB_2(K)) )
 	          END IF
-                  END IF
 !
 	          SE(ID)%BA(MNUP,U2,L,K) = SE(ID)%BA(MNUP,U2,L,K)  - dRATE_dUP
 	          SE(ID)%BA(MNUP,L2,L,K) = SE(ID)%BA(MNUP,L2,L,K) - dRATE_dLOW
