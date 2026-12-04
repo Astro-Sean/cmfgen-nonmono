@@ -2843,6 +2843,17 @@
 	1     'Sweeps of maxchg history in the divergence test')
 	  KN_GATE_DIV_M=MAX(1,MIN(KN_GATE_DIV_M,8))
 !
+! KN_GATE_CLAMPS (default FALSE, diagnostic): fold the sweep-side
+! clamp and dropped-slot census into the SOLVE_FOR_POPS maturity
+! gate (GET_FG_SWEEP_CLAMPS). Any nonzero count marks the field
+! immature -- a clamped point is not the discrete equation's
+! answer, so a dirty field can never certify converged. Off keeps
+! the legacy gate bit-identical.
+!
+	  KN_GATE_CLAMPS=.FALSE.
+	  CALL RD_STORE_LOG(KN_GATE_CLAMPS,'KN_GATE_CLAMPS',
+	1     L_FALSE,'Maturity gate also vetoes sweep clamp counts?')
+!
 ! KN_RAY_STALL (default 0.98): same-direction residual ratio above
 ! which a pass counts toward the NSTALL early exit. Fires only on
 ! nearly flat passes so slowly contracting rays use more of
