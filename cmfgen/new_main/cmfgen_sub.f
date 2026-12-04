@@ -255,6 +255,16 @@
 	INTEGER BNDEND
 	INTEGER BND_TO_FULL
 !
+! edited 04-Dec-2026: census for CHECK_LINE_OPAC opacity resets.
+! A depth flagged NEG_OPACITY has its line opacity replaced by a
+! manufactured CHIL (1.0, or 1e-4*ESEC/PROF on the non-SOB
+! branch), which flips inverted populations to weak absorbers;
+! upstream-sanctioned policy, but the incidence must reach OUTGEN
+! rather than live only in the LST_ITERATION LU_NEG detail.
+!
+	INTEGER, SAVE :: NFX_NEGOP=0,NFX_NEGOP_REP=0
+	INTEGER NFX_NEGOP_CALL
+!
 ! Photoionization cross-section routines.
 !
 ! Collisional routines.
@@ -4187,10 +4197,12 @@
         IF(CHECK_LINE_OPAC .AND. SOBOLEV)THEN
 	  T1=3.0E-10_LDP/FL
 	  FIRST_NEG=.TRUE.
+	  NFX_NEGOP_CALL=0
 	  DO I=1,ND
 	    T2=CHIL(I)*T1*R(I)/V(I)		!Tau(Sobolev) for dlnV/dlnr=1
 	    IF(T2 .LT. -0.5_LDP)THEN
 	      NEG_OPACITY(I)=.TRUE.
+	      NFX_NEGOP_CALL=NFX_NEGOP_CALL+1
 	      IF(LST_ITERATION)THEN
 	        IF(FIRST_NEG)THEN
 	          J=ICHRLEN(TRANS_NAME_SIM(1))
@@ -4216,14 +4228,29 @@
 	    END DO
 	  END DO
 !
+! Throttled census (first activation, then each power of ten):
+! an inverted population reset to a weak absorber is a physics
+! substitution; its incidence belongs in OUTGEN.
+!
+	  NFX_NEGOP=NFX_NEGOP+NFX_NEGOP_CALL
+	  IF(NFX_NEGOP_CALL .GT. 0 .AND.
+	1     DBLE(NFX_NEGOP) .GE. 10.0_LDP**NFX_NEGOP_REP)THEN
+	    WRITE(LUER,'(A,I8,A,I10)')
+	1     ' CHECK_LINE_OPAC: negative-opacity resets this call=',
+	2     NFX_NEGOP_CALL,'  cumulative=',NFX_NEGOP
+	    NFX_NEGOP_REP=NFX_NEGOP_REP+1
+	  END IF
+!
 	ELSE IF(CHECK_LINE_OPAC)THEN
 	  FIRST_NEG=.TRUE.
+	  NFX_NEGOP_CALL=0
 	  DO I=1,ND
 	    IF( (CHIL(I)*PROF(NLF/2+1)+CHI(I))
 	1            .LT. 0.2_LDP*CHI(I) )THEN
 	      T2=CHIL(I)*PROF(NLF/2+1)+CHI(I)
 	      CHIL(I)=1.0E-04_LDP*ESEC(I)/PROF(NLF/2+1)
 	      NEG_OPACITY(I)=.TRUE.
+	      NFX_NEGOP_CALL=NFX_NEGOP_CALL+1
 	      IF(LST_ITERATION)THEN
 	        IF(FIRST_NEG)THEN
 	          J=ICHRLEN(TRANS_NAME_SIM(1))
@@ -4237,6 +4264,17 @@
 	      END IF
 	    END IF
 	  END DO
+!
+! Same throttled census as the SOBOLEV branch above.
+!
+	  NFX_NEGOP=NFX_NEGOP+NFX_NEGOP_CALL
+	  IF(NFX_NEGOP_CALL .GT. 0 .AND.
+	1     DBLE(NFX_NEGOP) .GE. 10.0_LDP**NFX_NEGOP_REP)THEN
+	    WRITE(LUER,'(A,I8,A,I10)')
+	1     ' CHECK_LINE_OPAC: negative-opacity resets this call=',
+	2     NFX_NEGOP_CALL,'  cumulative=',NFX_NEGOP
+	    NFX_NEGOP_REP=NFX_NEGOP_REP+1
+	  END IF
 	END IF
 !
 ! 
