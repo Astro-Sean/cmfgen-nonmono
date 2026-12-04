@@ -154,6 +154,8 @@
       IF(CNAME .EQ. 'sdab')  NCASE=94
       IF(CNAME .EQ. 'sdp')   NCASE=95
       IF(CNAME .EQ. 'qres')  NCASE=96
+      IF(CNAME .EQ. 'slab')  NCASE=8
+      IF(CNAME .EQ. 'kn001') NCASE=100
 !
 ! The A/B case drives the production in-sweep solver itself
 ! (FG_J_CMF_NONMONO_V1) and needs its own model-input setup, so it
@@ -215,6 +217,10 @@
       END IF
       IF(NCASE .EQ. 78)THEN
         CALL DRV_CERT()
+        GOTO 999
+      END IF
+      IF(NCASE .EQ. 100)THEN
+        CALL DRV_KN001()
         GOTO 999
       END IF
 !
@@ -418,6 +424,12 @@
           ELSE
             GAM(I,1)=GAMP*(0.5_LDP+0.1_LDP*I)
           END IF
+        ELSE IF(NCASE .EQ. 8)THEN
+! slab: zero velocity coupling everywhere -- S' collapses to SR and
+! each direction's field is the analytic exponential-attenuation
+! answer for a constant source, giving the refresh a known solution
+! to be checked against instead of only a fixed-point residual.
+          GAM(I,1)=0.0_LDP
         ELSE
           IF(I .GE. 3 .AND. I .LE. 5)THEN
             GAM(I,1)=-GAMP*(1.0_LDP+0.3_LDP*I)
@@ -472,6 +484,14 @@
       (1.0_LDP+0.02_LDP*L)*(RR(1)/RR(K)),4)
         END DO
       END DO
+!
+! slab: force ETA = S0*CHI node-by-node so the modified source is the
+! constant S0 at every ray point (log-ETA is then log-CHI plus a
+! constant, so the monotone-cubic interpolation preserves the ratio
+! exactly). The closed-form check is I = S0*(1-exp(-tau)).
+!
+      IF(NCASE .EQ. 8)KN_ETA_EXT=REAL(1.5E-3_LDP* &
+      DBLE(KN_CHI_EXT),4)
       DO L=1,NCFX
         DO K=1,NDX
           LGW(K)=LOG(MAX(DBLE(KN_CHI_EXT(K,L)),1.0E-300_LDP))
@@ -579,7 +599,7 @@
 ! 'rfa' also turns the refresh-level adaptive relaxation on so the
 ! pooled P90 estimate and the omega update run end to end.
 !
-      IF(NCASE .GE. 34)THEN
+      IF(NCASE .GE. 34 .OR. NCASE .EQ. 8)THEN
         KN_RAY_TOL=1.0E-14_LDP
         KN_RAY_MAXPASS=14
         KN_RAY_STALL=1.1_LDP
@@ -1191,7 +1211,7 @@
 ! read CHI_HAT/Q/SP/SR cell by cell, which the committed store alone
 ! cannot express.
 !
-      IF(NCASE .GE. 16)THEN
+      IF(NCASE .GE. 16 .OR. NCASE .EQ. 8)THEN
         KN_DBG_LS=1
         ALLOCATE(KR_DBG_CHIH(ND,NCFX),KR_DBG_Q(ND,NCFX), &
         KR_DBG_DCHR(ND,NCFX),KR_DBG_DTAU(ND,NCFX), &
@@ -1257,7 +1277,8 @@
         WRITE(*,'(A,I3,A,I3)')'CLS_R=',KN_CS_LS(1), &
       ' ',KN_CS_REA(1)
       END IF
-      IF(NCASE .GE. 16 .AND. ALLOCATED(KR_DBG_CHIH))THEN
+      IF((NCASE .GE. 16 .OR. NCASE .EQ. 8) .AND. &
+      ALLOCATED(KR_DBG_CHIH))THEN
         DO L=1,NCFX
           DO I=1,ND
             WRITE(*,'(A,I2,A,I2,A,11ES16.8)')'DBR ',I,' ',L,' ', &
@@ -3981,6 +4002,142 @@
       END SUBROUTINE DRV_P1T1S
 !
 ! ------------------------------------------------------------------
+! ----------------------------------------------------------------------
+! KN001 (verification plan): monotonic-limit A/B of the non-monotonic
+! solver against stock FG_J_CMF_V13 on one identical model. With
+! SIGMA > -1 everywhere (expansion only) the non-monotonic
+! formulation's expansion branch is the sole donor path and its
+! discrete equations should collapse to the stock ones. JNU, FEDD
+! and IPLUS_P are printed per frequency for the python comparison;
+! the atmosphere is the drv_fg13 manufactured model verbatim so the
+! V13 arm is exercised exactly as its own driver exercises it.
+! ----------------------------------------------------------------------
+      SUBROUTINE DRV_KN001()
+      USE SET_KIND_MODULE
+      USE FG_J_CMF_NONMONO_MOD_V1
+      INTEGER NDA,NCA,NPA,NCFA
+      PARAMETER (NDA=12,NCA=6,NPA=NDA+NCA,NCFA=6)
+      REAL(KIND=LDP) RA(NDA),VA(NDA),SGA(NDA),SGT(NDA),PA(NPA)
+      REAL(KIND=LDP) ETA_A(NDA),CHI_A(NDA),ESEC_A(NDA)
+      REAL(KIND=LDP) JNU_V(NDA),FEDD_V(NDA),IPLUS_V(NPA)
+      REAL(KIND=LDP) JNU_N(NDA),FEDD_N(NDA),IPLUS_N(NPA)
+      REAL(KIND=LDP) JQW_A(NDA,NPA),HQW_A(NDA,NPA),KQW_A(NDA,NPA)
+      REAL(KIND=LDP) NQW_A(NDA,NPA),HMID_A(NDA,NPA),NMID_A(NDA,NPA)
+      REAL(KIND=LDP) VDOP_A(NDA),FRQV(NCFA)
+      REAL(KIND=LDP) RP,DELMU,DBB_A,IC_A,DLOGA
+      REAL(KIND=LDP) REXT_A,VDOP_F,INBC_A,HBC_A
+      CHARACTER*6 METH_A
+      CHARACTER(LEN=8) SOPT_A
+      CHARACTER(LEN=12) IBND_A
+      LOGICAL THK_A,INIT_A,NEWF_A,MID_A
+      EXTERNAL JWEIGHT_V2,HWEIGHT_V2,KWEIGHT_V2,NWEIGHT_V2
+!
+      DO I=1,NDA
+        RA(I)=20.0_LDP-18.0_LDP*(I-1)/REAL(NDA-1,KIND=LDP)
+        VA(I)=2000.0_LDP-1800.0_LDP*(I-1)/REAL(NDA-1,KIND=LDP)
+        SGT(I)=-0.5_LDP
+        SGA(I)=-0.5_LDP
+        ETA_A(I)=1.0E-6_LDP
+        CHI_A(I)=1.0E-8_LDP
+        ESEC_A(I)=1.0E-10_LDP
+        VDOP_A(I)=30.0_LDP
+      END DO
+      IPLUS_V(:)=0.0_LDP
+      IPLUS_N(:)=0.0_LDP
+!
+      RP=RA(NDA)
+      PA(1)=0.0_LDP
+      DELMU=1.0_LDP/NCA
+      DO I=2,NCA
+        PA(I)=RP*SQRT(1.0_LDP-(DELMU*(NCA-I+1))**2)
+      END DO
+      DO I=NCA+1,NPA
+        PA(I)=RA(NDA-I+NCA+1)
+      END DO
+!
+      CALL NORDANGQW_V2(JQW_A,RA,PA,NCA,NDA,NPA,JWEIGHT_V2)
+      CALL NORDANGQW_V2(HQW_A,RA,PA,NCA,NDA,NPA,HWEIGHT_V2)
+      CALL NORDANGQW_V2(KQW_A,RA,PA,NCA,NDA,NPA,KWEIGHT_V2)
+      CALL NORDANGQW_V2(NQW_A,RA,PA,NCA,NDA,NPA,NWEIGHT_V2)
+      MID_A=.TRUE.
+      CALL GENANGQW_V2(HMID_A,RA,PA,NCA,NDA,NPA,HWEIGHT_V2,MID_A)
+      CALL GENANGQW_V2(NMID_A,RA,PA,NCA,NDA,NPA,NWEIGHT_V2,MID_A)
+!
+      FRQV(1)=6.0E15_LDP
+      DO L=2,NCFA
+        FRQV(L)=FRQV(L-1)*0.75_LDP
+      END DO
+      DLOGA=LOG(1.0_LDP/0.75_LDP)
+      IC_A=1.0_LDP
+      DBB_A=0.0_LDP
+      REXT_A=1.0_LDP
+      VDOP_F=0.5_LDP
+      METH_A='ZERO'
+      SOPT_A='INT'
+      IBND_A='DIFFUSION'
+      THK_A=.FALSE.
+      NEWF_A=.TRUE.
+!
+      CALL SET_FG_ORD_SWEEP(.TRUE.)
+      FG_FREQ_MATCH=.FALSE.
+      DO_KNOP_REFRESH=.FALSE.
+      FREEZE_I_NEXT=.FALSE.
+      FG_ORD_AITKEN=.FALSE.
+      FG_ORD_AA=.FALSE.
+      FG_ORD_P2DAMP=.FALSE.
+      FG_NI1_FULL=.FALSE.
+      KN_RAY_TOL=2.0E-3_LDP
+      KN_RAY_MAXPASS=60
+      KN_RAY_BULK_TOL=0.0_LDP
+      KN_RAY_OMEGA=1.0_LDP
+      KN_RAY_STALL=0.98_LDP
+      KN_RAY_HOTPASSES=0
+      KN_HOT_TOTAL_PASSES=0
+      KN_ADAPT_RELAX=.FALSE.
+      INEXT_RELAX=0.5_LDP
+      KN_RAY_PACK_MB=2048.0_LDP
+      NONMONO_INEXT_CAP=1.0E+20_LDP
+      FG_COMMIT_CONV=.TRUE.
+      FG_COMMIT_NC=0.05_LDP
+      FG_COMMIT_JUMP=50.0_LDP
+      FG_DIV_HEAL_CAP=1.0E+6_LDP
+      FG_BULK_CONTR=.FALSE.
+      FG_ADAPT_OMEGA_V2=.FALSE.
+      KN_DBG_LS=0
+!
+      DO L=1,NCFA
+        IF(L .LT. NCFA)THEN
+          CALL SET_FG_NU_NEXT(FRQV(L+1))
+        ELSE
+          CALL SET_FG_NU_NEXT(FRQV(NCFA)*0.75_LDP)
+        END IF
+        INIT_A=(L .EQ. 1)
+        JNU_V=1.0E-8_LDP
+        FEDD_V=1.0_LDP/3.0_LDP
+        CALL FG_J_CMF_V13(ETA_A,CHI_A,ESEC_A,VA,SGA,RA,PA, &
+      JNU_V,FEDD_V,JQW_A,HQW_A,KQW_A,NQW_A,HMID_A,NMID_A, &
+      INBC_A,HBC_A,IPLUS_V,FRQV(L),DLOGA, &
+      IBND_A,DBB_A,IC_A,VDOP_A,VDOP_F,REXT_A, &
+      METH_A,SOPT_A,THK_A,INIT_A,NEWF_A,NCA,NPA,NDA)
+        JNU_N=1.0E-8_LDP
+        FEDD_N=1.0_LDP/3.0_LDP
+        CALL FG_J_CMF_NONMONO_V1(ETA_A,CHI_A,ESEC_A,VA,SGA,RA,PA, &
+      JNU_N,FEDD_N,JQW_A,HQW_A,KQW_A,NQW_A,HMID_A,NMID_A, &
+      INBC_A,HBC_A,IPLUS_N,FRQV(L),DLOGA, &
+      IBND_A,DBB_A,IC_A,VDOP_A,VDOP_F,REXT_A, &
+      METH_A,SOPT_A,THK_A,INIT_A,NEWF_A,NCA,NPA,NDA,SGT,NCFA)
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1V ',L,JNU_V
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1N ',L,JNU_N
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1FV ',L,FEDD_V
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1FN ',L,FEDD_N
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1IV ',L,IPLUS_V
+        WRITE(*,'(A,I3,*(ES16.8))')'KN1IN ',L,IPLUS_N
+      END DO
+      WRITE(*,'(A)')'RESULT_OK'
+      RETURN
+      END SUBROUTINE DRV_KN001
+!
+! ----------------------------------------------------------------------
 ! DRV_P1T1R: refresh inner-operator experiment (Phase 2.10).
 ! The iterated state is the per-ray field FLD(NI,NCF), seeded from
 ! the lagged store by SEED_FLD and iterated in place by the ordered
@@ -4794,3 +4951,4 @@
       END SUBROUTINE GMRESG
 !
       END SUBROUTINE DRV_P1T1R
+!
