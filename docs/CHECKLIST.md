@@ -4546,3 +4546,60 @@ code-induced failures in the first sweep (link error plus tau-floor
 regression) were fixed by the post-hoc restructure and re-verified
 directly (tau_floor 19/19, sub_sob_line 25/25, sob_rh_couple 16/16,
 sobew_short_ray 41/41); the rest match the documented baseline.
+
+### 04-Dec-2026 -- 5.00-day counterfactual verdict (jobs 13966034 vs 13968617): seed-intrinsic failure, repair EXONERATED
+
+The production 5.00-day solver (repaired exe, job 13966034) exploded in
+7 LAMBDA_TFIX iterations: maxraw 1e7 -> 1e13 -> 2e30 -> 6e47 -> 1e55 ->
+1e65, SE residual 6.2e11 -> 2.1e48, abort on non-finite CMF intensity.
+Seed: verbatim donor chain from the converged 4.04-day output.
+
+Counterfactual (job 13968617): true pre-repair executable (HEAD
+9fea8e76, md5 54822b2d7f86) on the identical seed state (same *_IN
+md5s vs donor, same VADAT flags LIN_INT=T/LTE_EST=F). Result: the
+identical runaway -- maxraw 1e7 -> 1.2e13 -> 6.5e30 -> 8.0e46 ->
+4.8e34 -> 6.4e55, exempted demand on Fe2 row 168 compounding
+9.8e17 -> 6.5e17 -> 3.9e18 -> 4.9e33 -> 1.7e48 -> 3.5e57 -> 2.0e72,
+SE residual 6.2e11 -> 3.6e20, non-finite CMF_BLKBAND_V3 blocks at
+depth 119-120, death at it7-8. Trajectories match step-for-step.
+
+Verdict: the 4.04 -> 5.00 donor transplant injects the donor's
+numerically degenerate Fe II zone (n ~ 1e-36, ionf ~ 1e-40 at depths
+14-15) verbatim; on the new epoch's hydro grid that state is
+catastrophically inconsistent with SE, and the LAMBDA warmup
+amplifies it (pinned -100% corrections drive populations deeper into
+underflow, demands compound). Both executables fail identically; the
+committed repair is not the cause. The archived pre-repair chain's
+5.00days dir contains no OUTGEN -- this hop has never been exercised
+successfully in this campaign.
+
+Next bounded step (declared here): test seed_via_proxy
+(CONTINUATION regrid + ion-frac floor) on the same donor for the
+5.00-day epoch with the committed executable. Exit criterion:
+demands contract rather than compound through the warmup its.
+
+### 05-Dec-2026 -- hardening: floor-row correction masking as a non-mono auto-set (POP_MASK_FLOOR)
+
+Context: the proxy-seeded 5.00-day arm (job 13969390/13969950) shows the
+seed-intrinsic degenerate Fe II superlevel rows (eq 164-169, a4He/a2He
+interpolated class) churning at the underflow floor -- populations
+flip-flopping +-10 dex per iteration at depths 62/107-114, demands
+e20-e162, capped applied corrections every call. All gates already
+handle the rows (BA_DEM_PFLOOR=1e-30 exemption + BA_SAT_RAW release),
+so the churn is cosmetic-but-noisy, with a tail risk of a flare landing
+in the active exempted band (eps < d < SAT) or a population transiently
+re-crossing the demand floor.
+
+Question: can the source be hardened so this class cannot recur?
+Finding: the machinery already exists -- POP_MASK_FLOOR (Item-2,
+post-solve STEQ=0 for POPS<floor, recovery via POP_MASK_PROBE) was
+built for exactly this on the KNOP stall but is opt-in and unset
+everywhere. Hardening proposal: absent-key auto-set
+POP_MASK_FLOOR = BA_DEM_PFLOOR under DO_NONMONO_SOB/KNOP, so the pin
+covers exactly the rows the demand metric already calls meaningless.
+Flag-off default path unchanged; explicit VADAT (including 0) wins.
+
+Evidence plan: unit check via test_vadat_keys; then arm it on the
+proxy-fix validation run and confirm the exempted-churn channel
+quietens while the demand trajectory is unchanged.
+Exit criterion: FIX landed (commit id) + validation arm verdict.
