@@ -3744,6 +3744,23 @@
 	  CNT_STABLE_LAM=0
 	  LAM_STABLE_PROVEN=.FALSE.
 !
+! LAM_STALL_N / LAM_STALL_STOP (optional, default off): warmup
+! stall verdict for RD_LAMBDA -- see CONTROL_VARIABLE_MOD for the
+! mechanism. Optional so VADAT files without the keys reproduce
+! the old unbounded warmup.
+!
+	  LAM_STALL_N=0
+	  CALL RD_STORE_INT(LAM_STALL_N,'LAM_STALL_N',L_FALSE,
+	1      'Declare a warmup stall after N calls with no new demand low')
+	  IF(LAM_STALL_N .LT. 0)LAM_STALL_N=0
+	  LAM_STALL_STOP=.FALSE.
+	  CALL RD_STORE_LOG(LAM_STALL_STOP,'LAM_STALL_STOP',L_FALSE,
+	1      'End the run (budget-exhausted write) on a warmup stall')
+	  LAM_STALL_LOW=HUGE(1.0_LDP)
+	  LAM_N_FLAT=0
+	  LAM_N_STALL=0
+	  LAM_STALL_NOW=.FALSE.
+!
 ! BA_ENTER_RAW (optional, default 1E30 = gate off): while the raw
 ! demand of the last non-LAMBDA step is still at/above this level,
 ! a LAMBDA quiet window is not allowed to release a full step.
