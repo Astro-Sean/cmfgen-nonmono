@@ -558,6 +558,20 @@ which stamps the same value in the initial VADAT.
     field-consistent radius. The step still passes the
     DO_BA_RES_ACC residual-acceptance test and the all-ray-FULL
     release gate is untouched. F is the default path unchanged.
+- `KN_GATE_CLAMPS` (default F, diagnostic, 04-Dec-2026): fold the
+  sweep-side clamp and dropped-slot census into the SOLVE_FOR_POPS
+  maturity gate. Any negative-intensity clamp (`N_NEG_INT_SWEEP`),
+  NaN/negative `JNU_STORE` clamp (`N_NAN_JNU_SWEEP`), or dropped
+  compression slot (`FG_NOSLOT_CNT`) on the last sweep marks the
+  field immature before the churn term and the marginal-release
+  trial see the gate. A clamped point is not the discrete
+  equation's answer, so under this key a provably-dirty field can
+  never certify converged or earn a release trial; the reason
+  token `sweep_clamps` records the veto. Exported through
+  `GET_FG_SWEEP_CLAMPS` (fg_j_cmf_nonmono_v1.f); the counters
+  already printed to LUER per iteration but were previously
+  diagnostics only, not admission inputs (review follow-up C6).
+  F keeps the legacy gate bit-identical.
 - `GS_FREEZE` and the freeze/maturity/watchdog stack are
   KNOP-scoped: forced F outside `DO_NONMONO_KNOP`.
 - `DO_KNOP_REFRESH` - converges the lagged J_NEXT/H_NEXT map
