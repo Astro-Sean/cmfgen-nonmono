@@ -827,6 +827,12 @@
 	GS_MAX_ALL=0.0_LDP
 	GS_NBAD_EFF=0_8
 	GS_NCONV_ALL=0_8
+! KN_GATE_CLAMPS census defaults: off the lagged-field routes the
+! getters never run, so seed a clean census -- the veto below must
+! not read undefined state.
+	GS_NNEG_SW=0
+	GS_NNANJ_SW=0
+	GS_NOSLOT_SW=0_8
 !
 ! WP-3: committed-census disarmed until a refresh fills it.
 !
