@@ -1911,6 +1911,31 @@ def main():
         p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
     )
 
+    # KN_GATE_CLAMPS (review follow-up C6) defaults F: the
+    # sweep-side clamp census stays a printed diagnostic, not a
+    # maturity-gate input, unless a deck explicitly arms the veto.
+    p = run_vadat(
+        exe, write_vadat(WORKDIR / "vadat_gcl_def", dict(knop_base))
+    )
+    v = parse(p.stdout)
+    rep.check(
+        "KN_GATE_CLAMPS absent default F",
+        "RESULT_OK" in p.stdout and v.get("KN_GATE_CLAMPS") == "F",
+    )
+    p = run_vadat(
+        exe,
+        write_vadat(
+            WORKDIR / "vadat_gcl_arm",
+            dict(knop_base, **{"KN_GATE_CLAMPS": "T"}),
+        ),
+    )
+    v = parse(p.stdout)
+    rep.check(
+        "KN_GATE_CLAMPS=T lands on the module",
+        "RESULT_OK" in p.stdout and v.get("KN_GATE_CLAMPS") == "T",
+        p.stdout[-300:] if "RESULT_OK" not in p.stdout else "",
+    )
+
     return rep.summary()
 
 
