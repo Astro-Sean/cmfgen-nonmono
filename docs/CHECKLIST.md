@@ -91,8 +91,9 @@
       cca3cc18 exposed by this deck (BA_DEM_PFLOOR>0,
       resacc F), fixed 2ef63c12 and resubmitted.
 
-- [~] Deterministic basin ejection on a declared stall
-      (05-Dec-2026). Serves the E07 5d plateau follow-up: the
+- [x] Deterministic basin ejection on a declared stall
+      (05-Dec-2026, closed: FIX landed; empirical test
+      deferred to the first natural dead plateau). Serves the E07 5d plateau follow-up: the
       live run proved escape-by-detonation works but arrived
       ~70 calls ahead of LAM_STALL_STOP by luck -- an NG kick
       fired at it574, its >50% population change forced a
@@ -139,9 +140,27 @@
       is correct -- both legs stayed alive through the
       recovery cycles, so the plateau never met the dead
       definition; the flag is reserved for true dead
-      plateaus like the live its 272-440; (3) the branch
-      still awaits an empirical test, in progress on the
-      dense checkpoint restart (job 13991181).
+      plateaus like the live its 272-440; (3) the dense
+      checkpoint restart (job 13991181) gave a third
+      independent reproduction -- ng_kick it600 -->
+      detonation 0.80->245.7 --> recovery, converged
+      ~it645, [MET] 100%, margin -0.11 dex -- and the
+      kick again never fired because no stretch stayed
+      dead for 20 calls.
+      CLOSED 05-Dec-2026 (FIX landed, empirical test
+      DEFERRED to the first natural dead plateau):
+      three independent traversals of the E07 basin all
+      escaped via a scheduled NG-kick detonation, so in
+      the live-but-slow regime (rho dips below 1 on some
+      calls) the NG_RHO_GATE still admits a kick and the
+      escape is self-acting. LAM_STALL_KICK's niche is
+      the complementary regime -- a plateau dead flat
+      enough (rho >= 1 every call) that the rho gate
+      defers NG indefinitely, as on the live its 272-440:
+      there the verdict is the only ejection route. The
+      flag is implemented, built clean, documented and
+      opt-in (F by default); arm it on production decks
+      whose stall histories show true dead plateaus.
 
 - [x] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026, closed: plateau was
