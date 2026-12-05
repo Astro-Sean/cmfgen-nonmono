@@ -4435,13 +4435,17 @@
 	        END IF
 	      END IF
 !
-! DO_FG13_ALO_TRI needs the stored diagonal it extends -- without a
-! filled ALO the off-diagonals never reach TX.
+! DO_FG13_ALO_TRI needs the stored diagonal it extends -- on the
+! USE_LAM_ES=T route that means DO_FG13_ALO (or DO_SOB_FG_KNOP).
+! The USE_LAM_ES=F route fills from the moment solver's own store,
+! so the warning is gated on USE_LAM_ES.
 !
-	      IF(DO_FG13_ALO_TRI .AND. .NOT. DO_FG13_ALO .AND.
+	      IF(DO_FG13_ALO_TRI .AND. USE_LAM_ES .AND.
+	1         .NOT. DO_FG13_ALO .AND.
 	1         .NOT. DO_SOB_FG_KNOP)THEN
 	        WRITE(LUER,'(A)')' WARNING: DO_FG13_ALO_TRI=T but'//
 	1       ' DO_FG13_ALO=F -- the tridiagonal ALO fill is inactive'
+	2       //' on this route'
 	      END IF
 !
 ! Loud banner for the clamped-lines consistency probe: the flag
