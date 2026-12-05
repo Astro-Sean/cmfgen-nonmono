@@ -84,9 +84,9 @@
       END SUBROUTINE LAM_STABLE_STEP
 !
 ! One step of the stall tracker, called once per judged call in
-! SOLVE_FOR_POPS [LAM_STALL_N, default 0 = off]. The verdict is
-! stationarity, not flatness against a fixed low-water: leg 1
-! counts calls since the last MATERIAL demand low (MET below
+! SOLVE_FOR_POPS [LAM_STALL_N, default 0 = off]. The verdict is a
+! progress-rate bound, not flatness against a fixed low-water:
+! leg 1 counts calls since the last MATERIAL demand low (MET below
 ! 0.99*LOW -- sub-percent dips inside an oscillating floor are
 ! not progress), leg 2 does the same on the windowed median over
 ! the last W calls (W = min(size(WB), N_STALL)), and the verdict
@@ -102,22 +102,43 @@
 ! landed low is not progress either (the retired LOW > VAL_EXIT
 ! clause let a single transient dip disarm the verdict forever --
 ! SN_B V8M15i 10d cycled 3-53% for ~1100 calls unseen). STALL
-! requires both legs dead for N_STALL calls: measured
-! stationarity, bounded in wall clock only if LAM_STALL_STOP arms
-! the CMFGEN_SUB budget cap. It never touches the solve state.
+! requires both legs dead for N_STALL calls: no single-call
+! improvement events in the window, bounded in wall clock only
+! if LAM_STALL_STOP arms the CMFGEN_SUB budget cap. It never
+! touches the solve state.
+!
+! STATIONARY (edited 05-Dec-2026, devil's-advocate resolution):
+! the two event legs cannot tell a bounded basin from a slow
+! contraction -- a map improving steadily below the 1%-per-call
+! event threshold accumulates dead calls on both legs exactly
+! like a pinned plateau (the E07 crawl at rho ~ 0.9975 was real
+! per-call contraction inside a basin). For the non-invasive
+! verdict and the STOP budget cap that rate bound is the
+! intended policy. For LAM_STALL_KICK it is not enough: an
+! invasive ejection must not detonate a contracting iterate.
+! Leg 3 therefore measures the median's own decline: MED_OLD is
+! the median of the OLDER half of the time-ordered window, and
+! RHO_EST = (WMED/MED_OLD)**(4/W) is the implied per-call
+! contraction over the quarter-window span between the two
+! medians. STATIONARY is T when RHO_EST >= 0.995 -- slower than
+! ~0.5%/call, the boundary between the observed basin crawl
+! (~0.25%/call, fires) and a healthy contraction (>=0.5%/call,
+! protected). The kick gates on this leg; the verdict does not.
 !
       SUBROUTINE LAM_STALL_STEP(MET,TARGET,N_STALL,WB,WPOS,NW,&
-     &     LOW,N_FLAT,MLOW,N_FLAT_M,STALL,WMED)
+     &     LOW,N_FLAT,MLOW,N_FLAT_M,STALL,WMED,STATIONARY)
       REAL(KIND=LDP), INTENT(IN) :: MET,TARGET
       INTEGER, INTENT(IN) :: N_STALL
       REAL(KIND=LDP), INTENT(INOUT) :: WB(:)
       INTEGER, INTENT(INOUT) :: WPOS,NW,N_FLAT,N_FLAT_M
       REAL(KIND=LDP), INTENT(INOUT) :: LOW,MLOW
-      LOGICAL, INTENT(OUT) :: STALL
+      LOGICAL, INTENT(OUT) :: STALL,STATIONARY
       REAL(KIND=LDP), INTENT(OUT) :: WMED
-      INTEGER W,J,I1
-      REAL(KIND=LDP) WS(SIZE(WB))
+      INTEGER W,J,I1,NH
+      REAL(KIND=LDP) WS(SIZE(WB)),WS2(SIZE(WB)/2)
+      REAL(KIND=LDP) MED_OLD,RHO_EST
       STALL=.FALSE.
+      STATIONARY=.FALSE.
       WMED=MET
       W=MIN(SIZE(WB),N_STALL)
       IF(N_STALL .LE. 0 .OR. W .LT. 4)RETURN
@@ -152,6 +173,30 @@
       END IF
       STALL=N_FLAT .GE. N_STALL .AND. N_FLAT_M .GE. N_STALL .AND.&
      &  WMED .GT. TARGET
+!
+! Leg 3: median of the older half of the window (calls t-W+1 to
+! t-W/2 in time order) against the current median. For a monotone
+! decay the span between the two is W/4 calls, so the implied
+! per-call contraction is (WMED/MED_OLD)**(4/W).
+!
+      NH=W/2
+      DO J=1,NH
+        WS2(J)=WB(MOD(WPOS+J-1,W)+1)
+      END DO
+      DO J=2,NH
+        MED_OLD=WS2(J)
+        I1=J-1
+        DO WHILE(I1 .GE. 1 .AND. WS2(I1) .GT. MED_OLD)
+          WS2(I1+1)=WS2(I1)
+          I1=I1-1
+        END DO
+        WS2(I1+1)=MED_OLD
+      END DO
+      MED_OLD=WS2((NH+1)/2)
+      IF(MED_OLD .GT. 0.0_LDP)THEN
+        RHO_EST=(WMED/MED_OLD)**(4.0_LDP/REAL(W,KIND=LDP))
+        STATIONARY=RHO_EST .GE. 0.995_LDP
+      END IF
       RETURN
       END SUBROUTINE LAM_STALL_STEP
 !
@@ -366,8 +411,9 @@
 !
       SUBROUTINE CONV_AUDIT_WRITE(LUER,ACTIVE,EX_MAXCH,EPS,&
      &     EXM,EXR,SAT_RAW,QUAR_CNT,MASK_N,FCAP_CNT,LUM_OI,FIXT,&
-     &     SE_RES,SE_RES2)
+     &     SE_RES,SE_RES2,SE_LOC,SE_ACT_LOC)
       INTEGER, INTENT(IN) :: LUER,QUAR_CNT,MASK_N,FCAP_CNT
+      INTEGER, INTENT(IN) :: SE_LOC(2),SE_ACT_LOC(2)
       REAL(KIND=LDP), INTENT(IN) :: EX_MAXCH,EPS,EXM,EXR,SAT_RAW
       REAL(KIND=LDP), INTENT(IN) :: LUM_OI,SE_RES,SE_RES2
       LOGICAL, INTENT(IN) :: ACTIVE,FIXT
@@ -382,9 +428,15 @@
 ! metrics; BA_SE_RES/BA_SE_RES2 are the SE-equation residuals this
 ! call's solve measured (all cells / excluding worst columns), so
 ! the certificate now records how far the 'converged' state is
-! from satisfying the equilibrium equations themselves.
+! from satisfying the equilibrium equations themselves. SE_LOC /
+! SE_ACT_LOC carry the winning (row,depth) of the all-cells and
+! actionable scans -- an absolute residual without its location
+! cannot be judged against the rows that saturate it.
       WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3)')&
      &   'se residual',SE_RES,'excl worst',SE_RES2
+      WRITE(LUER,'(4X,A14,2X,I6,A,I4,2X,A,2X,I6,A,I4)')&
+     &   'se res loc',SE_LOC(1),' @d',SE_LOC(2),&
+     &   'act',SE_ACT_LOC(1),' @d',SE_ACT_LOC(2)
       WRITE(LUER,'(4X,A14,2X,I6,2X,A,I6,2X,A,I6)')&
      &   'parked census',QUAR_CNT,'mask',MASK_N,'fcap',FCAP_CNT
       WRITE(LUER,'(4X,A14,2X,ES10.3)')'L_out/L_in',LUM_OI
