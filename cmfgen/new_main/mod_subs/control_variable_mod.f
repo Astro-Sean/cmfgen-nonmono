@@ -600,6 +600,22 @@
 	INTEGER LAM_N_STALL	!stall episodes declared (report edge)
 	LOGICAL LAM_STALL_NOW	!latched verdict, read by CMFGEN_SUB
 !
+! LAM_STALL_KICK / LAM_STALL_KICK_N (05-Dec-2026, default off):
+! deterministic basin ejection on a declared post-handoff stall.
+! The E07 5d run escaped its plateau only because an NG kick
+! fired ~70 calls ahead of the stop bound -- the >50%
+! extrapolation forced a LAMBDA recondition whose undamped step
+! detonated +414%, and the recovery re-contracted to exit. On
+! the verdict edge SOLVE_FOR_POPS runs that same demote block
+! (LAMBDA_ITERATION/COMPUTE_BA set, stability state cleared)
+! and resets the stall accumulators, so the map's own repelling
+! direction does the ejecting; LAM_STALL_KICK_N bounds total
+! ejections, after which LAM_STALL_STOP may still cap the run.
+!
+	LOGICAL LAM_STALL_KICK	!T: forced-LAMBDA demote on a declared stall
+	INTEGER LAM_STALL_KICK_N	!max ejections before STOP may cap
+	INTEGER LAM_N_KICK	!ejections fired this run
+!
 ! LAM_STABLE_PROVEN (no VADAT key): latched copy of the stability
 ! proof CNT_STABLE_LAM >= N_STABLE_LAM represents. The live count is
 ! zeroed by the same stable-exit release that makes the next call
