@@ -196,7 +196,7 @@
            AA_APP,AA_SKIP,AA_SNG,AA_RST, &
            AAO_APP,AAO_REJ,AAO_SNG,AAO_FAIL,FREQM, &
            AA_RAN,AA_EN,AAO_EN, &
-           FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL)
+           FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL,SE_RES_ACT)
       REAL(KIND=LDP) WT
       INTEGER ITER,N_BA_BUILD,N_BA_REUSE
       INTEGER N_REJ,N_FROZEN,N_REL
@@ -209,6 +209,7 @@
       LOGICAL FROZEN,HELD,JADM,JCOUPLED
       REAL(KIND=LDP) MAXCH,MAXCH_APP,MAXATT,SE_RES,SE_RES2,TRUST
       REAL(KIND=LDP) FRC_ETA,FRC_RAT,FRC_TOL
+      REAL(KIND=LDP) SE_RES_ACT
       CHARACTER(LEN=*) MODE_NOW,MODE_NEXT,BA_CH,REASON
 !
       INTEGER LU,IOS
@@ -253,12 +254,13 @@
         'aa_app,aa_skip,aa_sng,aa_rst,'// &
         'aao_app,aao_rej,aao_sng,aao_fail,freqm,'// &
         'aa_ran,aa_en,aao_en,'// &
-        'frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb'
+        'frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb,se_res_act'
 !
       WRITE(LU,'(I0,",",A,",",A,",",A,",",I0,",",I0,",",A,",",'// &
         '16(I0,","),6(ES12.4,","),4(F12.2,","),F12.1,",",'// &
         '5(I0,","),4(I0,","),3(I0,","),4(I0,","),I0,'// &
-        '",",ES12.4,",",ES12.4,",",I0,",",ES12.4,",",I0)') &
+        '",",ES12.4,",",ES12.4,",",I0,",",ES12.4,",",I0,'// &
+        '",",ES12.4)') &
         ITER,TRIM(MODE_NOW),TRIM(MODE_NEXT),TRIM(BA_CH),F_I,H_I, &
         TRIM(REASON), &
         LEDG_N_FG,LEDG_N_MOM,LEDG_N_RF,LEDG_NP_RF, &
@@ -273,7 +275,8 @@
         AAO_APP,AAO_REJ,AAO_SNG,AAO_FAIL,FREQM, &
         AA_RAN,AA_EN,AAO_EN, &
         FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL, &
-        MAX(0,JPRB_NOW-LEDG_JPRB0)
+        MAX(0,JPRB_NOW-LEDG_JPRB0), &
+        SE_RES_ACT
       CLOSE(LU)
       RETURN
       END SUBROUTINE LEDG_WRITE_ITER
