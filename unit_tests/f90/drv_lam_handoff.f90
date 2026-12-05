@@ -21,7 +21,7 @@ program drv_lam_handoff
   real(kind=ldp) low,mlow,wmed
   real(kind=ldp) wb(48)
   integer nflat,nflat_m,wpos,nw
-  logical stall
+  logical stall,stat
 !
 ! ---- LAM_FIELD_GATE(has_lagged, held, freeze, raw_immature,
 !                     n_mature, rel_stable) -------------------------
@@ -217,7 +217,7 @@ program drv_lam_handoff
     ' fails=',trim(fails)
 !
 ! ---- LAM_STALL_STEP(met,target,n_stall,wb,wpos,nw ->
-!      low,nflat,mlow,nflat_m,stall,wmed) --------------------------
+!      low,nflat,mlow,nflat_m,stall,wmed,stat) --------------------------
 ! 05-Dec-2026 [LAM_STALL_N]: the unified stall tracker. Leg 1
 ! counts calls since the last MATERIAL low (met < 0.99*low); leg 2
 ! does the same on the windowed median over min(48,n_stall) calls.
@@ -231,7 +231,7 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,10
     call lam_stall_step(300.0_LDP-10.0_LDP*i,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_contract=',nflat,' stall=',stall
 !
@@ -244,18 +244,18 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,3
     call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_flat3=',nflat,' stall=',stall
   call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   write(*,'(A,I0,A,L1)') 'T_flat4=',nflat,' stall=',stall
   call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   write(*,'(A,I0,A,L1)') 'T_flat5=',nflat,' stall=',stall
   do i=1,3
     call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_flat8=',nflat,' stall=',stall
 !
@@ -265,7 +265,7 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,8
     call lam_stall_step(2.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_floor_low=',nflat,' stall=',stall
 !
@@ -273,10 +273,10 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,4
     call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   call lam_stall_step(250.0_LDP,5.0_LDP,4, &
-    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   write(*,'(A,I0,A,L1)') 'T_newlow=',nflat,' stall=',stall
 !
 ! Grinding floor: a new material low every fourth call keeps leg 1
@@ -286,7 +286,7 @@ program drv_lam_handoff
   do i=1,20
     call lam_stall_step( &
       merge(280.0_LDP-5.0_LDP*(i/4),300.0_LDP,mod(i,4)==0), &
-      5.0_LDP,4,wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      5.0_LDP,4,wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_grind=',nflat_m,' stall=',stall
 !
@@ -296,13 +296,13 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,4
     call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   call lam_stall_step(2.0_LDP,5.0_LDP,4, &
-    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   do i=1,5
     call lam_stall_step(300.0_LDP,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_straddle=',nflat,' stall=',stall
 !
@@ -312,7 +312,7 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,8
     call lam_stall_step(300.0_LDP,5.0_LDP,0, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_disarmed=',nflat,' stall=',stall
 !
@@ -323,22 +323,65 @@ program drv_lam_handoff
   call stall_reset()
   do i=1,10
     call lam_stall_step(900.0_LDP-20.0_LDP*i,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   do i=1,4
     call lam_stall_step(700.0_LDP+20.0_LDP*i,5.0_LDP,4, &
-      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   end do
   write(*,'(A,I0,A,L1)') 'T_limitcycle=',nflat,' stall=',stall
   call lam_stall_step(650.0_LDP,5.0_LDP,4, &
-    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed)
+    wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
   write(*,'(A,I0,A,L1)') 'T_cyclelow=',nflat,' stall=',stall
+!
+! ---- Leg 3 (STATIONARY): the kick's stationarity channel --------
+! RHO_EST = (wmed/med_old)**(4/w) on the older half of the
+! time-ordered window; stat is T only when the median declined
+! slower than ~0.5%/call over the quarter-window span.
+! A dead plateau reads rho ~ 1 -> stationary (a kick may fire).
+  call stall_reset()
+  do i=1,8
+    call lam_stall_step(300.0_LDP,5.0_LDP,4, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+  end do
+  write(*,'(A,I0,A,L1,A,L1)') 'T_statflat_s=',0, &
+    ' stall=',stall,' stat=',stat
+!
+! A decline step inside the window drops the current median
+! against the older-half median -> stat=F even though nothing
+! about the event legs changed (a kick would be held). Once the
+! window is pure new level the channel reads stationary again.
+  call stall_reset()
+  do i=1,4
+    call lam_stall_step(300.0_LDP,5.0_LDP,4, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+  end do
+  do i=1,2
+    call lam_stall_step(250.0_LDP,5.0_LDP,4, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_statstep6=',0,' stat=',stat
+  do i=1,2
+    call lam_stall_step(250.0_LDP,5.0_LDP,4, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_statstep8=',0,' stat=',stat
+!
+! Before the median window fills, leg 3 early-returns F: a young
+! episode never reads stationary, so a kick cannot fire on a
+! barely-sampled plateau.
+  call stall_reset()
+  do i=1,3
+    call lam_stall_step(300.0_LDP,5.0_LDP,4, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+  end do
+  write(*,'(A,I0,A,L1)') 'T_statwarm=',0,' stat=',stat
 !
   write(*,'(A)') 'DONE'
 contains
 !
   subroutine stall_reset()
-    low=huge(1.0_LDP); nflat=0; stall=.false.
+    low=huge(1.0_LDP); nflat=0; stall=.false.; stat=.false.
     mlow=huge(1.0_LDP); nflat_m=0; wpos=0; nw=0; wb=0.0_LDP
   end subroutine stall_reset
 !
