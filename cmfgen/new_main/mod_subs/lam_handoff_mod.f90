@@ -328,10 +328,11 @@
 ! the call site, so stock runs print nothing.
 !
       SUBROUTINE CONV_AUDIT_WRITE(LUER,ACTIVE,EX_MAXCH,EPS,&
-     &     EXM,EXR,SAT_RAW,QUAR_CNT,MASK_N,FCAP_CNT,LUM_OI,FIXT)
+     &     EXM,EXR,SAT_RAW,QUAR_CNT,MASK_N,FCAP_CNT,LUM_OI,FIXT,&
+     &     SE_RES,SE_RES2)
       INTEGER, INTENT(IN) :: LUER,QUAR_CNT,MASK_N,FCAP_CNT
       REAL(KIND=LDP), INTENT(IN) :: EX_MAXCH,EPS,EXM,EXR,SAT_RAW
-      REAL(KIND=LDP), INTENT(IN) :: LUM_OI
+      REAL(KIND=LDP), INTENT(IN) :: LUM_OI,SE_RES,SE_RES2
       LOGICAL, INTENT(IN) :: ACTIVE,FIXT
       IF(.NOT. ACTIVE)RETURN
       WRITE(LUER,'(4X,A)')'exit audit:'
@@ -339,6 +340,14 @@
      &   'ex_maxch',EX_MAXCH,'eps',EPS
       WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3,2X,A,ES10.3)')&
      &   'exm / exr %',EXM,'/',EXR,'sat bound',SAT_RAW
+! edited 05-Dec-2026: equation-residual leg (devil's-advocate C1).
+! Demand rows are requested-correction norms -- iteration-state
+! metrics; BA_SE_RES/BA_SE_RES2 are the SE-equation residuals this
+! call's solve measured (all cells / excluding worst columns), so
+! the certificate now records how far the 'converged' state is
+! from satisfying the equilibrium equations themselves.
+      WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3)')&
+     &   'se residual',SE_RES,'excl worst',SE_RES2
       WRITE(LUER,'(4X,A14,2X,I6,2X,A,I6,2X,A,I6)')&
      &   'parked census',QUAR_CNT,'mask',MASK_N,'fcap',FCAP_CNT
       WRITE(LUER,'(4X,A14,2X,ES10.3)')'L_out/L_in',LUM_OI
