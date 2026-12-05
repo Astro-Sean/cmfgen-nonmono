@@ -270,6 +270,18 @@ which stamps the same value in the initial VADAT.
   et al. 2024, Sec 4.2; bounded investigation NG1). Lines are
   prefixed `ng shadow`. No physics or state change; needs
   `DO_NG=T` to have events (`test_ng_shadow.py`).
+- `NG_RHO_GATE` (default F; absent-key auto-set T on
+  `DO_NONMONO_SOB` / `DO_NONMONO_KNOP`) - defers a due NG
+  extrapolation by one call when the measured contraction
+  rho = `MAXCH`/previous-call `MAXCH` (the `demand rho`
+  ITER_SUM row) is >= 1: the accelerator refuses to gamble on
+  a non-contracting call. Bounds the unguarded-Anderson
+  failure class documented in S1 (cadence-fired NG sustained
+  a boundary-pinned limit cycle that dissolved 22 its with
+  `DO_NG=F`). It only delays a kick, never injects one;
+  mid-cycle it can still fire on the downswing, so it is a
+  safeguard, not a cure. Deferred attempts report `g` in the
+  `accel` row's `ng=` code (added 05-Dec-2026).
 
 ## 3. BA-solver guards and quarantine
 
