@@ -234,6 +234,28 @@ REP.check(
     cnt("T_cyclelow") == 0 and not stall("T_cyclelow"),
 )
 
+# ---- Leg 3 stationarity pins -------------------------------------
+def stat(name):
+    return "stat=T" in vals.get(name, "").replace(" ", "")
+
+
+REP.check(
+    "stat: a dead plateau reads stationary (kick may fire)",
+    stall("T_statflat_s") and stat("T_statflat_s"),
+)
+REP.check(
+    "stat: a decline step in the window holds the kick",
+    not stat("T_statstep6"),
+)
+REP.check(
+    "stat: pure new level reads stationary again",
+    stat("T_statstep8"),
+)
+REP.check(
+    "stat: a young episode never reads stationary",
+    not stat("T_statwarm"),
+)
+
 # ---- Production integration source pins ---------------------------
 def src(rel):
     return (common.SRC / rel).read_text()
