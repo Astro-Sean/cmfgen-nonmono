@@ -63,7 +63,11 @@ The observed-frame continuum rescue described below is enabled by default.
   Frozen-J updates use stored radiative terms; coupled transfer requires
   separate controls. The per-depth factorisation carries a
   certificate check with a least-squares fallback when the factor
-  apply does not contract. Full-model effectiveness remains
+  apply does not contract. On the SOB route an absent
+  `JFNK_FRZ_FAIL_LIM` key arms a no-commit backoff (eight straight
+  failed admissions, then fifty calls on the caller's path before a
+  re-probe), so a radiation-pinned residual stops paying for
+  reach-gate vetoes it cannot pass. Full-model effectiveness remains
   unverified.
 - **Coupled moment block solve** (`MOM_BLKGMRES`, default off):
   on the opt-in `USE_LAM_ES=F` moment route, the captured
@@ -100,6 +104,10 @@ The observed-frame continuum rescue described below is enabled by default.
   pass, and the converged exit runs a multi-gate census
   (`CONV_EXIT_EVAL`) including a stored f-iteration cap census, so a
   warm-started or still-drifting field cannot force an early exit.
+  A two-leg stall verdict (`LAM_STALL_N`, `LAM_STALL_STOP`) covers
+  both the warmup floor and the post-handoff plateau, and the
+  `Model Convergence` headline prints the binding-gate margin in
+  dex next to the share of gates passing.
 - **Sobolev render wings** (`DO_SOB_DEP_WINGS`, `SOB_DEP_WING_EXT`
   OBS keys, default off): the deposited Sobolev line core continues
   as 1/x^2 damping wings out to a configurable extent instead of
