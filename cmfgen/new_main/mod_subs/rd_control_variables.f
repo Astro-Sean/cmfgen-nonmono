@@ -3775,11 +3775,13 @@
 	1      'End the run (budget-exhausted write) on a warmup stall')
 !
 ! LAM_STALL_KICK / LAM_STALL_KICK_N (optional, default off): on a
-! declared post-handoff stall, demote to a forced-LAMBDA
-! recondition (the ng_kick block minus the extrapolation) so the
-! map's own repelling direction ejects the iterate -- the
-! accidental escape path the E07 5d run took through NG.
-! Optional so VADAT files without the keys are unaffected.
+! stalled AND measured-stationary post-handoff verdict, demote to
+! a forced-LAMBDA recondition (the ng_kick block minus the
+! extrapolation) -- the accidental escape path the E07 5d run
+! took through NG. The ejecting ingredient (undamped-map step vs
+! the omitted extrapolation) is unverified until the flag first
+! fires on a real dead plateau. Optional so VADAT files without
+! the keys are unaffected.
 !
 	  LAM_STALL_KICK=.FALSE.
 	  CALL RD_STORE_LOG(LAM_STALL_KICK,'LAM_STALL_KICK',L_FALSE,
@@ -3787,7 +3789,11 @@
 	  LAM_STALL_KICK_N=3
 	  CALL RD_STORE_INT(LAM_STALL_KICK_N,'LAM_STALL_KICK_N',
 	1      L_FALSE,'Max stall ejections before STOP may cap')
-	  IF(LAM_STALL_KICK_N .LT. 0)LAM_STALL_KICK_N=0
+	  IF(LAM_STALL_KICK_N .LT. 0)THEN
+	    WRITE(LUER,*)' Warning: LAM_STALL_KICK_N < 0 read as 0;'//
+	1     ' stall ejection disabled.'
+	    LAM_STALL_KICK_N=0
+	  END IF
 	  LAM_N_KICK=0
 	  LAM_STALL_LOW=HUGE(1.0_LDP)
 	  LAM_N_FLAT=0
