@@ -6029,6 +6029,11 @@
 !
 	        LAM_STALL_LOW=HUGE(1.0_LDP)
 	        LAM_N_FLAT=0
+	        LAM_STALL_MLOW=HUGE(1.0_LDP)
+	        LAM_N_FLAT_M=0
+	        LAM_STALL_WPOS=0
+	        LAM_STALL_NW=0
+	        LAM_STALL_WB=0.0_LDP
 	        LAM_N_STALL=0
 	        LAM_STALL_NOW=.FALSE.
 	      END IF
@@ -6061,9 +6066,10 @@
 	  END IF
 !
 ! edited 04-Dec-2026 [LAM_STALL_STOP, default F]: a declared
-! warmup stall ends the run through the standard
-! budget-exhausted write - cap the remaining budget so the next
-! call is the last. Placed after the IN_ITS rescan so a
+! stall ends the run through the standard budget-exhausted write
+! - cap the remaining budget so the next call is the last. The
+! latch now covers the post-handoff phase too (edited
+! 05-Dec-2026). Placed after the IN_ITS rescan so a
 ! user-edited NUM_ITS cannot re-arm the count against a floored
 ! attractor, and gated on the live latch: once the verdict is
 ! declared the plateau is the answer - a late new low clears the
