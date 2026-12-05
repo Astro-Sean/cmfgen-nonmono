@@ -107,7 +107,11 @@ The observed-frame continuum rescue described below is enabled by default.
   A two-leg stall verdict (`LAM_STALL_N`, `LAM_STALL_STOP`) covers
   both the warmup floor and the post-handoff plateau, and the
   `Model Convergence` headline prints the binding-gate margin in
-  dex next to the share of gates passing.
+  dex next to the share of gates passing. The exit audit reports
+  the released demand, the masked and parked census, and the
+  residual winners with their populations and per-population
+  scale, and a machine-readable `CONV_EXIT_CLASS` file records
+  whether a write converged clean or through a release leg.
 - **Sobolev render wings** (`DO_SOB_DEP_WINGS`, `SOB_DEP_WING_EXT`
   OBS keys, default off): the deposited Sobolev line core continues
   as 1/x^2 damping wings out to a configurable extent instead of
