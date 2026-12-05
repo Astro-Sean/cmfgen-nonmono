@@ -383,3 +383,78 @@ Verdict: VERIFIED. The TAU_OPT=1 construction is mathematically and
 physically correct at design accuracy; robustness gaps were confined
 to input validation and are now closed test-first. VEL_LAW=14 stays
 the pipeline default.
+
+## Addendum: second adversarial pass (05-Dec-2026)
+
+A second red-team pass attacked what the 27-Nov verdict presupposed
+- the layer beneath the construction (which gradient the solvers
+actually consume, what the resample throws away, what steers
+insertion). Adjudication outcome below; code-level findings were
+repaired test-first in rv_sn_model_snhyd.f / rd_sn_data.f and
+test_rv_snhyd.py (WP6 cases).
+
+Confirmed and repaired:
+
+1. Consumed-vs-measured gradient (F0 of the attack). The headline
+   accuracy numbers measured the Steffen analytic SIGMA column,
+   but under DO_NONMONO_SOB/KNOP the solver consumes SIGMA_TRUE,
+   a different operator (log-space quadratic) on the same grid.
+   Repair: RV_SN_MODEL_SNHYD now evaluates SIGMA_TRUE_CORE on the
+   delivered grid, writes it as a SIG_TRUE column in
+   NEW_SN_R_GRID, and prints a three-way sigma-minimum summary
+   (file column / delivered cubic / consumed quadratic) to LUER
+   so the dilution at steep knots is visible in every run log.
+   The quadratic's error on the delivered clustered grid remains
+   unmeasured beyond power laws - open item, needs a non-power-law
+   analytic V(R) case at production clustering.
+2. Sigma-column consistency. Feature insertion keyed on the file's
+   Sigma column while the solvers re-derive sigma from R,V; nothing
+   checked the column against the file's own (R,V). Repair: the
+   column is now re-derived on read with the rv_sn_model_sniin
+   weighted-secant convention and a warning fires when the worst
+   departure exceeds max(0.5, 0.05*max|sigma|) - warn, not abort,
+   because consistent discretizations legitimately differ at a
+   near-discontinuous knot. Pinned by WP6(c).
+3. Reversal-exit detection (prior open item 2). sigma crossing
+   back above -1 (interior V maximum) now inserts; pinned by
+   WP6(b) node-for-node against the updated replica.
+4. Monotone density-step detection (prior open item 1). An
+   adjacent-cell ratio above RHO_SPIKE_FAC in either direction now
+   inserts, so a ~100x CDS-style climb spread over several cells
+   trips detection where the local-maximum test never could.
+   Pinned by WP6(a).
+5. Mass transfer was unmeasured. RD_SN_DATA now logs the
+   shell-mass proxy int(rho R^2 dR) on the hydro grid vs the
+   delivered grid after the (non mass-conserving) monotone
+   log-log interpolation; the delivered-vs-file drift lands in
+   the run log for the first time.
+
+Confirmed but unaddressed (claim-level, not code):
+
+- The blend constants (ALPHA_R=1.5, LOG_DEC_CAP=4, RHO_SPIKE_FAC,
+  U_GAP_FAC, NBND_INS=3) remain uncalibrated; on m15 the V<100 km/s
+  node count swings 7->28 across ALPHA_R=0->6, and the thin-CSM vs
+  CDS partition is exactly the axis the narrow:broad line ratio is
+  sensitive to. Deciding measurement is the ND->spectrum sweep
+  plus the A/B arms (G1/G2/G4, still open).
+- "Literature-backed" was over-cited: Dessart & Hillier 2010 and
+  Dessart, Audit & Hillier 2015 support the adaptive-grid goal,
+  not this U-blend formula (they also truncate at Rosseland
+  tau=30, which V14 deliberately does not). Header comment
+  reworded; the construction is this fork's.
+- The counter-position (passthrough or budgeted decimation of the
+  producer's AMR grid instead of uniform-in-blend resampling) is
+  not refuted. The ND sweep + the A1 5600-Angstrom bump
+  attribution is the discriminating measurement; until it runs,
+  V14's adequacy at ND=70 is assumed, not demonstrated.
+
+Status of prior open items: 1 and 2 closed above; 3 (expansion
+horizon) unchanged - SN_AGE=file age remains the operating point;
+4 (stale kappa) unchanged - G1 measures drift; 5 (live arms)
+still pending.
+
+Verdict: VERIFIED WITH REPAIRS. The construction remains sound at
+the grid layer; the deployed "correct + default" claim now rests
+on the consumed gradient being measured in logs rather than only
+the discarded one, and on the unrun spectrum-level falsifiers
+explicitly listed above.
