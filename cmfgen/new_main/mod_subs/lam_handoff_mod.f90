@@ -83,38 +83,75 @@
       RETURN
       END SUBROUTINE LAM_STABLE_STEP
 !
-! One step of the warmup-stall tracker, called once per RD_LAMBDA
-! LAMBDA call in SOLVE_FOR_POPS alongside LAM_STABLE_STEP
-! [LAM_STALL_N, default 0 = off]. When the LAMBDA attractor floors
-! above VAL_EXIT the stable count can never reach N_STABLE_LAM, so
-! the handoff never fires; on a deck without BA_PROBE_LAM probing
-! the warmup then has no exit at all and grinds to NUM_ITS or the
-! wall clock (SN_B V8M15i 10d: ~2400 its flat at ~3E2% demand,
-! three wall-clock requeues). The tracker holds the lowest warmup
-! MAXCH_CTRL seen (LOW) and the calls since the last new low
-! (N_FLAT): a run still improving resets, a floored one counts.
-! STALL reports the current-call verdict -- the attractor's best
-! demand (LOW) still sits above the exit gate while no new low has
-! landed for N_STALL calls -- and is recomputed per call, so a
-! late new low clears it until the count re-earns. It never
-! touches the solve state; CMFGEN_SUB reads the verdict to
-! truncate the budget when LAM_STALL_STOP is armed.
+! One step of the stall tracker, called once per judged call in
+! SOLVE_FOR_POPS [LAM_STALL_N, default 0 = off]. The verdict is
+! stationarity, not flatness against a fixed low-water: leg 1
+! counts calls since the last MATERIAL demand low (MET below
+! 0.99*LOW -- sub-percent dips inside an oscillating floor are
+! not progress), leg 2 does the same on the windowed median over
+! the last W calls (W = min(size(WB), N_STALL)), and the verdict
+! holds only while that median sits above the phase gate TARGET
+! (VAL_EXIT_LAM in warmup, EPS post-handoff).
 !
-      SUBROUTINE LAM_STALL_STEP(MAXCH_CTRL,VAL_EXIT,N_STALL,&
-     &     LOW,N_FLAT,STALL)
-      REAL(KIND=LDP), INTENT(IN) :: MAXCH_CTRL,VAL_EXIT
+! The two legs split the two observed escape geometries. A run
+! whose bulk plateaus while its floor still grinds down can still
+! hand off or converge (a339i 10d escaped a ~400-call median
+! plateau and converged at it895), so a stalled median alone is
+! not a verdict; a straddling cycle whose low keeps landing below
+! the gate for a call or two is likewise not converging, so one
+! landed low is not progress either (the retired LOW > VAL_EXIT
+! clause let a single transient dip disarm the verdict forever --
+! SN_B V8M15i 10d cycled 3-53% for ~1100 calls unseen). STALL
+! requires both legs dead for N_STALL calls: measured
+! stationarity, bounded in wall clock only if LAM_STALL_STOP arms
+! the CMFGEN_SUB budget cap. It never touches the solve state.
+!
+      SUBROUTINE LAM_STALL_STEP(MET,TARGET,N_STALL,WB,WPOS,NW,&
+     &     LOW,N_FLAT,MLOW,N_FLAT_M,STALL,WMED)
+      REAL(KIND=LDP), INTENT(IN) :: MET,TARGET
       INTEGER, INTENT(IN) :: N_STALL
-      REAL(KIND=LDP), INTENT(INOUT) :: LOW
-      INTEGER, INTENT(INOUT) :: N_FLAT
+      REAL(KIND=LDP), INTENT(INOUT) :: WB(:)
+      INTEGER, INTENT(INOUT) :: WPOS,NW,N_FLAT,N_FLAT_M
+      REAL(KIND=LDP), INTENT(INOUT) :: LOW,MLOW
       LOGICAL, INTENT(OUT) :: STALL
-      IF(MAXCH_CTRL .LT. LOW)THEN
-        LOW=MAXCH_CTRL
+      REAL(KIND=LDP), INTENT(OUT) :: WMED
+      INTEGER W,J,I1
+      REAL(KIND=LDP) WS(SIZE(WB))
+      STALL=.FALSE.
+      WMED=MET
+      W=MIN(SIZE(WB),N_STALL)
+      IF(N_STALL .LE. 0 .OR. W .LT. 4)RETURN
+!
+      IF(MET .LT. 0.99_LDP*LOW)THEN
+        LOW=MET
         N_FLAT=0
       ELSE
         N_FLAT=N_FLAT+1
       END IF
-      STALL=N_STALL .GT. 0 .AND. N_FLAT .GE. N_STALL .AND.&
-     &  LOW .GT. VAL_EXIT
+!
+      WPOS=MOD(WPOS,W)+1
+      WB(WPOS)=MET
+      NW=MIN(NW+1,W)
+      IF(NW .LT. W)RETURN
+      WS(1:W)=WB(1:W)
+      DO J=2,W
+        WMED=WS(J)
+        I1=J-1
+        DO WHILE(I1 .GE. 1 .AND. WS(I1) .GT. WMED)
+          WS(I1+1)=WS(I1)
+          I1=I1-1
+        END DO
+        WS(I1+1)=WMED
+      END DO
+      WMED=WS((W+1)/2)
+      IF(WMED .LT. 0.99_LDP*MLOW)THEN
+        MLOW=WMED
+        N_FLAT_M=0
+      ELSE
+        N_FLAT_M=N_FLAT_M+1
+      END IF
+      STALL=N_FLAT .GE. N_STALL .AND. N_FLAT_M .GE. N_STALL .AND.&
+     &  WMED .GT. TARGET
       RETURN
       END SUBROUTINE LAM_STALL_STEP
 !
