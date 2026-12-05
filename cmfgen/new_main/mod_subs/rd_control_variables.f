@@ -4316,6 +4316,33 @@
 	      END IF
 	    END IF
 !
+! edited 05-Dec-2026: under SOB + DO_JFNK the frozen tier is the
+! same fixed-J system SOLVEBA solves directly, and on a radiation-
+! pinned residual the reach gate vetoes every admission -- the
+! SN_B runs paid ~3.3 s for each of ~855 consecutive vetoes per
+! epoch while no committed step ever reset the streak. Arm the
+! existing no-commit backoff for absent keys only: after 8
+! straight no-commit admissions the tier sits out 50 eligible
+! calls, then re-probes once (a committed step resets the streak,
+! so a working tier -- the converged a339i 10d arm did commit
+! GMRES solves -- never sees the hold). Explicit VADAT values
+! win.
+!
+	    IF(USE_JFNK_SOLVER)THEN
+	      CALL GET_KEY_STRING(TMP_STRING,'JFNK_FRZ_FAIL_LIM',
+	1     L_FALSE,L_FALSE_TMP)
+	      IF(.NOT. L_FALSE_TMP)THEN
+	        JFNK_FRZ_FAIL_LIM=8
+	        WRITE(LUER,'(A)')' SOB auto-set: JFNK_FRZ_FAIL_LIM=8'
+	      END IF
+	      CALL GET_KEY_STRING(TMP_STRING,'JFNK_FRZ_FAIL_HOLD',
+	1     L_FALSE,L_FALSE_TMP)
+	      IF(.NOT. L_FALSE_TMP)THEN
+	        JFNK_FRZ_FAIL_HOLD=50
+	        WRITE(LUER,'(A)')' SOB auto-set: JFNK_FRZ_FAIL_HOLD=50'
+	      END IF
+	    END IF
+!
 ! edited 10-Nov-2026: USE_LAM_ES=T is again the SOB default
 ! J-update (the proven m15 recipe, job 12001805 / VAL_sob_jfnk).
 ! The 21-Oct-2026 F default routed SOB populations to
