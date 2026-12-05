@@ -53,9 +53,13 @@
 	LOGICAL INS
 	LOGICAL GOT_SIGMA
 	REAL(KIND=LDP) OLD_SN_AGE_DAYS
+	REAL(KIND=LDP), ALLOCATABLE :: SIG_TRUE_DIAG(:)
 	REAL(KIND=LDP) DEN_SCL_FAC
 	REAL(KIND=LDP) TAU_LO,DLOG_TAU,DLOG_U
-	REAL(KIND=LDP) T1,T2
+	REAL(KIND=LDP) T1,T2,HL,HR,GL,GR,SIG_REC,SIG_TOL
+	INTEGER N_UND_WRK
+	INTEGER I_MIN_F,I_MIN_D,I_MIN_T
+	EXTERNAL SIGMA_TRUE_CORE
 !
 ! TAU_OPT selects the opacity used for the grid coordinate:
 !   0: constant electron-scattering kappa (KAPPA_ES, the VEL_LAW=12
@@ -65,8 +69,11 @@
 !   1: the Kappa (Rosseland) column already in SN_HYDRO_DATA --
 !      composition- and ionization-aware per depth, which is the
 !      relevant behaviour for hydrogen-poor models.  This option also
-!      applies two literature-backed refinements (Dessart & Hillier
-!      2010; Dessart, Audit & Hillier 2015):
+!      applies two refinements aimed at the adaptive-grid goal of
+!      Dessart & Hillier (2010) and Dessart, Audit & Hillier (2015)
+!      (resolve strong density/temperature gradients and optical
+!      depth together); the specific constructions below are this
+!      fork's, not the published recipes:
 !      a) a blended grid coordinate U = integral of
 !         dlog_tau + ALPHA_R*|dlogR| along the hydro profile, with
 !         log_tau clamped below at TAU_LO (at most LOG_DEC_CAP
@@ -80,8 +87,9 @@
 !         outer zone or zone boundary is needed.  TA(1) is pinned to
 !         the hydro edge so the geometry is unchanged.
 !      b) structure-aware insertion: nearest uniform targets are moved
-!         onto velocity-reversal entries/extrema (sigma<-1) and density
-!         spikes, concentrating resolution where the solver is stiff.
+!         onto velocity-reversal entries/extrema/exits (sigma<-1
+!         crossings) and density spikes or steep monotone steps,
+!         concentrating resolution where the solver is stiff.
 !         A U_GAP_FAC floor rejects insertions that would leave the
 !         cell under 5% of a uniform-cell width (adjacent features
 !         bracketing a cell boundary); the output grid is then checked
@@ -271,6 +279,55 @@
 	3   //' feature detection finds nothing'
 	END IF
 !
+! The Sigma column is used only by the feature insertion below; the
+! delivered and solver-consumed gradients are re-derived from R,V.
+! When the column disagrees with the weighted-secant gradient of the
+! file's own (R,V) - recomputed on a different grid, or written by a
+! producer using another discretization - insertion silently steers
+! by a phantom field.  Recompute sigma with the rv_sn_model_sniin
+! two-sided weighted formula (the convention prepare_SN_HYDRO_DATA
+! advertises) and warn when the column departs from it.  Warn rather
+! than abort: at a near-discontinuous knot different consistent
+! discretizations legitimately differ, and the column is advisory.
+!
+	IF(GOT_SIGMA .AND. NX .GT. 2)THEN
+	  T2=0.0_LDP; I0=0; SIG_REC=0.0_LDP
+	  DO I=1,NX
+	    IF(V_HYDRO(I) .GT. 0.0_LDP)THEN
+	      IF(I .EQ. 1)THEN
+	        T1=R_HYDRO(1)*(V_HYDRO(1)-V_HYDRO(2))/
+	1                 (R_HYDRO(1)-R_HYDRO(2))/V_HYDRO(1)-1.0_LDP
+	      ELSE IF(I .EQ. NX)THEN
+	        T1=R_HYDRO(NX)*(V_HYDRO(NX-1)-V_HYDRO(NX))/
+	1                 (R_HYDRO(NX-1)-R_HYDRO(NX))/V_HYDRO(NX)-1.0_LDP
+	      ELSE
+	        HL=R_HYDRO(I-1)-R_HYDRO(I)
+	        HR=R_HYDRO(I)-R_HYDRO(I+1)
+	        IF(HL .LE. 0.0_LDP .OR. HR .LE. 0.0_LDP)THEN
+	          T1=SIGMA_HYDRO(I)
+	        ELSE
+	          GL=(V_HYDRO(I-1)-V_HYDRO(I))/HL
+	          GR=(V_HYDRO(I)-V_HYDRO(I+1))/HR
+	          T1=R_HYDRO(I)*(GL*HR+GR*HL)/(HL+HR)/V_HYDRO(I)-1.0_LDP
+	        END IF
+	      END IF
+	      IF(ABS(T1-SIGMA_HYDRO(I)) .GT. T2)THEN
+	        T2=ABS(T1-SIGMA_HYDRO(I)); I0=I; SIG_REC=T1
+	      END IF
+	    END IF
+	  END DO
+	  SIG_TOL=MAX(0.5_LDP,
+	1              0.05_LDP*MAXVAL(ABS(SIGMA_HYDRO(1:NX))))
+	  IF(I0 .GT. 0 .AND. T2 .GT. SIG_TOL)THEN
+	    WRITE(LUER,*)'Warning in RV_SN_MODEL_SNHYD: file Sigma'
+	1   //' column disagrees with dlnV/dlnR-1 of the file R,V'
+	    WRITE(LUER,*)'  max|delta|=',T2,' at I=',I0,
+	1   ' column=',SIGMA_HYDRO(I0),' recomputed=',SIG_REC
+	    WRITE(LUER,*)'  feature insertion keys on the column'
+	1   //' as written; the solvers re-derive sigma from R,V'
+	  END IF
+	END IF
+!
 ! Adjust R grid of SN for expansion, exactly as in
 ! SET_RV_HYDRO_MODEL_V3: R=R0+V.dt and the matching density scale.
 ! Valid for any positive V(R); a non-monotonic velocity can violate
@@ -411,6 +468,15 @@
 	1      SIGMA_HYDRO(J) .LE. SIGMA_HYDRO(J+1))INS=.TRUE.
 	    IF(DENSITY_HYDRO(J) .GT. RHO_SPIKE_FAC*DENSITY_HYDRO(J-1) .AND.
 	1      DENSITY_HYDRO(J) .GT. RHO_SPIKE_FAC*DENSITY_HYDRO(J+1))INS=.TRUE.
+! A reversal exit (sigma crossing back above -1, i.e. an interior
+! velocity maximum) and a steep monotone density step (adjacent-cell
+! ratio above RHO_SPIKE_FAC, e.g. the CDS climb spread over several
+! cells) are invisible to the entry/minimum and local-maximum tests
+! above but are as stiff for the solvers; detect both.
+	    IF(SIGMA_HYDRO(J-1) .LT. -1.0_LDP .AND.
+	1      SIGMA_HYDRO(J) .GE. -1.0_LDP)INS=.TRUE.
+	    IF(DENSITY_HYDRO(J) .GT. RHO_SPIKE_FAC*DENSITY_HYDRO(J+1) .OR.
+	1      DENSITY_HYDRO(J+1) .GT. RHO_SPIKE_FAC*DENSITY_HYDRO(J))INS=.TRUE.
 	    IF(INS .AND. U_HYDRO(J) .GT. U_HYDRO(1) .AND.
 	1      U_HYDRO(J) .LT. U_HYDRO(NX))THEN
 	      I0=NINT(U_HYDRO(J)/DLOG_U)+1
@@ -521,6 +587,17 @@
 !
 	IF(MAXVAL(ABS(SIGMA)) .LT. 1.0E-04_LDP)SIGMA(1:ND)=0.0_LDP
 !
+! The solvers do not consume the analytic SIGMA column above: under
+! the non-monotonic flags RECOMPUTE_SIGMA_TRUE re-differentiates R,V
+! with a log-space quadratic, and on this clustered grid the two
+! operators can disagree where the field is steepest.  Evaluate the
+! same quadratic here and carry it to NEW_SN_R_GRID as column
+! SIG_TRUE so run logs and audits measure the consumed gradient, not
+! the discarded one.
+!
+	ALLOCATE (SIG_TRUE_DIAG(ND))
+	CALL SIGMA_TRUE_CORE(SIG_TRUE_DIAG,R,V,ND,N_UND_WRK)
+!
 ! Diagnostic tau scale on the new grid (kappa_interp * dR).
 !
 	LOG_R(1:ND)=LOG(R(1:ND))
@@ -533,11 +610,11 @@
 	END DO
 !
 	OPEN(UNIT=LU,FILE='NEW_SN_R_GRID',STATUS='UNKNOWN')
-	  WRITE(LU,'(A,15X,A,3(5X,A))')'    I','R','V(km/s)','  SIGMA','    TAU'
+	  WRITE(LU,'(A,15X,A,4(5X,A))')'    I','R','V(km/s)','  SIGMA','    TAU',' SIG_TRUE'
 	  DO I=1,ND-1
-	    WRITE(LU,'(I5,ES16.8,7ES12.4)')I,R(I),V(I),SIGMA(I),TAU(I),R(I)/R(I+1),LOG10(TAU(I+1)/TAU(I))
+	    WRITE(LU,'(I5,ES16.8,7ES12.4)')I,R(I),V(I),SIGMA(I),TAU(I),R(I)/R(I+1),LOG10(TAU(I+1)/TAU(I)),SIG_TRUE_DIAG(I)
 	  END DO
-	  WRITE(LU,'(I5,ES16.8,3ES12.4)')ND,R(ND),V(ND),SIGMA(ND),TAU(ND)
+	  WRITE(LU,'(I5,ES16.8,4ES12.4)')ND,R(ND),V(ND),SIGMA(ND),TAU(ND),SIG_TRUE_DIAG(ND)
 	CLOSE(LU)
 !
 	IF(TAU_OPT .EQ. 1)THEN
@@ -547,8 +624,23 @@
 	END IF
 	WRITE(LUER,'(A,ES14.6,A,ES14.6)')'  RMAX=',RMAX,' RCORE=',RCORE
 !
+! Sigma-transfer summary: file column vs delivered cubic derivative
+! vs the quadratic the solvers consume.  On clustered grids the three
+! can differ by factors of ~2 at steep knots - see the 05-Dec-2026
+! addendum in docs/audits/VEL_LAW14_REVIEW_2026-11-27.md.
+!
+	I_MIN_F=MINLOC(SIGMA_HYDRO,DIM=1)
+	I_MIN_D=MINLOC(SIGMA,DIM=1)
+	I_MIN_T=MINLOC(SIG_TRUE_DIAG,DIM=1)
+	WRITE(LUER,'(A)')'  sigma minima (file column / delivered cubic'//
+	1               ' / consumed quadratic):'
+	WRITE(LUER,'(3(2X,ES12.4,A,I5))')SIGMA_HYDRO(I_MIN_F),' @I=',I_MIN_F,
+	1   SIGMA(I_MIN_D),' @I=',I_MIN_D,
+	2   SIG_TRUE_DIAG(I_MIN_T),' @I=',I_MIN_T
+!
 	DEALLOCATE (R_HYDRO,LOG_R_HYDRO,V_HYDRO,SIGMA_HYDRO)
 	DEALLOCATE (DENSITY_HYDRO,KAPPA_HYDRO,TAU_HYDRO,T_HYDRO,COEF)
+	DEALLOCATE (SIG_TRUE_DIAG)
 !
 	RETURN
 	END
