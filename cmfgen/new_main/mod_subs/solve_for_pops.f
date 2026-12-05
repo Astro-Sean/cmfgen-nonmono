@@ -556,6 +556,12 @@
 	REAL(KIND=LDP), SAVE :: DEM_STALL_P2=-1.0_LDP
 	REAL(KIND=LDP) STALL_MET
 	LOGICAL STALL_OSC
+! Phase flag for the unified stall verdict's episode reset (the
+! tracker state itself lives in CONTROL_VARIABLE_MOD so CMFGEN_SUB
+! can re-arm it on an IN_ITS RD_LAMBDA re-arm).
+	LOGICAL, SAVE :: STALL_IN_WARMUP=.FALSE.
+	LOGICAL STALL_IN_WARM
+	REAL(KIND=LDP) STALL_WMED,STALL_TGT
 	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY,
 	1         GET_FG_SWEEP_CLAMPS
 	EXTERNAL GET_MOM_GS_CLS,GET_FG_GS_CLS
@@ -3453,6 +3459,83 @@
 	  MAXCH_CTRL=MAXCH
 	END IF
 !
+! edited 05-Dec-2026 [LAM_STALL_N, default 0 = off]: unified stall
+! verdict, stepped on every judged call rather than inside the
+! RD_LAMBDA block only -- the 04-Dec warmup-scoped placement left
+! the observed dominant failure mode uninstrumented (all three
+! running SN_B arms plateaued for ~900 calls post-handoff while
+! CONV_PLATEAU printed 144 verdicts nothing acted on). The tracker
+! carries two no-progress legs over the same merged
+! MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP) metric the stable count
+! reads: a material-low leg (new low must improve LOW by 1%) and a
+! windowed-median leg (window = min(48, LAM_STALL_N) calls). The
+! verdict needs BOTH legs dead for LAM_STALL_N calls and the
+! windowed median above the phase gate (VAL_EXIT_LAM during
+! warmup, EPS post-handoff). A straddling cycle whose low keeps
+! dipping under the gate can no longer disarm it -- the retired
+! LOW > VAL_EXIT clause let one transient dip hide the 10d arm
+! for ~1100 calls. The phase transition resets the episode so
+! post-handoff history never inherits the warmup floor.
+! LAM_STALL_NOW is read
+! by CMFGEN_SUB for the LAM_STALL_STOP budget cap; stock path is
+! bitwise unchanged (LAM_STALL_N=0 never enters).
+!
+	  IF(LAM_STALL_N .GT. 0 .AND.
+	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP))THEN
+	    STALL_IN_WARM=RD_LAMBDA .AND. DO_LAMBDA_AUTO .AND.
+	1     LAMBDA_ITERATION
+	    IF(STALL_IN_WARMUP .NEQV. RD_LAMBDA)THEN
+	      LAM_STALL_LOW=HUGE(1.0_LDP)
+	      LAM_N_FLAT=0
+	      LAM_STALL_MLOW=HUGE(1.0_LDP)
+	      LAM_N_FLAT_M=0
+	      LAM_STALL_WPOS=0
+	      LAM_STALL_NW=0
+	      LAM_STALL_WB=0.0_LDP
+	      LAM_STALL_NOW=.FALSE.
+	      LAM_N_STALL=0
+	    END IF
+	    STALL_IN_WARMUP=RD_LAMBDA
+	    IF(STALL_IN_WARM .OR. .NOT. RD_LAMBDA)THEN
+	      STALL_MET=MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)
+	      STALL_TGT=MERGE(EPS,VAL_EXIT_LAM,.NOT. STALL_IN_WARM)
+	      CALL LAM_STALL_STEP(STALL_MET,STALL_TGT,LAM_STALL_N,
+	1       LAM_STALL_WB,LAM_STALL_WPOS,LAM_STALL_NW,
+	2       LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_MLOW,LAM_N_FLAT_M,
+	3       LAM_STALL_NOW,STALL_WMED)
+	      STALL_OSC=DEM_STALL_P2 .GT. 0.0_LDP .AND.
+	1       ABS(STALL_MET-DEM_STALL_P2) .LT.
+	2       0.5_LDP*ABS(STALL_MET-DEM_STALL_P1)
+	      DEM_STALL_P2=DEM_STALL_P1
+	      DEM_STALL_P1=STALL_MET
+	      IF(LAM_STALL_NOW)THEN
+	        CALL APPEND_ITER_REASON(ITER_REASON,'lam_stall')
+	        IF(LAM_N_STALL .EQ. 0)THEN
+	          LAM_N_STALL=1
+	          WRITE(LUER,'(3A,I0,A,I0,2(A,ES12.4))')
+	1           '  LAM_STALL: ',
+	2           MERGE('warmup attractor floored      ',
+	3                 'post-handoff demand stationary',
+	4                 STALL_IN_WARM),
+	5           ' - no material low for ',LAM_N_FLAT,
+	6           ' calls; median leg ',LAM_N_FLAT_M,
+	7           '; windowed median ',STALL_WMED,
+	8           ' above gate ',STALL_TGT
+	          IF(STALL_OSC)THEN
+	            WRITE(LUER,'(A)')'  LAM_STALL type: oscillatory -'//
+	1           ' demand returns toward its two-calls-ago value;'//
+	2           ' period-2-like orbit, not a monotone plateau.'
+	          ELSE
+	            WRITE(LUER,'(A)')'  LAM_STALL type: flat - demand'//
+	1           ' non-improving; monotone plateau or rho ~ 1 crawl.'
+	          END IF
+	        END IF
+	      ELSE
+	        LAM_N_STALL=0
+	      END IF
+	    END IF
+	  END IF
+!
 ! Complicated algorithim to decide when to switch off BA computation.
 ! We only switch off BA computation in WRBAMAT_RDIN is TRUE.
 !
@@ -3828,58 +3911,11 @@
 	3    N_STABLE_LAM,
 	4    BA_RDLAM_ACCEPT,CNT_STABLE_LAM,LAM_STABLE_PROVEN)
 !
-! edited 04-Dec-2026 [LAM_STALL_N, default 0 = off]: warmup-stall
-! verdict. The stable count above can never earn the handoff when
-! the LAMBDA attractor floors above VAL_EXIT_LAM, and on a deck
-! without BA_PROBE_LAM the RD_LAMBDA phase then has no exit --
-! SN_B V8M15i 10d sat ~300% demand for 2400+ its across three
-! wall-clock requeues. LAM_STALL_STEP holds the low-water demand
-! and the flat count; LAM_STALL_NOW latches while floored with no
-! new low for LAM_STALL_N calls. The verdict is printed once per
-! episode (LAM_N_STALL edge) and CMFGEN_SUB reads the latch to
-! truncate the budget when LAM_STALL_STOP is armed. The routine
-! reads the same merged metric as the stable count, so on the
-! production SOB route the metric is bit-identical to MAXCH_CTRL.
-!
-	  IF(LAM_STALL_N .GT. 0)THEN
-	    STALL_MET=MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)
-	    CALL LAM_STALL_STEP(STALL_MET,VAL_EXIT_LAM,
-	1    LAM_STALL_N,LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_NOW)
-!
-! edited 05-Dec-2026: stall-type discrimination (devil's-advocate
-! M1). 'Floored' covers three different attractors -- monotone
-! plateau, rho ~ 1 crawl, and the period-2 border-collision cycle
-! proven on ray 81 (K1) -- and the old verdict could not tell them
-! apart. A period-2 orbit returns toward its two-calls-ago value
-! while still stepping: |x - x2| << |x - x1|. The check labels the
-! episode only; it does not change the latch.
-!
-	    STALL_OSC=DEM_STALL_P2 .GT. 0.0_LDP .AND.
-	1    ABS(STALL_MET-DEM_STALL_P2) .LT.
-	2    0.5_LDP*ABS(STALL_MET-DEM_STALL_P1)
-	    DEM_STALL_P2=DEM_STALL_P1
-	    DEM_STALL_P1=STALL_MET
-	    IF(LAM_STALL_NOW)THEN
-	      CALL APPEND_ITER_REASON(ITER_REASON,'lam_stall')
-	      IF(LAM_N_STALL .EQ. 0)THEN
-	        LAM_N_STALL=1
-	        WRITE(LUER,'(A,I0,A,ES12.4,A,ES12.4)')
-	1        '  LAM_STALL: warmup attractor floored - no new'//
-	2        ' demand low for ',LAM_N_FLAT,' calls; low water ',
-	3        LAM_STALL_LOW,' still above exit gate ',VAL_EXIT_LAM
-	        IF(STALL_OSC)THEN
-	          WRITE(LUER,'(A)')'  LAM_STALL type: oscillatory -'//
-	1        ' demand returns toward its two-calls-ago value;'//
-	2        ' period-2-like orbit, not a monotone plateau.'
-	        ELSE
-	          WRITE(LUER,'(A)')'  LAM_STALL type: flat - demand'//
-	1        ' non-improving; monotone plateau or rho ~ 1 crawl.'
-	        END IF
-	      END IF
-	    ELSE
-	      LAM_N_STALL=0
-	    END IF
-	  END IF
+! 05-Dec-2026: the warmup-scoped LAM_STALL step site that stood
+! here is removed -- the tracker is now stepped once per judged
+! call at the unified site above (see the edited block after
+! MAXCH_CTRL), so this RD_LAMBDA-only placement would double-step
+! the window during warmup.
 !
 ! edited 11-Oct-2026: [BA_PROBE_LAM]-cadence bounded probe
 ! inside the RD_LAMBDA phase. The stable-exit gate above has no
@@ -4964,8 +5000,22 @@
 	1    'conv marg','released ',TRIM(CONV_REL_STR),' dex (',
 	2    TRIM(CONV_REL_CH),', ',TRIM(CONV_REL_WHY),')',
 	3    '  stageB ',TRIM(CONV_TRB_STR)
-	  WRITE(LUER,'(4X,A,I3,A)')
+! edited 05-Dec-2026: the headline percentage is a conjunct count,
+! not convergence -- three SN_B arms watched 80-90% for ~900 its
+! while the one binding gate sat ~1.5 dex out. Carry the worst
+! active margin into the headline (positive dex = above threshold
+! = failing distance; negative = inside) so the headline cannot
+! read as near-convergence on its own.
+!
+	  IF(CONV_MGN .GT. -98.0_LDP)THEN
+	    WRITE(LUER,'(4X,A,I3,A,A,A,F7.2,A)')
+	1    'Model Convergence:',CONV_NPCT,
+	2    ' %; binding margin (',TRIM(CONV_MGN_CH),') ',CONV_MGN,
+	3    ' dex'
+	  ELSE
+	    WRITE(LUER,'(4X,A,I3,A)')
 	1    'Model Convergence:',CONV_NPCT,' %'
+	  END IF
 	  WRITE(LUER,'(A)')' -------------------------------------------------------------------------------'
 !
 ! edited 29-Nov-2026: export this call's status words for the
