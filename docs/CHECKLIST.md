@@ -1,5 +1,77 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
+      compression-zone flank (05-Dec-2026). Serves SOB +
+      formal-J + fixed-T + DIAG (the production route) and the
+      NUM_BNDS=3 / SOL_METH=TRI / DO_FG13_ALO_TRI matrix cell.
+      Question: the live run (job 13984083) contracted at
+      rho~0.94 through its 129-244, then entered a true stall --
+      rho~1.00 (measured 1.0013) over its 245-400+, demand
+      pinned in a cross-depth pair: +1.0% at depth 86 and
+      -1.3% at depth 95 on the inner flank of the velocity
+      compression zone (SIGMA_TRUE spike +0.24-0.29 at
+      depths 75-84). Fresh BA builds (it280, it292) did not
+      restore contraction; all accelerators correctly decline
+      (14 JFNK reach vetoes on a diag-preconditioned direction,
+      NG abstains on a non-contracting map, coupled tier
+      disabled + consistency-broken per the 06-Dec audit).
+      The NUM_BNDS=1/DIAG operator carries no cross-depth
+      coupling -- the pinned pair cannot be coordinated by any
+      solve this deck permits. Discriminating arm: warm clone
+      of the live checkpoint with NUM_BNDS=3, SOL_METH=TRI,
+      DO_FG13_ALO_TRI=T so the stored Lambda* off-diagonals
+      (already written every FG13 call) fill the K+-1 blocks
+      with the local dJ/dn coupling. Exit: if the pinned
+      cells resume contraction the structural-operator
+      hypothesis is confirmed and the fix is a deck change
+      (plus template provenance check for NUM_BNDS=1); if
+      rho~1 persists at the same cells the residual is
+      field-lagged or discretization-limited and the answer
+      is the exit-policy question or the option-(c) coupled
+      preconditioner, not solver tuning. Control: the live
+      run grinds unmodified (job left running).
+      Secondary arm owed if TRI is inert: DO_BA_RES_ACC=T
+      clone to install the resacc staleness instrument the
+      deck's explicit F disabled.
+
+      Arm verdicts (05-Dec-2026, all warm clones of the live
+      checkpoint in cmfgen_validation/): TRI (E07_5p00_trialo,
+      job 13988408) is INERT -- the measured tridiagonal
+      coupling is |offdiag/diag| <= 6.9E-3 (OUTGEN 'SOB ALO
+      (FG) tri' line), rho(last10)~1.00 and the same d86+/d81-
+      pair re-pinned within 2 calls of the first banded BA
+      build; the cross-depth structure of the ALO is real but
+      too weak to coordinate the pair, so the
+      structural-operator hypothesis is refuted as a cure.
+      resacc (E07_5p00_resacc, job 13988542) exposed an
+      instrumentation gap rather than a mechanism: every
+      residual channel (current/before/best, se_res, se_res2)
+      reads 4.94E+07 -- the column max is a BA_DEM_PFLOOR-
+      pinned FeV:lev1 row at the deepest cells in ALL 120
+      columns, so the acceptance test cannot see the sector
+      that limits convergence. esaliba (E07_5p00_esaliba, job
+      13988695, DO_ES_ALI_BA=T amplifying the stored ALO
+      diagonal by 1/(1-DJDETA.chi_scat)) is also INERT --
+      rho(last10)~1.00, same cells re-pinned. Three of three
+      operator/acceptance arms fail; the surviving hypotheses
+      are field-lagged residual (population corrections
+      undone by the radiation-field update) and
+      discretization floor.
+      Instrument added 05-Dec-2026: BA_SE_RES_ACT /
+      RES_LOC_ACT in CONTROL_VARIABLE_MOD -- the BA_SE_RES
+      column-max scan restricted to rows a step can still act
+      on (skips BA_DEM_PFLOOR-pinned level rows and
+      BA_QUAR_MASK-parked rows; conservation, ADV, ED, T rows
+      always actionable). Telemetry only: ledger column
+      se_res_act appended at the row end (fixed-index readers
+      unaffected), 'se res actionable' ITER_SUM row, and
+      'actionable-sector residual'/'worst actionable eqn'
+      lines in the resacc OUTGEN block. resacc job resubmitted
+      on the new binary (13988805) -- its verdict decides
+      field-lag (actionable residual jumps after each applied
+      step) vs floor (actionable residual flat while the
+      stall grinds).
+
 - [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
       Question: SN_B_E07_V8M15i 10d ground 2400+ its in RD_LAMBDA
