@@ -154,8 +154,9 @@ Dispatch in `cmfgen/new_main/cmfgen_sub.f` (VELTYPE):
   22-Nov-2026, AGENTS.md 1.2).
 - `VEL_LAW=14` - `RV_SN_MODEL_SNHYD(TAU_OPT=1)`: blended
   tau-Rosseland + log-R coordinate with structure-aware insertion
-  at `sigma < -1` entries/minima and density spikes
-  (`U_GAP_FAC` cell-gap floor). Same V/sigma evaluation as 13.
+  at `sigma < -1` entries/minima/exits and density spikes or
+  steep monotone steps (`U_GAP_FAC` cell-gap floor). Same V/sigma
+  evaluation as 13.
   The exact coordinate (rv_sn_model_snhyd.f:372-379):
   `U_i = sum_j [ max(ltau_j,TAU_LO) - max(ltau_{j-1},TAU_LO)
   + ALPHA_R*|dlogR_j| ]` with `TAU_LO = max(ltau_2,
@@ -164,7 +165,18 @@ Dispatch in `cmfgen/new_main/cmfgen_sub.f` (VELTYPE):
   analytic derivative of the Steffen cubic used for V
   (`dlnV/dlnR - 1`, :517); no |dV/dR| floor is applied - the
   Sobolev-side Dessart tau floor handles sigma ~ -1 downstream.
-  Correctness evidence: docs/audits/VEL_LAW14_REVIEW_2026-11-27.md.
+  Post-05-Dec-2026 additions: the file's Sigma column is checked
+  on read against the weighted-secant gradient of the file's own
+  (R,V) and warns on disagreement (it steers insertion; the
+  solvers re-derive sigma from R,V); `NEW_SN_R_GRID` carries a
+  `SIG_TRUE` column (SIGMA_TRUE_CORE - the quadratic the solvers
+  actually consume, not the cubic the SIGMA column measures) and
+  the run log prints the file/cubic/consumed sigma-minimum
+  summary. `RD_SN_DATA` logs the shell-mass proxy
+  int(rho R^2 dR) hydro-vs-delivered (the monotone log-log
+  density interpolation is not mass-constrained).
+  Correctness evidence: docs/audits/VEL_LAW14_REVIEW_2026-11-27.md
+  (+ 05-Dec-2026 addendum).
 
 Grid-side comparison on the real m15 structure (ND=70, production
 drivers, `unit_tests/work/grid_ab` + 27-Nov audit JSON): the
