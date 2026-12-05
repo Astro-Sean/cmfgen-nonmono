@@ -24,6 +24,9 @@ Cases:
             amplification floored by ES_ALI_BA_MIN
   tri     : SOB + DO_FG13_ALO + TRI store -> K+-1 off-diagonals
             filled from GET_FG13_ALO_TRI
+  momtri  : SOB + LAM_ES=F + MOM tri store -> GET_MOM_ALO_TRI bands
+  fgtri   : KNOP + LAM_ES + FG tri store   -> GET_FG_ALO_TRI bands
+  momtriquar : momtri + QUAR mask -> masked rows' bands also zeroed
 """
 import re
 import sys
@@ -44,6 +47,14 @@ DJDE_M = (0.0, 0.12, 0.13, 0.14)
 DJDC_M = (0.0, -1.1e-3, -1.2e-3, -1.3e-3)
 DJDE_P = (0.21, 0.22, 0.23, 0.0)
 DJDC_P = (-2.0e-3, -2.1e-3, -2.2e-3, 0.0)
+DJDE_MOM_M = (0.0, 0.52, 0.53, 0.54)
+DJDC_MOM_M = (0.0, -5.1e-3, -5.2e-3, -5.3e-3)
+DJDE_MOM_P = (0.61, 0.62, 0.63, 0.0)
+DJDC_MOM_P = (-6.0e-3, -6.1e-3, -6.2e-3, 0.0)
+DJDE_FG_M = (0.0, 0.32, 0.33, 0.34)
+DJDC_FG_M = (0.0, -3.1e-3, -3.2e-3, -3.3e-3)
+DJDE_FG_P = (0.41, 0.42, 0.43, 0.0)
+DJDC_FG_P = (-4.0e-3, -4.1e-3, -4.2e-3, 0.0)
 RJ_ES = 0.8
 CHI_SCAT = 0.3
 VCHI = 0.05
@@ -208,6 +219,59 @@ def main():
             f"tri TX4[K,K+1]==DJDETA_P at K={k}",
             close(tx4p[k + 1], DJDE_P[k]),
             f"{tx4p[k+1]} vs {DJDE_P[k]}")
+
+    def band_expect(out, dc_m, de_m, dc_p, de_p, tag, mask=None):
+        """Off-diagonal expectations: TX(K,K-1)=M(K), TX(K,K+1)=P(K),
+        zeroed at masked receiver rows."""
+        mask = mask or [False] * ND
+        msub = row(out, "TX3M", ND - 1)
+        esub = row(out, "TX4M", ND)
+        msup = row(out, "TX3P", ND - 1)
+        esup = row(out, "TX4P", ND)
+        for k in range(1, ND):
+            want_m = 0.0 if mask[k] else dc_m[k]
+            want_e = 0.0 if mask[k] else de_m[k]
+            rep.check(
+                f"{tag} TX3[K,K-1] at K={k}",
+                close(msub[k - 1], want_m),
+                f"{msub[k-1]} vs {want_m}")
+            rep.check(
+                f"{tag} TX4[K,K-1] at K={k}",
+                close(esub[k - 1], want_e),
+                f"{esub[k-1]} vs {want_e}")
+        for k in range(ND - 1):
+            want_m = 0.0 if mask[k] else dc_p[k]
+            want_e = 0.0 if mask[k] else de_p[k]
+            rep.check(
+                f"{tag} TX3[K,K+1] at K={k}",
+                close(msup[k], want_m),
+                f"{msup[k]} vs {want_m}")
+            rep.check(
+                f"{tag} TX4[K,K+1] at K={k}",
+                close(esup[k + 1], want_e),
+                f"{esup[k+1]} vs {want_e}")
+
+    # SOB + LAM_ES=F: bands from the moment solver's own store
+    out = run(exe, "momtri").stdout
+    rep.check("momtri completes", "DONE_" in out)
+    diag_expect(rep, out, DJDC_MOM, DJDE_MOM, tag="momtri")
+    band_expect(out, DJDC_MOM_M, DJDE_MOM_M, DJDC_MOM_P, DJDE_MOM_P,
+                "momtri")
+
+    # KNOP + LAM_ES: bands from the FG nonmono solver's own store
+    out = run(exe, "fgtri").stdout
+    rep.check("fgtri completes", "DONE_" in out)
+    diag_expect(rep, out, DJDC_FG, DJDE_FG, tag="fgtri")
+    band_expect(out, DJDC_FG_M, DJDE_FG_M, DJDC_FG_P, DJDE_FG_P,
+                "fgtri")
+
+    # Quarantined receiver rows emit no response on any band
+    out = run(exe, "momtriquar").stdout
+    rep.check("momtriquar completes", "DONE_" in out)
+    diag_expect(rep, out, DJDC_MOM, DJDE_MOM,
+                mask=[False, True, False, True], tag="momtriquar")
+    band_expect(out, DJDC_MOM_M, DJDE_MOM_M, DJDC_MOM_P, DJDE_MOM_P,
+                "momtriquar", mask=[False, True, False, True])
 
     rep.summary()
 
