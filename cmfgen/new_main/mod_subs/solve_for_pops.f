@@ -4698,6 +4698,18 @@
 	  CALL ILF_METRIC_ROW(LUER,'se residual',ILF_ES_TRIM(BA_SE_RES),
 	1    ILF_ES_TRIM(BA_SE_RES2),SE_ST,'all cells / excl. worst cols')
 !
+! Actionable-sector companion [BA_SE_RES_ACT, 05-Dec-2026,
+! telemetry only]: the all-rows channel saturates on
+! BA_DEM_PFLOOR-pinned levels, so se_res minus se_res_act is
+! residual a step cannot remove; the b column names the worst
+! actionable row (var,depth).
+!
+	  CALL ILF_METRIC_ROW(LUER,'se res actionable',
+	1    ILF_ES_TRIM(BA_SE_RES_ACT),
+	2    'v'//TRIM(ADJUSTL(ILF_VI(RES_LOC_ACT(1))))//
+	3    ' d'//TRIM(ADJUSTL(ILF_VI(RES_LOC_ACT(2)))),'[INFO]',
+	4    'excl. floor-pinned + quarantined rows')
+!
 ! Audit D2 accelerator-state row: enabled state and activity are
 ! reported separately so a zero count cannot masquerade as
 ! 'disabled'. ng codes: '-' not due, 'd' deferred by the NG_CLEAN
@@ -5107,7 +5119,7 @@
 	7      MERGE(1,0,LEDG_AA_FAIL),MERGE(1,0,LEDG_FREQM),
 	8      MERGE(1,0,LEDG_RF_RAN),MERGE(1,0,LEDG_AA_ON),
 	9      MERGE(1,0,LEDG_AA_OUT_ON),
-	1      FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL)
+	1      FRC_ETA,FRC_RAT,FRC_SG,FRC_TOL,BA_SE_RES_ACT)
 	  END IF
 !
 ! Plateau detector: flag a stall only when the committed correction,
