@@ -879,17 +879,30 @@
 ! ALO_DJDCHI(K) = sum_rays -JQW * dAV/dS' * S' / chi_hat (dJ/dCHI diag)
 ! LAMSTAR_DIAG(K) = sum_rays JQW * dAV/dS' (dimensionless Lambda* diag)
 !
-! Off-diagonal terms (A0 propagation) and the non-differentiable dS
-! (Hermite-derivative) terms are neglected. Arrays are zeroed on every
-! call (each frequency); ALO_VALID is set .TRUE. only after a completed
-! INTEGRAL-method accumulation.
+! Off-diagonal band [SOL_METH=TRI], same construction as
+! FG_J_CMF_V13's ALO_*_M/P store: the inward intensity carries the
+! source at ray node K-1, dI_M(K)/dS'(K-1) = A1(K-1) + A0(K-1)*A2(K-2)
+! (direct response plus the response propagated through K-1), and the
+! outward intensity carries S'(K+1) symmetrically. Doubling at
+! I_P(NI)=I_M(NI) follows the same rule as the diagonal. The
+! non-differentiable dS (Hermite-derivative) terms remain neglected.
+! ALO_*_M(K) is dJ(K)/d*(K-1), ALO_*_P(K) is dJ(K)/d*(K+1) -- the
+! GET_FG13_ALO_TRI convention. Ray node K+/-1 stands in for depth
+! K+/-1, exact only where the ray and model grids coincide.
+! Arrays are zeroed on every call (each frequency); ALO_VALID is set
+! .TRUE. only after a completed INTEGRAL-method accumulation.
 !
 ! edited by Sean Brennan
 !
 	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDETA(:)
 	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDCHI(:)
 	REAL(KIND=LDP), ALLOCATABLE, SAVE :: LAMSTAR_DIAG(:)
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDETA_M(:)
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDCHI_M(:)
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDETA_P(:)
+	REAL(KIND=LDP), ALLOCATABLE, SAVE :: ALO_DJDCHI_P(:)
 	LOGICAL, SAVE :: ALO_VALID=.FALSE.
+	LOGICAL, SAVE :: ALO_TRI_VALID=.FALSE.
 	INTEGER, SAVE :: ALO_ND=0
 !
 ! Per-ray captures of OMP-PRIVATE quantities needed by the serial ALO
@@ -3953,6 +3966,7 @@
 ! Diagonal-ALO temporaries (see module comments near ALO_DJDETA).
 !
 	REAL(KIND=LDP) ALO_DIM,ALO_DIP,ALO_DAV
+	REAL(KIND=LDP) ALO_M,ALO_P
 	REAL(KIND=LDP) LAMSTAR_MIN,LAMSTAR_MAX
 !
 ! Change the following statement to TRUE if running on a VECTOR machine.
@@ -4094,13 +4108,19 @@
 	  ALLOCATE(ALO_DJDETA(ND),STAT=IOS)
 	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI(ND),STAT=IOS)
 	  IF(IOS .EQ. 0)ALLOCATE(LAMSTAR_DIAG(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDETA_M(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI_M(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDETA_P(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI_P(ND),STAT=IOS)
 	  IF(IOS .NE. 0)THEN
 	    WRITE(LUER,*)'Error allocating ALO arrays in FG_J_CMF_NONMONO_V1: Status=',IOS
 	    STOP
 	  END IF
 	  ALO_ND=ND
 	ELSE IF(ALO_ND .NE. ND)THEN
-	  DEALLOCATE(ALO_DJDETA,ALO_DJDCHI,LAMSTAR_DIAG,STAT=IOS)
+	  DEALLOCATE(ALO_DJDETA,ALO_DJDCHI,LAMSTAR_DIAG,
+	1           ALO_DJDETA_M,ALO_DJDCHI_M,
+	2           ALO_DJDETA_P,ALO_DJDCHI_P,STAT=IOS)
 	  IF(IOS .NE. 0)THEN
 	    WRITE(LUER,*)'Error deallocating ALO arrays in'//
 	1      ' FG_J_CMF_NONMONO_V1: Status=',IOS
@@ -4109,6 +4129,10 @@
 	  ALLOCATE(ALO_DJDETA(ND),STAT=IOS)
 	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI(ND),STAT=IOS)
 	  IF(IOS .EQ. 0)ALLOCATE(LAMSTAR_DIAG(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDETA_M(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI_M(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDETA_P(ND),STAT=IOS)
+	  IF(IOS .EQ. 0)ALLOCATE(ALO_DJDCHI_P(ND),STAT=IOS)
 	  IF(IOS .NE. 0)THEN
 	    WRITE(LUER,*)'Error re-allocating ALO arrays in FG_J_CMF_NONMONO_V1: Status=',IOS
 	    STOP
@@ -4118,7 +4142,12 @@
 	ALO_DJDETA(1:ND)=0.0_LDP
 	ALO_DJDCHI(1:ND)=0.0_LDP
 	LAMSTAR_DIAG(1:ND)=0.0_LDP
+	ALO_DJDETA_M(1:ND)=0.0_LDP
+	ALO_DJDCHI_M(1:ND)=0.0_LDP
+	ALO_DJDETA_P(1:ND)=0.0_LDP
+	ALO_DJDCHI_P(1:ND)=0.0_LDP
 	ALO_VALID=.FALSE.
+	ALO_TRI_VALID=.FALSE.
 	IF(ALLOCATED(ALO_CHIHAT_RAY))THEN
 	  ALO_CHIHAT_RAY=0.0_LDP
 	  ALO_SPR_M_RAY=0.0_LDP
@@ -7640,10 +7669,69 @@ C
 	1             (ALO_DIP*ALO_SPR_P_RAY(K,LS)+
 	1              ALO_DIM*ALO_SPR_M_RAY(K,LS))/ALO_CHIHAT_RAY(K,LS)
 	        END IF
+!
+! Tridiagonal off-diagonals [SOL_METH=TRI], ported from
+! FG_J_CMF_V13 (this solver's recurrence is identical:
+! I_M(I+1)=I_M(I)*A0+S'(I)*A1+S'(I+1)*A2 and the mirror for I_P).
+! The inward I_M(K) carries the source at ray node K-1 (mapped to
+! depth I-1): dI_M(K)/dS'(K-1) = A1(K-1) plus the term propagated
+! through I_M(K-1), A0(K-1)*dI_M(K-1)/dS'(K-1) = A0(K-1)*A2(K-2).
+! At the innermost node of a reflected ray (LS>NC) or a
+! ZERO_FLUX/PNT_SRCE inner boundary, I_P=I_M so the response
+! doubles -- same doubling the diagonal applies.  For a DIFFUSION
+! inner boundary I_P(NI)=I_CORE is independent of S', so the
+! outward half contributes nothing there.
+!
+	        IF(K .GE. 2)THEN
+	          ALO_M=A1(K-1,LS)
+	          IF(K .GE. 3)ALO_M=ALO_M+A0(K-1,LS)*A2(K-2,LS)
+	          IF(K .EQ. NIR_ALO .AND.
+	1             (LS .GT. NC .OR.
+	1              INNER_BND_METH .EQ. 'ZERO_FLUX' .OR.
+	1              INNER_BND_METH .EQ. 'PNT_SRCE'))THEN
+	            ALO_M=ALO_M
+	          ELSE
+	            ALO_M=0.5_LDP*ALO_M
+	          END IF
+	          IF(ALO_CHIHAT_RAY(K-1,LS) .GT. 0.0_LDP)THEN
+	            ALO_DJDETA_M(I)=ALO_DJDETA_M(I)+
+	1               JQW(I,LS)*ALO_M/ALO_CHIHAT_RAY(K-1,LS)
+	            ALO_DJDCHI_M(I)=ALO_DJDCHI_M(I)-
+	1               JQW(I,LS)*ALO_M*ALO_SPR_M_RAY(K-1,LS)/
+	1               ALO_CHIHAT_RAY(K-1,LS)
+	          END IF
+	        END IF
+!
+! The outward I_P(K) carries the source at ray node K+1 (mapped to
+! depth I+1): dI_P(K)/dS'(K+1) = A1(K) plus the propagated
+! A0(K)*dI_P(K+1)/dS'(K+1) = A0(K)*A2(K+1).  At K=NI-1 the
+! propagated part uses the inner-node response: A2(NI-1) when
+! I_P(NI)=I_M(NI) (reflected rays and ZERO_FLUX/PNT_SRCE), zero
+! under DIFFUSION (I_CORE independent of S').
+!
+	        IF(K .LE. NIR_ALO-1)THEN
+	          ALO_P=A1(K,LS)
+	          IF(K .LE. NIR_ALO-2)THEN
+	            ALO_P=ALO_P+A0(K,LS)*A2(K+1,LS)
+	          ELSE IF(LS .GT. NC .OR.
+	1             INNER_BND_METH .EQ. 'ZERO_FLUX' .OR.
+	1             INNER_BND_METH .EQ. 'PNT_SRCE')THEN
+	            ALO_P=ALO_P+A0(K,LS)*A2(K,LS)
+	          END IF
+	          ALO_P=0.5_LDP*ALO_P
+	          IF(ALO_CHIHAT_RAY(K+1,LS) .GT. 0.0_LDP)THEN
+	            ALO_DJDETA_P(I)=ALO_DJDETA_P(I)+
+	1               JQW(I,LS)*ALO_P/ALO_CHIHAT_RAY(K+1,LS)
+	            ALO_DJDCHI_P(I)=ALO_DJDCHI_P(I)-
+	1               JQW(I,LS)*ALO_P*ALO_SPR_P_RAY(K+1,LS)/
+	1               ALO_CHIHAT_RAY(K+1,LS)
+	          END IF
+	        END IF
 	      END IF
 	    END DO
 	  END DO
 	  ALO_VALID=.TRUE.
+	  ALO_TRI_VALID=.TRUE.
 !
 	  IF(INIT)THEN
 	    LAMSTAR_MIN=LAMSTAR_DIAG(1)
@@ -8521,6 +8609,38 @@ C
 	  IF(ALO_VALID .AND. ALO_ND .EQ. N)THEN
 	    DJDCHI(1:N)=ALO_DJDCHI(1:N)
 	    DJDETA(1:N)=ALO_DJDETA(1:N)
+	    VALID=.TRUE.
+	  END IF
+	END IF
+	RETURN
+	END
+!
+! GET_FG_ALO_TRI: off-diagonal approximate-Lambda entries stored by
+! FG_J_CMF_NONMONO_V1. DJD*_M(K) holds dJ(K)/d*(K-1), DJD*_P(K)
+! holds dJ(K)/d*(K+1) -- the GET_FG13_ALO_TRI convention, so
+! DO_VAR_CONT fills TX(K,K-1) and TX(K,K+1) identically on every
+! route. VALID=F until an INTEGRAL-method sweep has stored them on
+! an N-point grid.
+!
+	SUBROUTINE GET_FG_ALO_TRI(DJDCHI_M,DJDETA_M,DJDCHI_P,
+	1                         DJDETA_P,N,VALID)
+	USE SET_KIND_MODULE
+	USE FG_J_CMF_NONMONO_MOD_V1, ONLY:
+	1     ALO_DJDCHI_M,ALO_DJDETA_M,ALO_DJDCHI_P,ALO_DJDETA_P,
+	2     ALO_TRI_VALID,ALO_ND
+	IMPLICIT NONE
+	INTEGER N
+	REAL(KIND=LDP) DJDCHI_M(N),DJDETA_M(N)
+	REAL(KIND=LDP) DJDCHI_P(N),DJDETA_P(N)
+	LOGICAL VALID
+	VALID=.FALSE.
+	IF(ALLOCATED(ALO_DJDCHI_M) .AND.
+	1   ALLOCATED(ALO_DJDETA_P))THEN
+	  IF(ALO_TRI_VALID .AND. ALO_ND .EQ. N)THEN
+	    DJDCHI_M(1:N)=ALO_DJDCHI_M(1:N)
+	    DJDETA_M(1:N)=ALO_DJDETA_M(1:N)
+	    DJDCHI_P(1:N)=ALO_DJDCHI_P(1:N)
+	    DJDETA_P(1:N)=ALO_DJDETA_P(1:N)
 	    VALID=.TRUE.
 	  END IF
 	END IF
