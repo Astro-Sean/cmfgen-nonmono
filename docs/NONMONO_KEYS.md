@@ -244,18 +244,39 @@ which stamps the same value in the initial VADAT.
   `USE_LAM_ES=F`: the moment ALO is already the ES-implicit
   source response, so the bare-Lambda amplification has no
   premise there.
-- `DO_FG13_ALO_TRI` (default F): `FG_J_CMF_V13` stores the
-  off-diagonal Lambda* entries `dJ(K)/dS'(K+/-1)` from the direct
-  A1/A2 (+ propagated A0*A2) ray coefficients
-  (`GET_FG13_ALO_TRI`); `do_var_cont.f` fills
-  `TX(K,K+/-1,1:2)` so the banded BA matrix couples adjacent
-  depths (Olson & Kunasz 1987). Effective only with
+- `DO_FG13_ALO_TRI` (default F): fills `TX(K,K+/-1,1:2)` so the
+  banded BA matrix couples adjacent depths (Olson & Kunasz
+  1987). Since 05-Dec-2026 the accessor is per-solver, fetched
+  from the same solver that produced J: `GET_FG13_ALO_TRI` on
+  the `FG_J_CMF_V13` route (A1/A2 + propagated A0*A2 ray
+  coefficients, `dJ(K)/dS'(K+/-1)`), `GET_FG_ALO_TRI` on the
+  `FG_J_CMF_NONMONO_V1` routes (KNOP and `DO_SOB_FG_KNOP`;
+  same accumulation on that solver's own formal-integral
+  coefficients), `GET_MOM_ALO_TRI` on the
+  `MOM_J_CMF_NONMONO_V1` routes (SOB + `USE_LAM_ES=F`,
+  KNOP + `USE_LAM_ES=F`). The MOM store is the tridiagonal
+  inverse's band applied to each SM depth's distributed source
+  column: the NM solve grid is ~6x expanded and the SM
+  emissivity spreads over ~17 NM nodes through the log-cubic
+  interpolant, so per column the interpolation weights are FD'd
+  on `LOG(ETA_SM)`/`LOG(CHI_SM)` through `MON_INT_FUNS_V2` and a
+  single multi-RHS DGTSV returns all SM anchor-row responses
+  (boundary: the `OUT_BC_TYPE>1` negated row carries
+  `-SOURCE*R^2`; other boundary rows are closures). Quarantined
+  cells emit no response: the quarantine mask zeroes a frozen
+  row's off-bands as well as its diagonal. First-frequency
+  OUTGEN prints `|offdiag/diag| dJ/dETA` per route so a TRI arm
+  self-reports whether it carried content. Effective only with
   `SOL_METH=TRI`/`NUM_BNDS=3` (pipeline:
-  `depth_independent_solver: false`); with NUM_BNDS<3 the fill is
-  skipped. Ray-node neighbors map to depth neighbors - exact on
-  the non-inserted grid, approximate on inserted/tangent nodes;
-  source-gradient (dS) couplings ignored, matching the diagonal.
-  Added 28-Oct-2026; runtime status unverified.
+  `depth_independent_solver: false`); with NUM_BNDS<3 the fill
+  is skipped. Ray-node neighbors map to depth neighbors on the
+  FG routes - exact on the non-inserted grid, approximate on
+  inserted/tangent nodes; source-gradient (dS) couplings
+  ignored, matching the diagonal. Added 28-Oct-2026; MOM bands
+  FD-verified 05-Dec-2026 (`unit_tests/python/
+  test_mom_alo_fd.py`: stored band vs measured dJ/d(ETA,CHI)
+  agrees to 0.009% on the manufactured atmosphere); FG bands
+  fill-verified only (`test_dvc.py`), FD check open.
 - `DO_BA_RES_ACC` / `DO_BA_RES_REUSE` - BA residual-acceleration
   pair; auto-set under SOB.
 - `NG_ABSTAIN` - per-component NG-extrapolation hold on
