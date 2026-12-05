@@ -617,6 +617,76 @@
       relative-normalisation gate leg itself remains deferred
       to a declared parameter proposal.
 
+- [~] Mask-and-release convergence adjudication, second devil's-advocate
+      round (05-Dec-2026). Serves SOB + formal-J + fixed-T + DIAG + JFNK.
+      Question (user): are clamps on difficult levels/depths a sound way
+      to help convergence? The stack under review: POP_MASK_FLOOR
+      (auto-armed 04-Dec on all nonmono routes), BA_DEM_PFLOOR demand
+      exemption, BA_SAT_RAW / Stage-B budget release legs on the
+      exempted-demand gate, BA_TRUST column kills (resacc configs),
+      DO_BA_QUAR parking (off), JFNK_POP_FL row freeze, GS pop-holds.
+      Adjudication against source and archived runs:
+      (a) VALID -- 'converged' fires with unsatisfied equations: the
+      E07_5p00_dense it652/653 write exited via 'Stage-B sweep budget
+      spent with residual trace demand' (trc-rel, not SAT) while
+      FeV:lev1 (var 191, the FeV EQXzV ground row) carried ~100%
+      exempted demand and a max SE residual frozen at 4.94E7 for
+      hundreds of iterations; the mask suppressed ~686 floor rows/call
+      on that same write. Majors genuinely converge (ex_maxch 0.041
+      vs EPS 0.05, demand rho 0.79). The reason IS printed in OUTGEN;
+      the artifact carries no reduced-problem class.
+      (b) PARTIALLY VALID -- the ~60/76 column trust-kill is real on
+      the m15 2.82d resacc path but inert on the flagship deck
+      (DO_BA_RES_ACC=F); the fine-grained fixes (POP_TRACE_MAXFAC,
+      DO_BA_QUAR) exist and stay off.
+      (c) VALID -- the shipped floor mechanism is the post-solve
+      projection (weaker: masked rows stay inside the LU); the
+      in-system variants BA_SYM_PIN (DIAG-only) and BA_NC_MAXPOP
+      (Arramy+2024 Eq.20) exist, are off, and the coupled-block pin
+      crash (job 12868544) was never debugged.
+      (d) PARTIALLY VALID -- streak/trust/quar state is not
+      checkpointed, so restart trajectories differ; magnitude on
+      converged answers untested.
+      (e) VALID -- mechanism cascade per the dated comments; no
+      sensitivity record for the ~10 auto-set knobs.
+      (f) Corrections to the review: masked rows do NOT vanish from
+      all metrics (raw demand still feeds exempted channels via
+      STEQ_RAW); JFNK_POP_FL in the preconditioner is the sanctioned
+      regularized-preconditioner pattern, not a censored clamp;
+      'se residual' is an absolute rate imbalance, not fractional.
+      New instrument defect found: the 'actionable' residual channel
+      treats EQXzV rows as always-actionable, so a floored FeV
+      ground row reports as the actionable winner (v191 @d120) --
+      the channel is blind exactly where it was built to look.
+      RESIDUAL NORMALISATION gap stands (04-Dec calibration entry):
+      BA_SE_RES is absolute (1.3E11 m15, 4.9E7 E07-5d) and cannot
+      be judged from OUTGEN.
+      Exit criterion / owed decisive tests:
+      (i) A/B on the converged donor -- configs landed:
+      configs/dessart_m15_2p82d_VAL_sob_jfnk_maskoff.yaml
+      (POP_MASK_FLOOR=0, warm restart from the converged 2.82d
+      checkpoint) decides cosmetic-vs-load-bearing: if floor demands
+      re-ignite or the state drifts, the mask earns convergence;
+      configs/dessart_m15_2p82d_VAL_sob_jfnk_ncmaxpop.yaml
+      (mask off + BA_NC_MAXPOP=T) tests the Arramy in-system
+      alternative head-to-head.
+      (ii) Normalised-residual telemetry (deferred repair, needs
+      declared item): per-winner-row residual/(population or rate
+      scale) so the audit block carries a judgeable number.
+      (iii) EQXzV-actionable fix (same item): report whether the
+      actionable winner is a floored ground row instead of
+      mirroring the all-rows max.
+      (iv) Artifact-side reduced-problem label: converged writes
+      that fire via trc-rel/SAT carry the class into a
+      machine-readable slot (exit reason already prints).
+      (v) Restart-identical check for (d): wiped streak state must
+      reproduce the converged write.
+      Verdict of the adjudication: REVISE AND RETEST -- the concern
+      is directionally correct; the domain floor itself is
+      legitimate for genuinely trace rows, but 'converged'
+      currently certifies a censored metric with release legs, and
+      the mathematically sounder mechanisms ship unused.
+
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
       do the seven depth-14 residual NaNs first arise? Trace the
