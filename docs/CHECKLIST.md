@@ -1,5 +1,39 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] Make SOL_METH=TRI a real operator on nonmono routes
+      (05-Dec-2026). Serves Pillar 5 (DIAG and TRIDIAG first-class)
+      and every nonmono x TRI matrix cell. Adversarial review
+      verdict: under DO_NONMONO_SOB/DO_NONMONO_KNOP, do_var_cont.f
+      zeroes TX/TVX and fills only the diagonal; the sole
+      off-band source is DO_FG13_ALO_TRI, live only on the V13
+      (SOB+LAM_ES=T) route and measured |offdiag/diag| <= 6.9E-3
+      (inert, job 13988408). KNOP routes and DO_SOB_FG_KNOP have
+      no tridiagonal operator store at all, so TRI currently
+      solves a block-diagonal system through the tridiagonal LU
+      -- algebraically DIAG with ~3x storage.
+      Question: does a solver-consistent tridiagonal approximate-
+      Lambda operator (exact T^-1 band entries for the moment
+      solve; formal-integral response coefficients for the FG
+      solve) measurably contract the iteration map?
+      Evidence plan: (a) MOM_ALO tri store via forward/backward
+      elimination recurrences on TA/TB/TC_NM (Rybicki-Hummer 1991
+      ALI construction); (b) FG_ALO tri store ported from the
+      V13 pattern (fg_j_cmf_v13.f:1867-1953) onto the Knop
+      formal integral's own coefficients; (c) do_var_cont routing
+      so each route fills from its own solver's store -- kills
+      the MOM-diag + V13-offdiag mixed operator on
+      SOB+LAM_ES=F; (d) guards: warn TRI without a live store,
+      decouple use_lam_es from depth_independent_solver;
+      (e) FD verification test: perturb CHI(L), rerun the J
+      solve, compare dJ(K+-1) against the stored entries --
+      distinguishes fill-plumbing from operator correctness.
+      Exit criterion: stored entries match FD response at ~few
+      percent on the test model AND an A/B arm shows
+      rho(last10) materially below the DIAG twin on a converging
+      cell; if the fill verifies but rho does not move, TRI is
+      honest-but-inert and the matrix cells record that instead
+      of a theatrical PASS.
+
 - [~] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026). Serves SOB +
       formal-J + fixed-T + DIAG (the production route) and the
