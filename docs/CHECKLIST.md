@@ -68,6 +68,53 @@
       evidence. Also open: FD gate for the FG bands (same
       drv pattern on FG_J_CMF_NONMONO_V1).
 
+      A/B arms SUBMITTED (05-Dec-2026): the cleanest cell is
+      the m15 moment-route stall -- warm clones of the
+      converged m15_2p82d_VAL_sob checkpoint on the gsrlx
+      deck (WP-M5 refresh pair + MOM_BLKGMRES + DO_ES_ALI=F
+      held identical), single variable = the BA operator.
+      Control triab_diag: CMFGEN 13990595 (SOL_METH=DIAG,
+      NUM_BNDS=1). Experiment triab_tri: CMFGEN 13990597
+      (SOL_METH=TRI, NUM_BNDS=3, DO_FG13_ALO_TRI=T -- the
+      new column-solve MOM store). Stamped VADAT/MODEL_SPEC
+      verified post-submit. Exit: rho(last10) on the TRI
+      arm materially below the DIAG twin -> TRI earns the
+      matrix cell; identical bounded stall class -> the
+      honest operator cannot reach the lagged-map defect
+      and the cell records that bound. Both cancelled when
+      the answer is in; OBS jobs chained (13990596/598).
+
+- [~] Deterministic basin ejection on a declared stall
+      (05-Dec-2026). Serves the E07 5d plateau follow-up: the
+      live run proved escape-by-detonation works but arrived
+      ~70 calls ahead of LAM_STALL_STOP by luck -- an NG kick
+      fired at it574, its >50% population change forced a
+      LAMBDA recondition, the undamped step exploded +414%,
+      and recovery re-contracted to convergence at ~it608.
+      Question: can the verdict edge itself demote to the
+      same forced-LAMBDA recondition (no NG extrapolation),
+      ejecting the iterate deliberately? Parameter proposal
+      per ../AGENTS.md 9.1: LAM_STALL_KICK (logical, F) --
+      on a declared post-handoff stall, run the ng_kick
+      demote block (LAMBDA_ITERATION/COMPUTE_BA/CNT_LAM/
+      FIXED_T/FIX_IMPURITY set, stability state cleared)
+      and reset the stall accumulators; LAM_STALL_KICK_N
+      (integer, 3) caps total ejections, after which
+      LAM_STALL_STOP may still cap the budget. LAMBDA, not
+      a population dither: the ejecting ingredient was the
+      map's own undamped step, and a dither is an
+      unmotivated physics intervention. Evidence plan: warm
+      restart of the still-stalling dense-arm clone
+      (cancelled mid-plateau at mc~0.88) with
+      LAM_STALL_N~20 + KICK=T -- expect a stall_kick
+      ledger reason, one LAMBDA call, a detonation-sized
+      demand excursion, then either contraction toward
+      exit (success) or re-plateau (falsifies). Exit
+      criterion: verdict on mechanism fidelity plus a
+      built, key-documented flag; if the forced step does
+      not eject, the deficit is the NG extrapolation and
+      the design is revisited.
+
 - [x] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026, closed: plateau was
       a basin; NG-kick detonation ejected it; converged ~it608).
