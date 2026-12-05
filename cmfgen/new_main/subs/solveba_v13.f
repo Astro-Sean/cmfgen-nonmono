@@ -458,8 +458,10 @@
 	            JK=ATM(ID)%EQXzV
 	            IF(JK .LT. 1 .OR. JK .GT. NT-2)JK=0
 	            LADV_OK=(JK .EQ. 0)
-	            IF(.NOT. LADV_OK)
-	1          LADV_OK=.NOT. BA_QUAR_MASK(JK,I)
+	            IF(.NOT. LADV_OK)THEN
+	              LADV_OK=.TRUE.
+	              IF(LQUAR_OK)LADV_OK=.NOT. BA_QUAR_MASK(JK,I)
+	            END IF
 	            IF(LADV_OK)THEN
 	              IF(ABS(SE(ID)%STEQ_ADV(I)) .GT. T2)THEN
 	                T2=ABS(SE(ID)%STEQ_ADV(I))
