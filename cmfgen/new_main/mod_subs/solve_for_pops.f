@@ -561,6 +561,11 @@
 ! can re-arm it on an IN_ITS RD_LAMBDA re-arm).
 	LOGICAL, SAVE :: STALL_IN_WARMUP=.FALSE.
 	LOGICAL STALL_IN_WARM
+! Stationarity leg for the stall-ejection gate (05-Dec-2026): the
+! verdict's event legs measure a progress-rate bound, so KICK also
+! requires measured stationarity on the windowed median before it
+! may detonate (see LAM_STALL_STEP leg 3).
+	LOGICAL STALL_STAT
 	REAL(KIND=LDP) STALL_WMED,STALL_TGT
 	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY,
 	1         GET_FG_SWEEP_CLAMPS
@@ -3502,7 +3507,7 @@
 	      CALL LAM_STALL_STEP(STALL_MET,STALL_TGT,LAM_STALL_N,
 	1       LAM_STALL_WB,LAM_STALL_WPOS,LAM_STALL_NW,
 	2       LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_MLOW,LAM_N_FLAT_M,
-	3       LAM_STALL_NOW,STALL_WMED)
+	3       LAM_STALL_NOW,STALL_WMED,STALL_STAT)
 	      STALL_OSC=DEM_STALL_P2 .GT. 0.0_LDP .AND.
 	1       ABS(STALL_MET-DEM_STALL_P2) .LT.
 	2       0.5_LDP*ABS(STALL_MET-DEM_STALL_P1)
@@ -3529,27 +3534,51 @@
 	            WRITE(LUER,'(A)')'  LAM_STALL type: flat - demand'//
 	1           ' non-improving; monotone plateau or rho ~ 1 crawl.'
 	          END IF
+	          IF(LAM_STALL_KICK .AND. .NOT. STALL_IN_WARM .AND.
+	1            .NOT. STALL_STAT .AND.
+	2            LAM_N_KICK .LT. LAM_STALL_KICK_N)THEN
+	            WRITE(LUER,'(A)')'  LAM_STALL_KICK held: demand still'//
+	1           ' contracting on the windowed median (rho_est <'//
+	2           ' 0.995/call) - not a dead plateau.'
+	          END IF
+	        END IF
 	!
-	! edited 05-Dec-2026 [LAM_STALL_KICK, default F]: deterministic
-	! basin ejection on the declaration edge. The E07 5d plateau
-	! broke only because an NG kick chanced to fire ~70 calls ahead
-	! of the stop bound -- its >50% extrapolation forced a LAMBDA
-	! recondition, the undamped fixed-point step detonated +414%,
-	! and the rebuild/recovery path re-contracted to exit. This
-	! branch runs that same demote block deliberately (the ng_kick
-	! block minus the band extrapolation): the map's own repelling
-	! direction does the ejecting, so no population dither or other
-	! physics intervention is introduced. Gated to post-handoff
-	! stalls -- during warmup the call is already LAMBDA and the
-	! demote is meaningless. Accumulators and the latch are reset
-	! so the next call measures a fresh episode and LAM_STALL_STOP
-	! does not cap this call; once LAM_N_KICK reaches
-	! LAM_STALL_KICK_N the branch stops firing and the stop cap
-	! can still end a persistently stalled run.
+	! edited 05-Dec-2026 [LAM_STALL_KICK, default F]: candidate basin
+	! ejection on a stalled AND measured-stationary verdict. The E07
+	! 5d plateau broke only because an NG kick chanced to fire ~70
+	! calls ahead of the stop bound -- its >50% extrapolation forced
+	! a LAMBDA recondition, the undamped step detonated +414%, and
+	! the rebuild/recovery path re-contracted to exit. This branch
+	! runs the demote half of that chain (the ng_kick block minus the
+	! band extrapolation). MECHANISM UNVERIFIED: every observed
+	! escape bundled the NG band extrapolation (which moves POPS,
+	! R, V, SIGMA and refreshes SIGMA_TRUE) with the forced LAMBDA
+	! call, so whether the ejecting ingredient is the undamped map's
+	! repelling direction or the extrapolation itself is undecided
+	! until the flag first fires on a real dead plateau. The verdict
+	! alone is a progress-rate bound, not stationarity -- the
+	! STALL_STAT leg (median decline over the quarter window,
+	! rho_est >= 0.995) additionally requires the iterate to be
+	! measurably still before an invasive detonation may fire,
+	! protecting a slow-but-contracting run; since the verdict stays
+	! latched across the episode the kick can fire on any call the
+	! plateau is dead, not only on the declaration edge. Gated to
+	! post-handoff stalls -- during warmup the call is already
+	! LAMBDA and the demote is meaningless. A SCR_RITE checkpoints
+	! the plateau state before the excursion, and NEXT_NG is pushed
+	! a full cadence out so a due NG extrapolation cannot double-
+	! perturb the recovery. Accumulators and the latch are reset so
+	! the next call measures a fresh episode and LAM_STALL_STOP does
+	! not cap this call; once LAM_N_KICK reaches LAM_STALL_KICK_N
+	! the branch stops firing and the stop cap can still end a
+	! persistently stalled run.
 	!
 	          IF(LAM_STALL_KICK .AND. .NOT. STALL_IN_WARM .AND.
-	1            LAM_N_KICK .LT. LAM_STALL_KICK_N)THEN
+	1            STALL_STAT .AND.
+	2            LAM_N_KICK .LT. LAM_STALL_KICK_N)THEN
 	            LAM_N_KICK=LAM_N_KICK+1
+	            CALL SCR_RITE_V2(R,V,SIGMA,POPS,IREC,MAIN_COUNTER,
+	1             RITE_N_TIMES,LAST_NG,WRITE_RVSIG,NT,ND,LUSCR,NEWMOD)
 	            LAMBDA_ITERATION=.TRUE.
 	            CNT_LAM=0
 	            FIXED_T=.TRUE.
@@ -3559,6 +3588,7 @@
 	            LAM_STABLE_PROVEN=.FALSE.
 	            N_ACC_FULL=0
 	            T_HELD_PHASE=.FALSE.
+	            NEXT_NG=MAX(NEXT_NG,MAIN_COUNTER+ITS_PER_NG)
 	            CALL APPEND_ITER_REASON(ITER_REASON,'stall_kick')
 	            LAM_STALL_LOW=HUGE(1.0_LDP)
 	            LAM_N_FLAT=0
@@ -3573,7 +3603,6 @@
 	1            LAM_N_KICK,' - forced LAMBDA recondition; stall'//
 	2            ' accumulators reset for the post-kick episode.'
 	          END IF
-	        END IF
 	      ELSE
 	        LAM_N_STALL=0
 	      END IF
