@@ -1090,8 +1090,39 @@
 !
 	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DCHI(:)
 	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DETA(:)
+!
+! Off-diagonal band of the same operator [SOL_METH=TRI]:
+! MOM_ALO_*_M(K) is dJ(K)/d*(K-1), MOM_ALO_*_P(K) is dJ(K)/d*(K+1),
+! the GET_FG13_ALO_TRI convention. Filled from the exact
+! tridiagonal-inverse band MOM_TINV_* below; the diagonal is the
+! same inverse element (T^-1)_{KK}, replacing the earlier 1/TB
+! Jacobi estimate. Neighbours are still not differentiated in the
+! matrix itself: this is the source-response band of the solved
+! system, not a full Jacobian. Boundary columns carry no local
+! source and give zero entries.
+!
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DCHI_M(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DETA_M(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DCHI_P(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DETA_P(:)
 	LOGICAL :: MOM_ALO_VALID=.FALSE.
+	LOGICAL :: MOM_ALO_TRI_VALID=.FALSE.
 	INTEGER :: MOM_ALO_ND=0
+!
+! Tridiagonal-inverse band of the moment system just solved,
+! T*x=b with TA_NM lower, TB_NM diagonal, TC_NM upper:
+! MOM_TINV_D(K) = (T^-1)_{KK}, MOM_TINV_M(K) = (T^-1)_{K,K-1},
+! MOM_TINV_P(K) = (T^-1)_{K,K+1}. MOM_TINV_F/G hold the LU-pivot
+! recurrences. MOM_TINV_OK is FALSE when the solve failed or a
+! recurrence pivot vanished; the store then keeps the legacy 1/TB
+! diagonal and leaves the off-bands at zero.
+!
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_D(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_M(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_P(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_F(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_G(:)
+	LOGICAL :: MOM_TINV_OK=.FALSE.
 !
 ! JNEXT_RF_READ: pass-start snapshot of J_NEXT_FRQ used while
 ! MOM_KN_REFRESHING. The in-sweep compressing read is pure Jacobi
@@ -1332,6 +1363,8 @@
 !
 	NEW_R_GRID=.FALSE.
 	MOM_ALO_VALID=.FALSE.
+	MOM_ALO_TRI_VALID=.FALSE.
+	MOM_TINV_OK=.FALSE.
 !
 ! LUER is only assigned inside conditional blocks below; the DGTSV
 ! failure report could reach it unset. Fix it once per call.
@@ -3451,6 +3484,19 @@
 	  ALLOCATE(GT_DL(ND_NM),GT_D(ND_NM),GT_DU(ND_NM))
 	END IF
 !
+! Inverse-band store for the approximate-Lambda operator; same
+! sizing rule as the solve buffers.
+!
+	IF(.NOT. ALLOCATED(MOM_TINV_D))THEN
+	  ALLOCATE(MOM_TINV_D(ND_NM),MOM_TINV_M(ND_NM),
+	1         MOM_TINV_P(ND_NM),MOM_TINV_F(ND_NM),MOM_TINV_G(ND_NM))
+	ELSE IF(SIZE(MOM_TINV_D) .NE. ND_NM)THEN
+	  DEALLOCATE(MOM_TINV_D,MOM_TINV_M,MOM_TINV_P,
+	1           MOM_TINV_F,MOM_TINV_G)
+	  ALLOCATE(MOM_TINV_D(ND_NM),MOM_TINV_M(ND_NM),
+	1         MOM_TINV_P(ND_NM),MOM_TINV_F(ND_NM),MOM_TINV_G(ND_NM))
+	END IF
+!
 ! Repair mask reset moved ahead of the solve so a DGTSV failure can
 ! mark the whole frequency as rejected and the post-solve guards do
 ! not erase the mark.
@@ -3873,6 +3919,54 @@
 	    MOM_GS_MAXCHG=MAX(MOM_GS_MAXCHG,1.0E+30_LDP)
 	    MOM_INEXT_CAPPED=MOM_INEXT_CAPPED+ND_NM
 	  END IF
+	END IF
+!
+! Exact tridiagonal-inverse band for the approximate-Lambda store
+! [SOL_METH=TRI]. For row i of TA(i)*x(i-1)+TB(i)*x(i)+TC(i)*x(i+1)
+! =b(i), the LU-pivot recurrences
+!   f_1=d_1, f_i = d_i - a_i*c_{i-1}/f_{i-1}
+!   g_N=d_N, g_i = d_i - c_i*a_{i+1}/g_{i+1}
+! give (T^-1)_{ii}=1/(f_i+g_i-d_i), (T^-1)_{i,i-1}=
+! -(a_i/f_{i-1})*(T^-1)_{ii}, (T^-1)_{i,i+1}=
+! -(c_i/g_{i+1})*(T^-1)_{ii} (the banded-ALI inverse form,
+! Rybicki & Hummer 1991 A&A 245, 171; Usmani 1994). Computed here,
+! before the verbose diagnostics below reuse TA_NM as scratch, and
+! only when the solve converged: a failed solve leaves XM_BAD set
+! and the store falls back to the legacy 1/TB diagonal with zero
+! off-bands.
+!
+	IF(GT_INFO .EQ. 0)THEN
+	  MOM_TINV_F(1)=TB_NM(1)
+	  MOM_TINV_OK=(TB_NM(1) .NE. 0.0_LDP)
+	  DO I=2,ND_NM
+	    IF(.NOT. MOM_TINV_OK)EXIT
+	    MOM_TINV_F(I)=TB_NM(I)-
+	1                 TA_NM(I)*TC_NM(I-1)/MOM_TINV_F(I-1)
+	    MOM_TINV_OK=(MOM_TINV_F(I) .NE. 0.0_LDP)
+	  END DO
+	  MOM_TINV_G(ND_NM)=TB_NM(ND_NM)
+	  MOM_TINV_OK=MOM_TINV_OK .AND.
+	1             (TB_NM(ND_NM) .NE. 0.0_LDP)
+	  DO I=ND_NM-1,1,-1
+	    IF(.NOT. MOM_TINV_OK)EXIT
+	    MOM_TINV_G(I)=TB_NM(I)-
+	1                 TC_NM(I)*TA_NM(I+1)/MOM_TINV_G(I+1)
+	    MOM_TINV_OK=MOM_TINV_OK .AND.
+	1               (MOM_TINV_G(I) .NE. 0.0_LDP)
+	  END DO
+	  DO I=1,ND_NM
+	    IF(.NOT. MOM_TINV_OK)EXIT
+	    T1=MOM_TINV_F(I)+MOM_TINV_G(I)-TB_NM(I)
+	    MOM_TINV_OK=(T1 .NE. 0.0_LDP)
+	    IF(.NOT. MOM_TINV_OK)EXIT
+	    MOM_TINV_D(I)=1.0_LDP/T1
+	    MOM_TINV_M(I)=0.0_LDP
+	    MOM_TINV_P(I)=0.0_LDP
+	    IF(I .GT. 1)MOM_TINV_M(I)=
+	1      -TA_NM(I)*MOM_TINV_D(I)/MOM_TINV_F(I-1)
+	    IF(I .LT. ND_NM)MOM_TINV_P(I)=
+	1      -TC_NM(I)*MOM_TINV_D(I)/MOM_TINV_G(I+1)
+	  END DO
 	END IF
 !
 ! Check for negative mean intensities.
@@ -4360,24 +4454,75 @@
 ! edited by Sean Brennan (25-Sep-2026)
 !
 	  IF(.NOT. ALLOCATED(MOM_ALO_DCHI))THEN
-	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM))
+	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
+	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
+	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
 	  ELSE IF(SIZE(MOM_ALO_DCHI) .NE. ND_SM)THEN
-	    DEALLOCATE(MOM_ALO_DCHI,MOM_ALO_DETA)
-	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM))
+	    DEALLOCATE(MOM_ALO_DCHI,MOM_ALO_DETA,MOM_ALO_DCHI_M,
+	1             MOM_ALO_DETA_M,MOM_ALO_DCHI_P,MOM_ALO_DETA_P)
+	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
+	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
+	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
 	  END IF
 	  MOM_ALO_DCHI(1:ND_SM)=0.0_LDP
 	  MOM_ALO_DETA(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DCHI_M(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DETA_M(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DCHI_P(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DETA_P(1:ND_SM)=0.0_LDP
 	  DO I=1,ND_SM
 	    K=J_INDX_NM(I)
 	    IF(K .GE. 2 .AND. K .LE. ND_NM-1)THEN
 	      IF(TB_NM(K) .GT. 0.0_LDP .AND.
 	1         CHI_NM(K) .GT. 0.0_LDP)THEN
-	        MOM_ALO_DETA(I)=DTAUONQ_NM(K)/(TB_NM(K)*CHI_NM(K))
+!
+!		Exact-inverse upgrade (deliberate): (T^-1)_{KK} replaces
+!		1/TB_K. The Jacobi entry drops the local response that
+!		flows back through both neighbours; the inverse band is
+!		the same matrix row the solve used, so the diagonal is
+!		consistent with the stored off-diagonals.
+!
+	        IF(MOM_TINV_OK)THEN
+	          MOM_ALO_DETA(I)=MOM_TINV_D(K)*DTAUONQ_NM(K)/CHI_NM(K)
+	        ELSE
+	          MOM_ALO_DETA(I)=DTAUONQ_NM(K)/(TB_NM(K)*CHI_NM(K))
+	        END IF
 	        MOM_ALO_DCHI(I)=-SOURCE_NM(K)*MOM_ALO_DETA(I)
+	      END IF
+	      IF(MOM_TINV_OK)THEN
+!
+!		Column source responses db_L/dETA_L times the inverse
+!		element: dJ(K)/dETA(L) = (T^-1)_{KL} * db_L/dETA_L /
+!		R^2(K). The R^2 weight of the unknown cancels only on
+!		the diagonal. Interior columns carry
+!		DTAUONQ*SOURCE*R^2; the OUT_BC_TYPE>1 boundary row is
+!		the negated interior equation and carries -SOURCE*R^2;
+!		every other boundary row is a closure with no local
+!		source and gives a zero column. CHI<=0 columns are
+!		skipped like the diagonal's nonsense-entry rule.
+!
+	        T2=R_NM(K)*R_NM(K)
+	        T3=0.0_LDP
+	        IF(CHI_NM(K-1) .GT. 0.0_LDP)THEN
+	          IF(K-1 .GE. 2)THEN
+	            T3=DTAUONQ_NM(K-1)*R_NM(K-1)*R_NM(K-1)/CHI_NM(K-1)
+	          ELSE IF(OUT_BC_TYPE .GT. 1)THEN
+	            T3=-R_NM(1)*R_NM(1)/CHI_NM(1)
+	          END IF
+	        END IF
+	        MOM_ALO_DETA_M(I)=MOM_TINV_M(K)*T3/T2
+	        MOM_ALO_DCHI_M(I)=-SOURCE_NM(K-1)*MOM_ALO_DETA_M(I)
+	        T3=0.0_LDP
+	        IF(K+1 .LE. ND_NM-1 .AND.
+	1           CHI_NM(K+1) .GT. 0.0_LDP)T3=
+	2           DTAUONQ_NM(K+1)*R_NM(K+1)*R_NM(K+1)/CHI_NM(K+1)
+	        MOM_ALO_DETA_P(I)=MOM_TINV_P(K)*T3/T2
+	        MOM_ALO_DCHI_P(I)=-SOURCE_NM(K+1)*MOM_ALO_DETA_P(I)
 	      END IF
 	    END IF
 	  END DO
 	  MOM_ALO_VALID=.TRUE.
+	  MOM_ALO_TRI_VALID=MOM_TINV_OK
 	  MOM_ALO_ND=ND_SM
 	END IF
 	J_NEXT_VALID=.TRUE.
@@ -5682,6 +5827,38 @@
 	  IF(MOM_ALO_VALID .AND. MOM_ALO_ND .EQ. N)THEN
 	    DJDCHI(1:N)=MOM_ALO_DCHI(1:N)
 	    DJDETA(1:N)=MOM_ALO_DETA(1:N)
+	    VALID=.TRUE.
+	  END IF
+	END IF
+	RETURN
+	END
+!
+! GET_MOM_ALO_TRI: off-diagonal dJ/dCHI, dJ/dETA of the moment row
+! just solved, on the model grid. DJD*_M(K) is the response to the
+! source at depth K-1, DJD*_P(K) at K+1 -- the GET_FG13_ALO_TRI
+! convention, so DO_VAR_CONT fills TX(K,K-1) and TX(K,K+1)
+! identically on both routes. VALID=F until a non-refresh solve
+! has stored them with a converged inverse-band recurrence.
+!
+	SUBROUTINE GET_MOM_ALO_TRI(DJDCHI_M,DJDETA_M,DJDCHI_P,
+	1                         DJDETA_P,N,VALID)
+	USE SET_KIND_MODULE
+	USE MOD_MOM_J_NONMONO_V1, ONLY:
+	1     MOM_ALO_DCHI_M,MOM_ALO_DETA_M,MOM_ALO_DCHI_P,
+	2     MOM_ALO_DETA_P,MOM_ALO_TRI_VALID,MOM_ALO_ND
+	IMPLICIT NONE
+	INTEGER N
+	REAL(KIND=LDP) DJDCHI_M(N),DJDETA_M(N)
+	REAL(KIND=LDP) DJDCHI_P(N),DJDETA_P(N)
+	LOGICAL VALID
+	VALID=.FALSE.
+	IF(ALLOCATED(MOM_ALO_DCHI_M) .AND.
+	1   ALLOCATED(MOM_ALO_DETA_P))THEN
+	  IF(MOM_ALO_TRI_VALID .AND. MOM_ALO_ND .EQ. N)THEN
+	    DJDCHI_M(1:N)=MOM_ALO_DCHI_M(1:N)
+	    DJDETA_M(1:N)=MOM_ALO_DETA_M(1:N)
+	    DJDCHI_P(1:N)=MOM_ALO_DCHI_P(1:N)
+	    DJDETA_P(1:N)=MOM_ALO_DETA_P(1:N)
 	    VALID=.TRUE.
 	  END IF
 	END IF
