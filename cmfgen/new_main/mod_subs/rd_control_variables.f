@@ -1989,6 +1989,23 @@
 	    JFNK_COUPLED_SOB=.FALSE.
 	  END IF
 !
+! edited 05-Dec-2026: frozen-tier notice (devil's-advocate C3).
+! With the coupled tier off, JFNK admits Newton only into the
+! near-converged basin and evaluates the same fixed-J system
+! SOLVEBA already solves directly -- it cannot reduce
+! radiation-pinned demand, and ~2060 production admissions
+! produced zero useful commits. The warning makes that visible in
+! OUTGEN at read time; it changes no behaviour.
+!
+	  IF(USE_JFNK_SOLVER .AND. .NOT. JFNK_COUPLED)THEN
+	    WRITE(LUER,*)'Warning in RD_CONTROL_VARIABLES:'
+	    WRITE(LUER,*)'DO_JFNK=T with the coupled tier off arms only'
+	    WRITE(LUER,*)'the frozen-J residual -- the same fixed-J'
+	    WRITE(LUER,*)'system SOLVEBA solves directly. It cannot'
+	    WRITE(LUER,*)'reduce radiation-pinned demand; Newton commits'
+	    WRITE(LUER,*)'are not expected in this configuration.'
+	  END IF
+!
 	  JFNK_ANY_ITER=.FALSE.
 	  CALL RD_STORE_LOG(JFNK_ANY_ITER,'JFNK_ANYITER',L_FALSE,
 	1     'Debug: fire JFNK even on LAMBDA-designated calls?')
@@ -3952,6 +3969,12 @@
 !
 	  NG_ABSTAIN=.FALSE.
 !
+! NG_RHO_GATE carries no module initializer either; its base
+! default must be set here alongside NG_ABSTAIN so the absent-key
+! auto-set below survives its read site (same cursor constraint).
+!
+	  NG_RHO_GATE=.FALSE.
+!
 ! Rule 1: DO_NONMONO_KNOP. The Knop chi_hat formalism exists only in
 ! the BLANKeted INTEGRAL path of FG_J_CMF_NONMONO_V1, so GLOBAL_LINE
 ! must be BLANK (or NONE with all TRANS_*=BLANK, still validated
@@ -4479,6 +4502,23 @@
 	    END IF
 	  END IF
 !
+! edited 05-Dec-2026 [NG_RHO_GATE, default F]: on the non-mono
+! routes the absent key auto-sets T -- an unguarded cadence NG
+! sustained the documented S1 limit cycle, and the gate only
+! defers a gamble on measured non-contraction (rho >= 1), never a
+! step the map was going to take anyway. Explicit VADAT F stays
+! the opt-out. The probe sits outside the route blocks so KNOP
+! gets the same default; both routes share the marginal-map
+! failure class (K1's period-2 cycle was on KNOP).
+!
+	  CALL GET_KEY_STRING(TMP_STRING,'NG_RHO_GATE',L_FALSE,
+	1     L_FALSE_TMP)
+	  IF(.NOT. L_FALSE_TMP .AND.
+	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP))THEN
+	    NG_RHO_GATE=.TRUE.
+	    WRITE(LUER,'(A)')' nonmono auto-set: NG_RHO_GATE=T'
+	  END IF
+!
 ! HAS_LAGGED_FIELD: derived route flag, read by SOLVE_FOR_POPS and
 ! the DO_LAM_AUTO handoff in CMFGEN_SUB. Set here -- after Rule 2,
 ! which is the last auto-set able to rewrite USE_LAM_ES or
@@ -4870,6 +4910,13 @@
 !
 	  CALL RD_STORE_LOG(NG_ABSTAIN,'NG_ABSTAIN',L_FALSE,
 	1   'Hold non-contractive/non-positive NG components per-component?')
+!
+! NG_RHO_GATE: see CONTROL_VARIABLE_MOD. Optional (L_FALSE); the
+! absent-key non-mono auto-set above survives this read the same
+! way NG_ABSTAIN's does (no re-default here).
+!
+	  CALL RD_STORE_LOG(NG_RHO_GATE,'NG_RHO_GATE',L_FALSE,
+	1   'Defer NG extrapolation when measured rho >= 1?')
 !
 ! NG_SHADOW_DIAG: see CONTROL_VARIABLE_MOD. Diagnostics only;
 ! module-initialized .FALSE., so an absent key and unit-test
