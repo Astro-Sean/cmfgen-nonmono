@@ -4814,3 +4814,81 @@ Evidence plan: unit check via test_vadat_keys; then arm it on the
 proxy-fix validation run and confirm the exempted-churn channel
 quietens while the demand trajectory is unchanged.
 Exit criterion: FIX landed (commit id) + validation arm verdict.
+
+### 05-Dec-2026, continued -- devil's-advocate resolution: convergence-strategy fixes landed + investigations declared
+
+Context: adversarial review of the convergence strategy across SOB,
+KNOP and JFNK routes (full review in session notes). Adjudicated
+items below; code fixes landed in this commit set, the rest are
+declared bounded investigations per AGENTS.md 3.3.
+
+Landed:
+
+1. Post-warmup stability earning now reads
+   `MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)` at the .NOT. RD_LAMBDA
+   LAMBDA_ITERATION counter (solve_for_pops) -- same merge the
+   04-Dec fix applied inside RD_LAMBDA. Under KNOP the applied
+   metric could still earn release on damped quiet while
+   BA_ENTER_RAW sits at its 1e30 default. SOB path bit-identical.
+2. `_cmfgen_final_converged` (run_model_grid.py) no longer matches
+   `Converged exit deferred: ...` lines -- a held exit (resacc /
+   f-cap outstanding) previously satisfied the seed-chain marker
+   substring and could chain a flagged-unconverged state.
+3. `CONV_AUDIT_WRITE` gains the SE-residual leg: prints
+   BA_SE_RES / BA_SE_RES2 at converged and deferred-exit writes, so
+   the certificate records equation-residual, not only demand
+   classes. This is the residual instrumentation leg; it is a
+   record, not a gate.
+4. `NG_RHO_GATE` (VADAT, default F; absent-key auto-set T on
+   SOB/KNOP): defers a due NG extrapolation one call when
+   MAXCH/DEM_PREV >= 1 -- refuses to gamble on a non-contracting
+   call. Only delays; cannot inject instability. `g` code added to
+   the accel telemetry row.
+5. LAM_STALL verdict now discriminates stall type: period-2-like
+   (demand returns to two-calls-ago value) vs flat. Labels only;
+   the latch is unchanged.
+6. Frozen-tier notice: DO_JFNK=T with the coupled tier off now
+   prints a one-time LUER warning that frozen-JFNK cannot reduce
+   radiation-pinned demand and commits are not expected.
+
+Declared bounded investigations (not yet fixed):
+
+I-DA1 (C2, sigma hybridity). Question: what does piping
+SIGMA_TRUE into the continuum/ES formal J change on a converged
+production epoch? Lines already see SIGMA_TRUE; the V13/FG13 J
+sees clamped SIGMA, so the converged map is a hybrid operator.
+Evidence plan: diagnostic-flag A/B on one E07 epoch (new key,
+proposal owed per 9.1); measure mid-CSM EUV J bias vs the WP1
+baseline (~15-20% at plateau). Exit criterion: bias quantified and
+either bounded small or the systematic is documented in the
+method description.
+I-DA2 (nonlocal coupling). Question: does arming DO_NONLOC_SOB
+move the converged state? Currently F in every production config;
+the in-tree RH78 implementation drops V<=0 pairs and lacks
+three-point line shielding. Evidence plan: arm on one converged
+epoch behind the existing flag; compare converged demand,
+spectrum, line-force. Exit criterion: effect quantified or the
+V<=0-pair/shielding gaps bounded; DO_NOT arm if it reintroduces
+the documented SOLVEBA destabilization without a new plan.
+I-DA3 (JFNK reachability). Question: should the coupled tier be
+reachable by design (demand-admitted) rather than only via the
+reach-fail fallback? Requires a solver-behavior change plus a
+test run; the decisive measurement is whether a coupled-residual
+evaluation at a certified-converged state is small (residual
+experiment below). Exit criterion: coupled admission gated on
+measured residual, or frozen tier removed from production decks.
+I-DA4 (the falsification experiment). Question: is ||F|| small at
+certified-converged states? Run the frozen/coupled residual
+evaluation at the m15 it718 state and one E07 converged epoch.
+Kill threshold: if ||F|| is not small where the gate says
+converged, every converged epoch is an untested claim and the
+exit needs a residual leg, not an audit print.
+I-DA5 (KNOP/MOM march). Open already: the lagged GS march on the
+wavelength BVP needs the implicit/direct frequency-chain solve
+the WP-M5 verdict called for; the measured rho ~ 0.98-1.0 stands.
+No new code this pass.
+
+Verification this commit: build clean; unit batteries re-run
+(test_lam_handoff pins preserved -- the warmup LAM_STABLE_STEP
+call site is untouched; the post-warmup inline counter is a
+different site).
