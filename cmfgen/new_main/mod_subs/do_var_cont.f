@@ -382,6 +382,8 @@
 	         CALL GET_FG_ALO_DIAG(TA,TB,ND,ALO_OK)
 	       ELSE
 	         CALL GET_MOM_ALO_DIAG(TA,TB,ND,ALO_OK)
+	         IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
+	1           CALL GET_MOM_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
 	       END IF
 	     ELSE IF(DO_NONMONO_SOB)THEN
 	       IF(USE_LAM_ES)THEN
@@ -400,6 +402,8 @@
 	           CALL GET_FG_ALO_DIAG(TA,TB,ND,ALO_OK)
 	         ELSE IF(DO_FG13_ALO)THEN
 	           CALL GET_FG13_ALO_DIAG(TA,TB,ND,ALO_OK)
+	           IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
+	1             CALL GET_FG13_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
 	         END IF
 	       ELSE
 !
@@ -409,6 +413,8 @@
 ! SOB variant above.
 !
 	         CALL GET_MOM_ALO_DIAG(TA,TB,ND,ALO_OK)
+	         IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
+	1           CALL GET_MOM_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
 	       END IF
 	     END IF
 	     IF(ALO_OK)THEN
@@ -449,23 +455,26 @@
 !
 ! edited 28-Oct-2026: tridiagonal Lambda* off-diagonals
 ! [DO_FG13_ALO_TRI].  TRA/TRB are dJ(K)/dCHI,dETA at depth K-1;
-! TRC/TRD the same at K+1 (GET_FG13_ALO_TRI).  Effective only when
-! NUM_BNDS >= 3 -- with a diagonal BA the off-bands never reach VJ,
-! so the fill is skipped rather than wasted.  TRI_OK guards a
-! solver that never stored an operator (e.g. DO_SOB_FG_KNOP).
+! TRC/TRD the same at K+1.  The accessor is fetched next to the
+! diagonal above, from the SAME solver that produced J:
+! GET_FG13_ALO_TRI on the FG_J_CMF_V13 route, GET_MOM_ALO_TRI on
+! the moment-solver routes.  Mixing a foreign solver's bands with
+! this row's diagonal installed an inconsistent operator (the old
+! unconditional FG13 fetch).  Routes with no tridiagonal store yet
+! (FG_J_CMF_NONMONO_V1) leave TRI_OK false and the bands at zero.
+! Effective only when NUM_BNDS >= 3 -- with a diagonal BA the
+! off-bands never reach VJ, so the fill is skipped rather than
+! wasted.
 !
-	       IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)THEN
-	         CALL GET_FG13_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
-	         IF(TRI_OK)THEN
-	           DO K=2,ND
-	             TX(K,K-1,1)=TRA(K)*DENB(K)
-	             TX(K,K-1,2)=TRB(K)*DENB(K)
-	           END DO
-	           DO K=1,ND-1
-	             TX(K,K+1,1)=TRC(K)*DENB(K)
-	             TX(K,K+1,2)=TRD(K)*DENB(K)
-	           END DO
-	         END IF
+	       IF(TRI_OK)THEN
+	         DO K=2,ND
+	           TX(K,K-1,1)=TRA(K)*DENB(K)
+	           TX(K,K-1,2)=TRB(K)*DENB(K)
+	         END DO
+	         DO K=1,ND-1
+	           TX(K,K+1,1)=TRC(K)*DENB(K)
+	           TX(K,K+1,2)=TRD(K)*DENB(K)
+	         END DO
 	       END IF
 ! Confirm the fill is active once per BA iteration (do_var_cont is
 ! called per frequency; FIRST_FREQ gives one line per sweep).
@@ -499,8 +508,10 @@
 	             END IF
 	           END DO
 	           WRITE(LUER,'(A,2(1X,ES12.4),A)')
-	1          '  SOB ALO (FG) tri: |offdiag/diag| dJ/dETA [',
-	2          ALO_DMIN,ALO_DMAX,']'
+	1          '  '//TRIM(MERGE('KNOP','SOB ',DO_NONMONO_KNOP))//
+	2          ' ALO ('//TRIM(MERGE('FG ','MOM',USE_LAM_ES))//
+	3          ') tri: |offdiag/diag| dJ/dETA [',
+	4          ALO_DMIN,ALO_DMAX,']'
 	         END IF
 	       END IF
 !
@@ -524,6 +535,18 @@
 	             IF(QMASK(K))THEN
 	               TX(K,K,1)=0.0_LDP
 	               TX(K,K,2)=0.0_LDP
+!
+! Same rule for the stored tridiagonal bands: a frozen receiver row
+! emits no response to either neighbour's source.
+!
+	               IF(K .GT. 1)THEN
+	                 TX(K,K-1,1)=0.0_LDP
+	                 TX(K,K-1,2)=0.0_LDP
+	               END IF
+	               IF(K .LT. ND)THEN
+	                 TX(K,K+1,1)=0.0_LDP
+	                 TX(K,K+1,2)=0.0_LDP
+	               END IF
 	             END IF
 	           END DO
 	         END IF
