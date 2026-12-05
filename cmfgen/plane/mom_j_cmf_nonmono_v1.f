@@ -1093,13 +1093,16 @@
 !
 ! Off-diagonal band of the same operator [SOL_METH=TRI]:
 ! MOM_ALO_*_M(K) is dJ(K)/d*(K-1), MOM_ALO_*_P(K) is dJ(K)/d*(K+1),
-! the GET_FG13_ALO_TRI convention. Filled from the exact
-! tridiagonal-inverse band MOM_TINV_* below; the diagonal is the
-! same inverse element (T^-1)_{KK}, replacing the earlier 1/TB
-! Jacobi estimate. Neighbours are still not differentiated in the
-! matrix itself: this is the source-response band of the solved
-! system, not a full Jacobian. Boundary columns carry no local
-! source and give zero entries.
+! the GET_FG13_ALO_TRI convention. An SM column is not a single
+! expanded-grid row: ETA_NM/CHI_NM are log-cubic interpolants, so a
+! bump of ETA_SM(L) reaches every NM node whose interpolation
+! stencil touches L (FD-verified ~2 intervals, 17 NM nodes on the
+! test grid). The band entries are therefore filled from per-column
+! multi-RHS DGTSV solves on the final TA/TB/TC: T*y_L = s_L with
+! s_L the distributed column source, read off the anchor rows
+! J_INDX_NM(I). CHI holds the matrix fixed and differentiates the
+! source only (db/dCHI = -SOURCE*db/dETA). Boundary columns carry
+! the negated-row -SOURCE*R^2 under OUT_BC_TYPE>1, else zero.
 !
 	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DCHI_M(:)
 	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_DETA_M(:)
@@ -1109,20 +1112,16 @@
 	LOGICAL :: MOM_ALO_TRI_VALID=.FALSE.
 	INTEGER :: MOM_ALO_ND=0
 !
-! Tridiagonal-inverse band of the moment system just solved,
-! T*x=b with TA_NM lower, TB_NM diagonal, TC_NM upper:
-! MOM_TINV_D(K) = (T^-1)_{KK}, MOM_TINV_M(K) = (T^-1)_{K,K-1},
-! MOM_TINV_P(K) = (T^-1)_{K,K+1}. MOM_TINV_F/G hold the LU-pivot
-! recurrences. MOM_TINV_OK is FALSE when the solve failed or a
-! recurrence pivot vanished; the store then keeps the legacy 1/TB
-! diagonal and leaves the off-bands at zero.
+! Column-solve workspaces for the store. MOM_ALO_YSM holds the
+! bumped LOG inputs, MOM_ALO_CF the perturbed cubic coefficients,
+! MOM_ALO_Y the (ND_NM,ND_SM) RHS/solution matrix for one multi-RHS
+! DGTSV. ALO_FD_EPS is the relative interpolation bump, inside the
+! piecewise-linear regime of the monotone cubic.
 !
-	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_D(:)
-	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_M(:)
-	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_P(:)
-	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_F(:)
-	REAL(KIND=LDP), ALLOCATABLE :: MOM_TINV_G(:)
-	LOGICAL :: MOM_TINV_OK=.FALSE.
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_YSM(:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_CF(:,:)
+	REAL(KIND=LDP), ALLOCATABLE :: MOM_ALO_Y(:,:)
+	REAL(KIND=LDP), PARAMETER :: ALO_FD_EPS=1.0E-4_LDP
 !
 ! JNEXT_RF_READ: pass-start snapshot of J_NEXT_FRQ used while
 ! MOM_KN_REFRESHING. The in-sweep compressing read is pure Jacobi
@@ -1344,7 +1343,7 @@
 ! matrix arguments, so the coefficients are copied before each call).
 !
 	REAL(KIND=LDP), ALLOCATABLE :: GT_DL(:),GT_D(:),GT_DU(:)
-	INTEGER IT1,I,J,K,N_CAP
+	INTEGER IT1,I,J,K,L,N_CAP
 	INTEGER NFOOT_J,NFOOT_H
 	INTEGER, PARAMETER :: IONE=1
 	INTEGER IOS
@@ -1364,7 +1363,6 @@
 	NEW_R_GRID=.FALSE.
 	MOM_ALO_VALID=.FALSE.
 	MOM_ALO_TRI_VALID=.FALSE.
-	MOM_TINV_OK=.FALSE.
 !
 ! LUER is only assigned inside conditional blocks below; the DGTSV
 ! failure report could reach it unset. Fix it once per call.
@@ -3484,17 +3482,17 @@
 	  ALLOCATE(GT_DL(ND_NM),GT_D(ND_NM),GT_DU(ND_NM))
 	END IF
 !
-! Inverse-band store for the approximate-Lambda operator; same
+! Column-solve workspaces for the approximate-Lambda store; same
 ! sizing rule as the solve buffers.
 !
-	IF(.NOT. ALLOCATED(MOM_TINV_D))THEN
-	  ALLOCATE(MOM_TINV_D(ND_NM),MOM_TINV_M(ND_NM),
-	1         MOM_TINV_P(ND_NM),MOM_TINV_F(ND_NM),MOM_TINV_G(ND_NM))
-	ELSE IF(SIZE(MOM_TINV_D) .NE. ND_NM)THEN
-	  DEALLOCATE(MOM_TINV_D,MOM_TINV_M,MOM_TINV_P,
-	1           MOM_TINV_F,MOM_TINV_G)
-	  ALLOCATE(MOM_TINV_D(ND_NM),MOM_TINV_M(ND_NM),
-	1         MOM_TINV_P(ND_NM),MOM_TINV_F(ND_NM),MOM_TINV_G(ND_NM))
+	IF(.NOT. ALLOCATED(MOM_ALO_YSM))THEN
+	  ALLOCATE(MOM_ALO_YSM(ND_SM),MOM_ALO_CF(ND_SM,4),
+	1         MOM_ALO_Y(ND_NM,ND_SM))
+	ELSE IF(SIZE(MOM_ALO_Y,1) .NE. ND_NM .OR.
+	1      SIZE(MOM_ALO_Y,2) .NE. ND_SM)THEN
+	  DEALLOCATE(MOM_ALO_YSM,MOM_ALO_CF,MOM_ALO_Y)
+	  ALLOCATE(MOM_ALO_YSM(ND_SM),MOM_ALO_CF(ND_SM,4),
+	1         MOM_ALO_Y(ND_NM,ND_SM))
 	END IF
 !
 ! Repair mask reset moved ahead of the solve so a DGTSV failure can
@@ -3921,52 +3919,167 @@
 	  END IF
 	END IF
 !
-! Exact tridiagonal-inverse band for the approximate-Lambda store
-! [SOL_METH=TRI]. For row i of TA(i)*x(i-1)+TB(i)*x(i)+TC(i)*x(i+1)
-! =b(i), the LU-pivot recurrences
-!   f_1=d_1, f_i = d_i - a_i*c_{i-1}/f_{i-1}
-!   g_N=d_N, g_i = d_i - c_i*a_{i+1}/g_{i+1}
-! give (T^-1)_{ii}=1/(f_i+g_i-d_i), (T^-1)_{i,i-1}=
-! -(a_i/f_{i-1})*(T^-1)_{ii}, (T^-1)_{i,i+1}=
-! -(c_i/g_{i+1})*(T^-1)_{ii} (the banded-ALI inverse form,
-! Rybicki & Hummer 1991 A&A 245, 171; Usmani 1994). Computed here,
-! before the verbose diagnostics below reuse TA_NM as scratch, and
-! only when the solve converged: a failed solve leaves XM_BAD set
-! and the store falls back to the legacy 1/TB diagonal with zero
-! off-bands.
+! Approximate-Lambda column store [SOL_METH=TRI]. On the expanded
+! grid an SM column is not a single row: ETA_NM/CHI_NM are
+! log-cubic interpolants, so a bump of ETA_SM(L) reaches every NM
+! node whose interpolation stencil touches L (FD-verified ~2
+! intervals, 17 nodes at ND=24). The honest dJ_SM/dETA_SM(L) is
+! the solved response to the distributed column source
+! s_nm(L) = (d b_nm/dETA_NM) * dETA_NM(nm)/dETA_SM(L): the weights
+! are finite-differenced out of the same MON_INT_FUNS_V2
+! log-interpolation the solve used (ALO_FD_EPS relative bump,
+! inside the piecewise-linear regime), the ND_SM column systems go
+! through one multi-RHS DGTSV on the final TA/TB/TC, and the band
+! entries are read off the anchor rows J_INDX_NM(I).
 !
-	IF(GT_INFO .EQ. 0)THEN
-	  MOM_TINV_F(1)=TB_NM(1)
-	  MOM_TINV_OK=(TB_NM(1) .NE. 0.0_LDP)
-	  DO I=2,ND_NM
-	    IF(.NOT. MOM_TINV_OK)EXIT
-	    MOM_TINV_F(I)=TB_NM(I)-
-	1                 TA_NM(I)*TC_NM(I-1)/MOM_TINV_F(I-1)
-	    MOM_TINV_OK=(MOM_TINV_F(I) .NE. 0.0_LDP)
+! CHI holds the matrix fixed (source-only differentiation): the
+! column RHS is -SOURCE_NM times the eta one. The negated
+! OUT_BC_TYPE>1 row carries -SOURCE*R^2 as its local source, so
+! its eta factor is -R^2/CHI and the same -SOURCE prefactor covers
+! it in the chi direction. Other boundary rows are closures with
+! no local source (zero columns). Lagged fields and the matrix
+! itself are held fixed -- a per-solve operator, not an iteration
+! map. Computed before the verbose diagnostics below reuse TA_NM
+! as scratch; on a failed solve the store keeps the 1/TB fallback
+! diagonal with zero off-bands.
+! edited by Sean Brennan (15-Oct-2026)
+!
+	IF(.NOT. MOM_KN_REFRESHING)THEN
+	  IF(.NOT. ALLOCATED(MOM_ALO_DCHI))THEN
+	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
+	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
+	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
+	  ELSE IF(SIZE(MOM_ALO_DCHI) .NE. ND_SM)THEN
+	    DEALLOCATE(MOM_ALO_DCHI,MOM_ALO_DETA,MOM_ALO_DCHI_M,
+	1             MOM_ALO_DETA_M,MOM_ALO_DCHI_P,MOM_ALO_DETA_P)
+	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
+	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
+	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
+	  END IF
+	  MOM_ALO_DCHI(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DETA(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DCHI_M(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DETA_M(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DCHI_P(1:ND_SM)=0.0_LDP
+	  MOM_ALO_DETA_P(1:ND_SM)=0.0_LDP
+!
+!	  Legacy 1/TB diagonal as the failure fallback; the column
+!	  solves below overwrite it whenever they run.
+!
+	  DO I=1,ND_SM
+	    K=J_INDX_NM(I)
+	    IF(K .GE. 2 .AND. K .LE. ND_NM-1 .AND.
+	1       TB_NM(K) .GT. 0.0_LDP .AND.
+	1       CHI_NM(K) .GT. 0.0_LDP)THEN
+	      MOM_ALO_DETA(I)=DTAUONQ_NM(K)/(TB_NM(K)*CHI_NM(K))
+	      MOM_ALO_DCHI(I)=-SOURCE_NM(K)*MOM_ALO_DETA(I)
+	    END IF
 	  END DO
-	  MOM_TINV_G(ND_NM)=TB_NM(ND_NM)
-	  MOM_TINV_OK=MOM_TINV_OK .AND.
-	1             (TB_NM(ND_NM) .NE. 0.0_LDP)
-	  DO I=ND_NM-1,1,-1
-	    IF(.NOT. MOM_TINV_OK)EXIT
-	    MOM_TINV_G(I)=TB_NM(I)-
-	1                 TC_NM(I)*TA_NM(I+1)/MOM_TINV_G(I+1)
-	    MOM_TINV_OK=MOM_TINV_OK .AND.
-	1               (MOM_TINV_G(I) .NE. 0.0_LDP)
-	  END DO
-	  DO I=1,ND_NM
-	    IF(.NOT. MOM_TINV_OK)EXIT
-	    T1=MOM_TINV_F(I)+MOM_TINV_G(I)-TB_NM(I)
-	    MOM_TINV_OK=(T1 .NE. 0.0_LDP)
-	    IF(.NOT. MOM_TINV_OK)EXIT
-	    MOM_TINV_D(I)=1.0_LDP/T1
-	    MOM_TINV_M(I)=0.0_LDP
-	    MOM_TINV_P(I)=0.0_LDP
-	    IF(I .GT. 1)MOM_TINV_M(I)=
-	1      -TA_NM(I)*MOM_TINV_D(I)/MOM_TINV_F(I-1)
-	    IF(I .LT. ND_NM)MOM_TINV_P(I)=
-	1      -TC_NM(I)*MOM_TINV_D(I)/MOM_TINV_G(I+1)
-	  END DO
+!
+	  IF(GT_INFO .EQ. 0)THEN
+	    T5=LOG(1.0_LDP+ALO_FD_EPS)
+	    DO L=1,ND_SM
+	      MOM_ALO_Y(1:ND_NM,L)=0.0_LDP
+	      IF(ETA_SM(L) .LE. 0.0_LDP)CYCLE
+	      DO I=1,ND_SM
+	        MOM_ALO_YSM(I)=LOG(MERGE(ETA_SM(I),1.0E-290_LDP,
+	1          ETA_SM(I) .GT. 0.0_LDP))
+	      END DO
+	      MOM_ALO_YSM(L)=MOM_ALO_YSM(L)+T5
+	      CALL MON_INT_FUNS_V2(MOM_ALO_CF,MOM_ALO_YSM,
+	1          LOG_R_SM_NM,ND_SM)
+	      T4=ALO_FD_EPS*ETA_SM(L)
+	      DO I=2,ND_NM-1
+	        K=R_PNT_NM(I)
+	        T1=LOG(R_NM(I)/R_SM(K))
+	        T2=((MOM_ALO_CF(K,1)*T1+MOM_ALO_CF(K,2))*T1+
+	1          MOM_ALO_CF(K,3))*T1+MOM_ALO_CF(K,4)
+	        IF(CHI_NM(I) .GT. 0.0_LDP)MOM_ALO_Y(I,L)=
+	1          DTAUONQ_NM(I)*R_NM(I)*R_NM(I)*
+	2          (EXP(T2)-ETA_NM(I))/(T4*CHI_NM(I))
+	      END DO
+	      IF(OUT_BC_TYPE .GT. 1 .AND.
+	1         CHI_NM(1) .GT. 0.0_LDP)THEN
+	        K=R_PNT_NM(1)
+	        T1=LOG(R_NM(1)/R_SM(K))
+	        T2=((MOM_ALO_CF(K,1)*T1+MOM_ALO_CF(K,2))*T1+
+	1          MOM_ALO_CF(K,3))*T1+MOM_ALO_CF(K,4)
+	        MOM_ALO_Y(1,L)=-R_NM(1)*R_NM(1)*
+	1          (EXP(T2)-ETA_NM(1))/(T4*CHI_NM(1))
+	      END IF
+	    END DO
+	    GT_DL(1:ND_NM-1)=TA_NM(2:ND_NM)
+	    GT_DU(1:ND_NM-1)=TC_NM(1:ND_NM-1)
+	    GT_D(1:ND_NM)=TB_NM(1:ND_NM)
+	    CALL DGTSV(ND_NM,ND_SM,GT_DL,GT_D,GT_DU,
+	1      MOM_ALO_Y,ND_NM,GT_INFO)
+	    MOM_ALO_TRI_VALID=(GT_INFO .EQ. 0)
+	    IF(GT_INFO .EQ. 0)THEN
+	      DO I=1,ND_SM
+	        K=J_INDX_NM(I)
+	        T4=R_SM(I)*R_SM(I)
+	        MOM_ALO_DETA(I)=MOM_ALO_Y(K,I)/T4
+	        IF(I .GT. 1)
+	1          MOM_ALO_DETA_M(I)=MOM_ALO_Y(K,I-1)/T4
+	        IF(I .LT. ND_SM)
+	1          MOM_ALO_DETA_P(I)=MOM_ALO_Y(K,I+1)/T4
+	      END DO
+	    END IF
+!
+!	    CHI direction, source-only differentiation: the same
+!	    distributed support times -SOURCE_NM.
+!
+	    DO L=1,ND_SM
+	      MOM_ALO_Y(1:ND_NM,L)=0.0_LDP
+	      IF(CHI_SM(L) .LE. 0.0_LDP)CYCLE
+	      DO I=1,ND_SM
+	        MOM_ALO_YSM(I)=LOG(MERGE(CHI_SM(I),1.0E-290_LDP,
+	1          CHI_SM(I) .GT. 0.0_LDP))
+	      END DO
+	      MOM_ALO_YSM(L)=MOM_ALO_YSM(L)+T5
+	      CALL MON_INT_FUNS_V2(MOM_ALO_CF,MOM_ALO_YSM,
+	1          LOG_R_SM_NM,ND_SM)
+	      T4=ALO_FD_EPS*CHI_SM(L)
+	      DO I=2,ND_NM-1
+	        K=R_PNT_NM(I)
+	        T1=LOG(R_NM(I)/R_SM(K))
+	        T2=((MOM_ALO_CF(K,1)*T1+MOM_ALO_CF(K,2))*T1+
+	1          MOM_ALO_CF(K,3))*T1+MOM_ALO_CF(K,4)
+	        IF(CHI_NM(I) .GT. 0.0_LDP)MOM_ALO_Y(I,L)=
+	1          -SOURCE_NM(I)*DTAUONQ_NM(I)*R_NM(I)*R_NM(I)*
+	2          (EXP(T2)-CHI_NM(I))/(T4*CHI_NM(I))
+	      END DO
+	      IF(OUT_BC_TYPE .GT. 1 .AND.
+	1         CHI_NM(1) .GT. 0.0_LDP)THEN
+	        K=R_PNT_NM(1)
+	        T1=LOG(R_NM(1)/R_SM(K))
+	        T2=((MOM_ALO_CF(K,1)*T1+MOM_ALO_CF(K,2))*T1+
+	1          MOM_ALO_CF(K,3))*T1+MOM_ALO_CF(K,4)
+	        MOM_ALO_Y(1,L)=SOURCE_NM(1)*R_NM(1)*R_NM(1)*
+	1          (EXP(T2)-CHI_NM(1))/(T4*CHI_NM(1))
+	      END IF
+	    END DO
+	    GT_DL(1:ND_NM-1)=TA_NM(2:ND_NM)
+	    GT_DU(1:ND_NM-1)=TC_NM(1:ND_NM-1)
+	    GT_D(1:ND_NM)=TB_NM(1:ND_NM)
+	    CALL DGTSV(ND_NM,ND_SM,GT_DL,GT_D,GT_DU,
+	1      MOM_ALO_Y,ND_NM,GT_INFO)
+	    MOM_ALO_TRI_VALID=MOM_ALO_TRI_VALID .AND.
+	1      (GT_INFO .EQ. 0)
+	    IF(GT_INFO .EQ. 0)THEN
+	      DO I=1,ND_SM
+	        K=J_INDX_NM(I)
+	        T4=R_SM(I)*R_SM(I)
+	        MOM_ALO_DCHI(I)=MOM_ALO_Y(K,I)/T4
+	        IF(I .GT. 1)
+	1          MOM_ALO_DCHI_M(I)=MOM_ALO_Y(K,I-1)/T4
+	        IF(I .LT. ND_SM)
+	1          MOM_ALO_DCHI_P(I)=MOM_ALO_Y(K,I+1)/T4
+	      END DO
+	    END IF
+	  END IF
+	  MOM_ALO_VALID=.TRUE.
+	  MOM_ALO_ND=ND_SM
 	END IF
 !
 ! Check for negative mean intensities.
@@ -4440,90 +4553,6 @@
 	  DO I=1,ND_SM
 	    MOM_CELL_QUAR(I)=XM_BAD_NM(J_INDX_NM(I))
 	  END DO
-!
-! Model-grid diagonal of this frequency's moment row. The unknown is
-! R^2*J and the local source piece of the RHS is
-! DTAUONQ*SOURCE*R^2 with SOURCE=ETA/CHI. Holding the off-diagonal
-! depths and the lagged upwind fixed,
-!   dJ/dETA = DTAUONQ / (TB * CHI)
-!   dJ/dCHI = -SOURCE * dJ/dETA
-! TB includes PSI = DTAUONQ*|Q|, so a compressing depth (Q<0, upwind
-! = J_NEXT) has a smaller local response. J_NEXT itself is not
-! differentiated: it is the outer iteration. Boundary rows are left
-! at zero; they are closures, not local-source rows.
-! edited by Sean Brennan (25-Sep-2026)
-!
-	  IF(.NOT. ALLOCATED(MOM_ALO_DCHI))THEN
-	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
-	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
-	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
-	  ELSE IF(SIZE(MOM_ALO_DCHI) .NE. ND_SM)THEN
-	    DEALLOCATE(MOM_ALO_DCHI,MOM_ALO_DETA,MOM_ALO_DCHI_M,
-	1             MOM_ALO_DETA_M,MOM_ALO_DCHI_P,MOM_ALO_DETA_P)
-	    ALLOCATE(MOM_ALO_DCHI(ND_SM),MOM_ALO_DETA(ND_SM),
-	1           MOM_ALO_DCHI_M(ND_SM),MOM_ALO_DETA_M(ND_SM),
-	2           MOM_ALO_DCHI_P(ND_SM),MOM_ALO_DETA_P(ND_SM))
-	  END IF
-	  MOM_ALO_DCHI(1:ND_SM)=0.0_LDP
-	  MOM_ALO_DETA(1:ND_SM)=0.0_LDP
-	  MOM_ALO_DCHI_M(1:ND_SM)=0.0_LDP
-	  MOM_ALO_DETA_M(1:ND_SM)=0.0_LDP
-	  MOM_ALO_DCHI_P(1:ND_SM)=0.0_LDP
-	  MOM_ALO_DETA_P(1:ND_SM)=0.0_LDP
-	  DO I=1,ND_SM
-	    K=J_INDX_NM(I)
-	    IF(K .GE. 2 .AND. K .LE. ND_NM-1)THEN
-	      IF(TB_NM(K) .GT. 0.0_LDP .AND.
-	1         CHI_NM(K) .GT. 0.0_LDP)THEN
-!
-!		Exact-inverse upgrade (deliberate): (T^-1)_{KK} replaces
-!		1/TB_K. The Jacobi entry drops the local response that
-!		flows back through both neighbours; the inverse band is
-!		the same matrix row the solve used, so the diagonal is
-!		consistent with the stored off-diagonals.
-!
-	        IF(MOM_TINV_OK)THEN
-	          MOM_ALO_DETA(I)=MOM_TINV_D(K)*DTAUONQ_NM(K)/CHI_NM(K)
-	        ELSE
-	          MOM_ALO_DETA(I)=DTAUONQ_NM(K)/(TB_NM(K)*CHI_NM(K))
-	        END IF
-	        MOM_ALO_DCHI(I)=-SOURCE_NM(K)*MOM_ALO_DETA(I)
-	      END IF
-	      IF(MOM_TINV_OK)THEN
-!
-!		Column source responses db_L/dETA_L times the inverse
-!		element: dJ(K)/dETA(L) = (T^-1)_{KL} * db_L/dETA_L /
-!		R^2(K). The R^2 weight of the unknown cancels only on
-!		the diagonal. Interior columns carry
-!		DTAUONQ*SOURCE*R^2; the OUT_BC_TYPE>1 boundary row is
-!		the negated interior equation and carries -SOURCE*R^2;
-!		every other boundary row is a closure with no local
-!		source and gives a zero column. CHI<=0 columns are
-!		skipped like the diagonal's nonsense-entry rule.
-!
-	        T2=R_NM(K)*R_NM(K)
-	        T3=0.0_LDP
-	        IF(CHI_NM(K-1) .GT. 0.0_LDP)THEN
-	          IF(K-1 .GE. 2)THEN
-	            T3=DTAUONQ_NM(K-1)*R_NM(K-1)*R_NM(K-1)/CHI_NM(K-1)
-	          ELSE IF(OUT_BC_TYPE .GT. 1)THEN
-	            T3=-R_NM(1)*R_NM(1)/CHI_NM(1)
-	          END IF
-	        END IF
-	        MOM_ALO_DETA_M(I)=MOM_TINV_M(K)*T3/T2
-	        MOM_ALO_DCHI_M(I)=-SOURCE_NM(K-1)*MOM_ALO_DETA_M(I)
-	        T3=0.0_LDP
-	        IF(K+1 .LE. ND_NM-1 .AND.
-	1           CHI_NM(K+1) .GT. 0.0_LDP)T3=
-	2           DTAUONQ_NM(K+1)*R_NM(K+1)*R_NM(K+1)/CHI_NM(K+1)
-	        MOM_ALO_DETA_P(I)=MOM_TINV_P(K)*T3/T2
-	        MOM_ALO_DCHI_P(I)=-SOURCE_NM(K+1)*MOM_ALO_DETA_P(I)
-	      END IF
-	    END IF
-	  END DO
-	  MOM_ALO_VALID=.TRUE.
-	  MOM_ALO_TRI_VALID=MOM_TINV_OK
-	  MOM_ALO_ND=ND_SM
 	END IF
 	J_NEXT_VALID=.TRUE.
 !
