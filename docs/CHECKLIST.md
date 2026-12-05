@@ -183,6 +183,38 @@
       flag is implemented, built clean, documented and
       opt-in (F by default); arm it on production decks
       whose stall histories show true dead plateaus.
+      RESOLUTION (05-Dec-2026, devil's-advocate pass):
+      the review forced four repairs on the merged
+      implementation. (1) CLAIM NARROWED: every observed
+      escape bundled the NG band extrapolation with the
+      forced LAMBDA call, so the block now documents
+      itself as a CANDIDATE ejection -- whether the
+      ejecting ingredient is the undamped-map step or
+      the omitted extrapolation is open until the flag
+      fires on a real dead plateau. (2) FIRE GATE
+      TIGHTENED: the two-leg verdict is a progress-rate
+      bound -- a run contracting steadily below the
+      1%-per-call event threshold reads dead exactly
+      like a basin. LAM_STALL_STEP leg 3 (STATIONARY)
+      measures the windowed median's own decline
+      (rho_est >= 0.995 over the quarter window) and the
+      kick requires it; a held ejection prints once per
+      episode, and because the verdict latches the kick
+      can fire on any stalled call, not only the edge.
+      (3) SAFETY: the kick now checkpoints the plateau
+      (SCR_RITE) before the excursion and defers
+      NEXT_NG a full cadence so a due NG extrapolation
+      cannot double-perturb the recovery. (4) SILENT
+      DISABLES: LAM_STALL_N in 1..3 (median window
+      cannot fill) and LAM_STALL_KICK_N < 0 now warn in
+      CHECK_PARAM_CONSISTENCY / RD_CONTROL_VARIABLES
+      instead of reading as instrumented. UNRESOLVED:
+      the verdict counters and LAM_N_KICK reset on every
+      restart/requeue -- a run segmented shorter than
+      LAM_STALL_N never declares; documented in
+      NONMONO_KEYS as an operational constraint rather
+      than fixed (persisting per-episode state through
+      SCRTEMP is a separate change class).
 
 - [x] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026, closed: plateau was
@@ -555,6 +587,15 @@
       deposition, so a hard luminosity leg would be wrong for
       this model class; exempted demand released 4.6E-2 pct
       (margin -1.34 dex), exit demand 4.9E-2 pct vs EPS=1.
+      RESIDUAL LOCATIONS (05-Dec-2026): CONV_AUDIT_WRITE now
+      prints the winner indices -- RES_LOC (level, depth of the
+      BA_SE_RES max) and RES_LOC_ACT (the actionable-sector
+      winner) -- plumbed from SOLVEBA_V13's scan through
+      CONTROL_VARIABLE_MOD to both exit call sites, so a
+      converged-certificate audit names the residual sector
+      instead of quoting an unattributed absolute. The
+      relative-normalisation gate leg itself remains deferred
+      to a declared parameter proposal.
 
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
