@@ -67,10 +67,28 @@
       unaffected), 'se res actionable' ITER_SUM row, and
       'actionable-sector residual'/'worst actionable eqn'
       lines in the resacc OUTGEN block. resacc job resubmitted
-      on the new binary (13988805) -- its verdict decides
-      field-lag (actionable residual jumps after each applied
-      step) vs floor (actionable residual flat while the
-      stall grinds).
+      on the new binary (13988805); verdict: se_res_act ==
+      se_res = 4.9436E+07, winner var191 (FeV:lev1) at d120 --
+      the saturating residual is a REAL demanded correction on
+      an actionable row (population above the floor), not
+      floored noise. The saturation is genuine, and it lives
+      at the deepest cells while the stall lives at d81-86 --
+      residual and demand measure different sectors. The
+      field-lag vs floor discriminator came from the ledger
+      instead: maxch_app/maxch ~ 1.01 every call means the
+      full ~1.35% correction commits each iteration yet the
+      same cells re-pin at ~1.35% demand the next call -- the
+      population step lands and the radiation-field update
+      undoes it. That is the operator-splitting fixed-point
+      signature (the RH92 asymptotic regime), consistent with
+      all three operator arms being inert. All clones
+      cancelled once their questions answered; the live run
+      (13984083) is the control, grinding toward the
+      LAM_STALL bound near it645. Open: basin vs floor is
+      only answered by the control; the it639-converged
+      predecessor says a sub-0.05% fixed point exists on this
+      model+epoch (deck diff unverified -- could not locate
+      its VADAT on disk).
 
 - [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
