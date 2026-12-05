@@ -411,12 +411,16 @@
 !
       SUBROUTINE CONV_AUDIT_WRITE(LUER,ACTIVE,EX_MAXCH,EPS,&
      &     EXM,EXR,SAT_RAW,QUAR_CNT,MASK_N,FCAP_CNT,LUM_OI,FIXT,&
-     &     SE_RES,SE_RES2,SE_LOC,SE_ACT_LOC)
+     &     SE_RES,SE_RES2,SE_LOC,SE_ACT_LOC,&
+     &     SE_RES_ACT,SE_POP,SE_APOP,DEM_PFL)
       INTEGER, INTENT(IN) :: LUER,QUAR_CNT,MASK_N,FCAP_CNT
       INTEGER, INTENT(IN) :: SE_LOC(2),SE_ACT_LOC(2)
       REAL(KIND=LDP), INTENT(IN) :: EX_MAXCH,EPS,EXM,EXR,SAT_RAW
       REAL(KIND=LDP), INTENT(IN) :: LUM_OI,SE_RES,SE_RES2
+      REAL(KIND=LDP), INTENT(IN) :: SE_RES_ACT,SE_POP,SE_APOP,DEM_PFL
       LOGICAL, INTENT(IN) :: ACTIVE,FIXT
+      CHARACTER(LEN=6) FLR1,FLR2
+      REAL(KIND=LDP) RPOP1,RPOP2
       IF(.NOT. ACTIVE)RETURN
       WRITE(LUER,'(4X,A)')'exit audit:'
       WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3)')&
@@ -432,11 +436,35 @@
 ! SE_ACT_LOC carry the winning (row,depth) of the all-cells and
 ! actionable scans -- an absolute residual without its location
 ! cannot be judged against the rows that saturate it.
-      WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3)')&
-     &   'se residual',SE_RES,'excl worst',SE_RES2
-      WRITE(LUER,'(4X,A14,2X,I6,A,I4,2X,A,2X,I6,A,I4)')&
+! edited 05-Dec-2026 (devil's-advocate repair): the residual leg
+! now carries its scale. BA_SE_RES is an absolute rate imbalance
+! -- 1.3E11 on m15 and 4.9E7 on E07-5d look identical in the
+! column while meaning entirely different things on a 1E+04 vs a
+! floored 1E-33 variable. SE_POP/SE_APOP are the populations at
+! the two winner cells (-1 when the winner is an ED/T row with no
+! population), the [flr] tag fires below the demand floor, and
+! res/pop is the imbalance per unit population (s^-1) -- the
+! judgeable normalization the audit was missing. SE_RES_ACT is
+! the actionable-sector channel itself.
+      WRITE(LUER,'(4X,A14,2X,ES10.3,2X,A,ES10.3,2X,A,ES10.3)')&
+     &   'se residual',SE_RES,'excl worst',SE_RES2,&
+     &   'actionable',SE_RES_ACT
+      FLR1=' '
+      FLR2=' '
+      RPOP1=0.0_LDP
+      RPOP2=0.0_LDP
+      IF(SE_POP .GT. 0.0_LDP)RPOP1=SE_RES/SE_POP
+      IF(SE_APOP .GT. 0.0_LDP)RPOP2=SE_RES_ACT/SE_APOP
+      IF(DEM_PFL .GT. 0.0_LDP)THEN
+        IF(SE_POP .GE. 0.0_LDP .AND. SE_POP .LT. DEM_PFL)FLR1=' [flr]'
+        IF(SE_APOP .GE. 0.0_LDP .AND. SE_APOP .LT. DEM_PFL)FLR2=' [flr]'
+      END IF
+      WRITE(LUER,'(4X,A14,2X,I6,A,I4,2X,A,ES10.3,A,2X,A,ES10.3)')&
      &   'se res loc',SE_LOC(1),' @d',SE_LOC(2),&
-     &   'act',SE_ACT_LOC(1),' @d',SE_ACT_LOC(2)
+     &   'pop',SE_POP,FLR1,'res/pop',RPOP1
+      WRITE(LUER,'(4X,A14,2X,I6,A,I4,2X,A,ES10.3,A,2X,A,ES10.3)')&
+     &   'se act loc',SE_ACT_LOC(1),' @d',SE_ACT_LOC(2),&
+     &   'pop',SE_APOP,FLR2,'res/pop',RPOP2
       WRITE(LUER,'(4X,A14,2X,I6,2X,A,I6,2X,A,I6)')&
      &   'parked census',QUAR_CNT,'mask',MASK_N,'fcap',FCAP_CNT
       WRITE(LUER,'(4X,A14,2X,ES10.3)')'L_out/L_in',LUM_OI
