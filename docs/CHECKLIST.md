@@ -113,6 +113,26 @@
       1.31 -- the bands are order-unity, not perturbative.
       Exit criterion unchanged (rho(last10) TRI vs DIAG).
 
+      SECOND RESUBMIT (05-Dec-2026, BA-call starvation):
+      the first nolam pair (13991970/73, killed ~50 min
+      in) showed full steps only reach the operator via
+      rare MAXCH_CTRL<1e5 escape windows -- the cadence
+      escape at solve_for_pops.f:4203 re-pins LAMBDA
+      whenever demand exceeds 1e5, and the one window the
+      DIAG arm hit produced a ~7-call ba_damped_full
+      streak (BA_SAT_LIM force-promoted 0->8 under
+      BA_DAMP_CAP) ending in ba_sat_demote; the TRI arm
+      sat 51 straight LAMBDA calls without a window.
+      Deck change: BA_SAT_LIM=999 on both arms -- with
+      BA_DAMP_CAP=2 armed and demand>=BA_SAT_RAW=2000 a
+      full call stays full via ba_damped_full, so the it1
+      full step never demotes and every call is a bounded
+      BA solve (the only other exits, BA_REJ_THIS under
+      resacc F and the [LAM_ENTER=400,2000) demand band,
+      are unreachable at this demand). nolamab_diag
+      CMFGEN 13993215, nolamab_tri CMFGEN 13993218
+      (OBS 13993216/19), same seed/deck otherwise.
+
 - [x] Deterministic basin ejection on a declared stall
       (05-Dec-2026, closed: FIX landed; empirical test
       deferred to the first natural dead plateau). Serves the E07 5d plateau follow-up: the
