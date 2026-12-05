@@ -354,26 +354,38 @@ which stamps the same value in the initial VADAT.
   Verified: warmS it864/865 complete (~315-470 s, STEQ_T finite,
   max 8.5E12 at K=70).
 - `LAM_STALL_N` (default 0 = off) / `LAM_STALL_STOP` (default F) -
-  RD_LAMBDA warmup-stall verdict (04-Dec-2026,
-  `LAM_HANDOFF_MOD::LAM_STALL_STEP`, polled in `solve_for_pops.f`
-  on the same merged `MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)`
-  metric as the stable count). When the LAMBDA attractor floors
-  above `LAM_EXIT` the stable-count handoff can never fire; on a
-  deck with `BA_PROBE_LAM=0` the warmup then has no exit and
-  grinds to `NUM_ITS` or the wall clock across unlimited requeues
-  (SN_B V8M15i 10d: ~2400 its flat at ~3E2% demand, ~45 h over
-  three wall-clock requeues). With `LAM_STALL_N>0` the tracker
-  holds the warmup demand low water and the calls since the last
-  new low; once the count reaches `LAM_STALL_N` while the low
-  water still sits above `LAM_EXIT`, `LAM_STALL_NOW` latches: the
-  verdict prints once per episode to OUTGEN and `lam_stall` joins
-  ITER_REASON. `LAM_STALL_STOP=T` additionally caps
+  unified stall verdict (04-Dec-2026, extended post-handoff
+  05-Dec-2026; `LAM_HANDOFF_MOD::LAM_STALL_STEP`, stepped in
+  `solve_for_pops.f` once per judged call on the same merged
+  `MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)` metric as the stable
+  count). With `LAM_STALL_N>0` the tracker carries TWO
+  no-progress legs: calls since the last material demand low
+  (MET < 0.99*LOW) and calls since the last material low of the
+  windowed median (window = `min(48, LAM_STALL_N)` calls). The
+  verdict needs BOTH legs dead for `LAM_STALL_N` calls while the
+  windowed median sits above the phase gate (`VAL_EXIT_LAM` in
+  warmup, `EPS` post-handoff), so a run whose bulk plateaus while
+  its floor still grinds down keeps its escape chance (a339i 10d
+  converged it895 after a ~400-call median plateau), and a
+  straddling cycle whose low dips under the gate can no longer
+  disarm it (the retired `LOW > VAL_EXIT` clause let one dip hide
+  the V8M15i 10d cycle for ~1100 calls). Offline-verified on the
+  five real ITER_HISTORY metric series: fires on all three dead
+  SN_B arms (it1135 / it1108 / it605), never on the a339i 10d
+  escape or the still-descending SN_A 20d. The warmup arm covers
+  the `BA_PROBE_LAM=0` no-exit case (V8M15i 10d: ~2400 its flat
+  at ~3E2% demand, ~45 h over three requeues); the post-handoff
+  arm covers the plateaus `CONV_PLATEAU` printed 144 times
+  without acting. When the verdict declares, `LAM_STALL_NOW`
+  latches: it prints once per episode to OUTGEN and `lam_stall`
+  joins ITER_REASON. `LAM_STALL_STOP=T` additionally caps
   `NUM_ITS_TO_DO` at the loop tail so the next call writes the
   plateau state through the standard budget-exhausted path - the
   bounded stop, verdict visible. A late new low clears the latch
-  but does not revive an already capped budget; a user re-arm of
-  `RD_LAMBDA` through IN_ITS resets the episode. Stock path
-  bit-identical (the tracker is never called when `LAM_STALL_N=0`).
+  but does not revive an already capped budget; the phase
+  transition and a user re-arm of `RD_LAMBDA` through IN_ITS
+  reset the episode. Stock path bit-identical (the tracker is
+  never called when `LAM_STALL_N=0`).
 
 ## 4. KNOP lagged-field and stability keys
 
