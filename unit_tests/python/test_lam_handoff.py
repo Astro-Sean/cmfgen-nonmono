@@ -185,22 +185,25 @@ REP.check(
     tf("P3_clean_handoff") and tf("P3_clean_exit"),
 )
 
-# ---- LAM_STALL_STEP (04-Dec-2026) ----------------------------------
-# The warmup-stall tracker: LOW is the running demand low water,
-# N_FLAT the calls since the last new low, STALL the verdict (flat
-# count earned while the low water still sits above the exit gate).
+# ---- LAM_STALL_STEP (05-Dec-2026 unified) --------------------------
+# The stall tracker carries two no-progress legs: N_FLAT counts
+# calls since the last MATERIAL low (met < 0.99*low), N_FLAT_M the
+# same on the windowed median (window = min(48, n_stall)). The
+# verdict needs BOTH legs dead for n_stall calls while the median
+# sits above the phase gate.
 REP.check(
     "stall: a contracting run never flags",
     cnt("T_contract") == 0 and not stall("T_contract"),
 )
 REP.check(
-    "stall: floored plateau holds off until n_stall flat calls",
+    "stall: floored plateau holds off while the median leg warms",
     cnt("T_flat3") == 2 and not stall("T_flat3")
-    and cnt("T_flat4") == 3 and not stall("T_flat4"),
+    and cnt("T_flat4") == 3 and not stall("T_flat4")
+    and cnt("T_flat5") == 4 and not stall("T_flat5"),
 )
 REP.check(
-    "stall: floored plateau earns the verdict at n_stall",
-    cnt("T_flat5") == 4 and stall("T_flat5"),
+    "stall: floored plateau earns the verdict once both legs die",
+    cnt("T_flat8") == 7 and stall("T_flat8"),
 )
 REP.check(
     "stall: below-gate floor is not a stall (stable can earn)",
@@ -211,8 +214,16 @@ REP.check(
     cnt("T_newlow") == 0 and not stall("T_newlow"),
 )
 REP.check(
+    "stall: grinding floor (median dead, low alive) is not a stall",
+    cnt("T_grind") == 16 and not stall("T_grind"),
+)
+REP.check(
+    "stall: a transient below-gate dip cannot disarm the verdict",
+    cnt("T_straddle") == 5 and stall("T_straddle"),
+)
+REP.check(
     "stall: n_stall=0 disarms the tracker",
-    cnt("T_disarmed") == 7 and not stall("T_disarmed"),
+    cnt("T_disarmed") == 0 and not stall("T_disarmed"),
 )
 REP.check(
     "stall: limit-cycle flat spell earns the verdict",
@@ -392,18 +403,26 @@ REP.check(
     )
     is not None,
 )
-# 04-Dec-2026: warmup-stall verdict -- the tracker runs inside the
-# RD_LAMBDA block on the same merged metric as the stable count,
-# CMFGEN_SUB reads the latch for the bounded stop, and both keys
-# parse optional/off so stock VADATs are bit-identical.
+# 05-Dec-2026: unified stall verdict -- the tracker is stepped once
+# per judged call at the MAXCH_CTRL site on the same merged metric
+# as the stable count, the phase gate selects VAL_EXIT_LAM in
+# warmup vs EPS post-handoff, CMFGEN_SUB reads the latch for the
+# bounded stop, and both keys parse optional/off so stock VADATs
+# are bit-identical.
 REP.check(
-    "pin: stall tracker runs inside RD_LAMBDA on the merged metric",
-    "CALL LAM_STALL_STEP(" in sfp
-    and "MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM" in sfp,
+    "pin: stall tracker steps per judged call on the merged metric",
+    "CALL LAM_STALL_STEP(STALL_MET,STALL_TGT,LAM_STALL_N" in sfp
+    and "STALL_MET=MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)" in sfp,
 )
 REP.check(
-    "pin: stall verdict appends iter_reason and prints",
-    "lam_stall" in sfp and "LAM_STALL: warmup" in sfp,
+    "pin: stall phase gate is VAL_EXIT_LAM warmup / EPS post-handoff",
+    "STALL_TGT=MERGE(EPS,VAL_EXIT_LAM" in sfp,
+)
+REP.check(
+    "pin: stall verdict appends iter_reason and prints both phases",
+    "lam_stall" in sfp
+    and "warmup attractor floored" in sfp
+    and "post-handoff demand stationary" in sfp,
 )
 REP.check(
     "pin: cmfgen_sub caps the budget on the live latch",
