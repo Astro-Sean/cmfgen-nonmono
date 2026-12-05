@@ -34,6 +34,40 @@
       honest-but-inert and the matrix cells record that instead
       of a theatrical PASS.
 
+      Implementation verdicts (05-Dec-2026, first half of the
+      exit criterion MET): (a) MOM_ALO tri store landed, but
+      NOT via the planned inverse-band recurrences -- the FD
+      test (drv_mom_alo_fd + test_mom_alo_fd.py) exposed that
+      the tridiagonal solve runs on the ~6x expanded NM grid
+      (ND_NM=146 vs ND_SM=24) and each SM column's emissivity
+      spreads over ~17 NM nodes through the log-cubic
+      interpolant, so the single-anchor-column store
+      undercounted FD by 2-10x uniformly. Redesigned to
+      distributed column solves: per SM column the
+      interpolation weights come from an FD of
+      MON_INT_FUNS_V2 on LOG(ETA_SM)/LOG(CHI_SM), the column
+      RHS is the interpolated source support times
+      DTAUONQ*SOURCE*R^2 (-SOURCE*R^2 on the OUT_BC_TYPE>1
+      boundary row), and one multi-RHS DGTSV returns every SM
+      anchor row. FD gate: 34/34 checks pass, worst 0.009% --
+      commit 93d4dcb9. (b) FG_ALO tri store ported onto the
+      nonmono formal integral's own A0/A1/A2 coefficients
+      (bf63197c) -- fill-verified via test_dvc, FD check open.
+      (c) do_var_cont routes each fill to its own solver's
+      store; the MOM-diag + V13-offdiag mixed operator is
+      dead (and a quarantine mask now zeroes a frozen row's
+      off-bands too). (d) CHECK_PARAM_CONSISTENCY warns TRI on
+      routes without a live store; use_lam_es decoupled from
+      depth_independent_solver in run_model_grid.py (defaults
+      keep the verified pairings). (e) unit tests: 251/251
+      dvc + 34/34 FD green; commits 38bde17c, 9a3fb797,
+      93d4dcb9, eb3ca1b7, 2e0db714 on main.
+      Owed: the A/B rho arm on a converging cell -- the
+      operator is now honest; whether it contracts the map is
+      a model-run question gated on a submission, not unit
+      evidence. Also open: FD gate for the FG bands (same
+      drv pattern on FG_J_CMF_NONMONO_V1).
+
 - [~] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026). Serves SOB +
       formal-J + fixed-T + DIAG (the production route) and the
