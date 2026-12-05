@@ -123,6 +123,20 @@
       predecessor says a sub-0.05% fixed point exists on this
       model+epoch (deck diff unverified -- could not locate
       its VADAT on disk).
+      Refinement from ITER_HISTORY/ledger (its 470-535): the
+      plateau is a crawl, not a hard freeze -- maxch decays
+      ~0.25%/call (rho~0.997, 1.31 -> 1.16 over 50 calls) in a
+      sawtooth: ~10% dips at each BA build (~every 12 calls)
+      that the field update re-pins. The CONVERGENCE_HISTORY
+      spikes (it474-475, 513-514) are applied flares at d120
+      (maxapp to 31.5; 'Maximum % decrease at depth 120 is
+      8.96E+00 (BA not computed)') -- the innermost cell's own
+      oscillation on the same sector that owns the 4.9E7
+      residual, invisible to the binding margin. LAM_STALL has
+      not fired yet (0 tags by it535): the material-low leg
+      needs a >=1% improvement event, so the 0.25%/call crawl
+      counts correctly as dead calls; projection ~it645 for
+      LAM_STALL_STOP.
 
 - [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
