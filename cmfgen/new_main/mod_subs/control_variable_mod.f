@@ -2073,6 +2073,19 @@
 !
 	LOGICAL NG_ABSTAIN
 !
+! NG_RHO_GATE (default FALSE, VADAT [NG_RHO_GATE]; absent-key
+! auto-set T on the non-mono routes): when T, SOLVE_FOR_POPS defers
+! a due NG extrapolation by one call whenever the measured
+! per-call contraction rho = MAXCH/DEM_PREV is >= 1 -- it refuses
+! to gamble on a non-contracting call. The unguarded-Anderson
+! failure class it bounds is documented on this model family (S1:
+! cadence-fired NG sustained a boundary-pinned limit cycle; the
+! cycle dissolved in 22 its with DO_NG=F). It only delays a kick,
+! so it cannot inject an instability; mid-cycle it can still fire
+! on the downswing, so it is a safeguard, not a cure.
+!
+	LOGICAL NG_RHO_GATE
+!
 ! NG_SHADOW_DIAG (default FALSE, VADAT [NG_SHADOW_DIAG]):
 ! diagnostics-only telemetry for the NG fit - bounded
 ! investigation NG1 (docs/CHECKLIST.md), measuring whether the
