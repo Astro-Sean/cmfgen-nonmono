@@ -380,6 +380,8 @@
 !
 	       IF(USE_LAM_ES)THEN
 	         CALL GET_FG_ALO_DIAG(TA,TB,ND,ALO_OK)
+	         IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
+	1           CALL GET_FG_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
 	       ELSE
 	         CALL GET_MOM_ALO_DIAG(TA,TB,ND,ALO_OK)
 	         IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
@@ -400,6 +402,8 @@
 !
 	         IF(DO_SOB_FG_KNOP)THEN
 	           CALL GET_FG_ALO_DIAG(TA,TB,ND,ALO_OK)
+	           IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
+	1             CALL GET_FG_ALO_TRI(TRA,TRB,TRC,TRD,ND,TRI_OK)
 	         ELSE IF(DO_FG13_ALO)THEN
 	           CALL GET_FG13_ALO_DIAG(TA,TB,ND,ALO_OK)
 	           IF(DO_FG13_ALO_TRI .AND. NUM_BNDS .GE. 3)
@@ -457,14 +461,13 @@
 ! [DO_FG13_ALO_TRI].  TRA/TRB are dJ(K)/dCHI,dETA at depth K-1;
 ! TRC/TRD the same at K+1.  The accessor is fetched next to the
 ! diagonal above, from the SAME solver that produced J:
-! GET_FG13_ALO_TRI on the FG_J_CMF_V13 route, GET_MOM_ALO_TRI on
-! the moment-solver routes.  Mixing a foreign solver's bands with
+! GET_FG13_ALO_TRI on the FG_J_CMF_V13 route, GET_FG_ALO_TRI on
+! the FG_J_CMF_NONMONO_V1 routes, GET_MOM_ALO_TRI on the
+! moment-solver routes.  Mixing a foreign solver's bands with
 ! this row's diagonal installed an inconsistent operator (the old
-! unconditional FG13 fetch).  Routes with no tridiagonal store yet
-! (FG_J_CMF_NONMONO_V1) leave TRI_OK false and the bands at zero.
-! Effective only when NUM_BNDS >= 3 -- with a diagonal BA the
-! off-bands never reach VJ, so the fill is skipped rather than
-! wasted.
+! unconditional FG13 fetch).  Effective only when NUM_BNDS >= 3 --
+! with a diagonal BA the off-bands never reach VJ, so the fill is
+! skipped rather than wasted.
 !
 	       IF(TRI_OK)THEN
 	         DO K=2,ND
