@@ -181,6 +181,7 @@
 ! For listing of transitions with TOTAL negative opacity values at some depths.
 !
 	INTEGER, PARAMETER :: LU_NEG=75
+	INTEGER, PARAMETER :: LU_CXC=95      !Converged-exit class artifact.
 !
 ! 
 !
@@ -198,6 +199,9 @@
 !
 	CHARACTER*120 TMP_STRING
 	CHARACTER*20 TMP_KEY
+	REAL(KIND=LDP) SE_WIN_POP,SE_ACT_POP
+	REAL(KIND=LDP) CX_MGN_ACT,CX_MGN_REL,CX_MGN_TRB
+	CHARACTER*12 CX_CH_ACT,CX_CH_REL,CX_WHY_REL,CX_CLASS
 	INTEGER ID,LOC_ID,ID_SAV,JJ
         INTEGER  L1,L2,U1,U2
 	INTEGER IT,MNT,NIV
@@ -5298,18 +5302,66 @@
 ! demand classes, parked/masked census, L_out/L_in, fixed-T
 ! qualifier. Printed unconditionally at the artifact write so the
 ! record of what 'converged' means travels with the model.
+! edited 05-Dec-2026: winner-cell populations for the audit's
+! floored/res-per-pop scale columns; -1 flags an ED/T winner
+! (no population), and the CONV_EXIT_CLASS artifact below uses
+! the same guard. Level variables live in rows 1..NT-2.
+	    SE_WIN_POP=-1.0_LDP
+	    SE_ACT_POP=-1.0_LDP
+	    IF(RES_LOC(1) .GE. 1 .AND. RES_LOC(1) .LE. NT-2 .AND.
+	1    RES_LOC(2) .GE. 1 .AND. RES_LOC(2) .LE. ND)
+	2    SE_WIN_POP=POPS(RES_LOC(1),RES_LOC(2))
+	    IF(RES_LOC_ACT(1) .GE. 1 .AND. RES_LOC_ACT(1) .LE. NT-2 .AND.
+	1    RES_LOC_ACT(2) .GE. 1 .AND. RES_LOC_ACT(2) .LE. ND)
+	2    SE_ACT_POP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))
 	    CALL CONV_AUDIT_WRITE(LUER,
 	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
 	2     BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
 	3     BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
 	4     LUM_RATIO_OI,FIXED_T,BA_SE_RES,BA_SE_RES2,
-	5     RES_LOC,RES_LOC_ACT)
+	5     RES_LOC,RES_LOC_ACT,
+	6     BA_SE_RES_ACT,SE_WIN_POP,SE_ACT_POP,BA_DEM_PFLOOR)
 	  ELSE
 	    WRITE(LUER,'(A)')
 	1     ' Iteration budget exhausted before convergence;'//
 	2     ' writing unconverged model state.'
 	    IF(FCONV_CAP_IT_CNT .GT. 0)WRITE(LUER,'(2A)')
 	3     '   exit held: ',TRIM(CONV_EXIT_WHY)
+	  END IF
+!
+! edited 05-Dec-2026 (devil's-advocate repair): machine-readable
+! reduced-problem class beside the artifact write. OUTGEN prints
+! the exit reason, but the artifact carried nothing -- a vault
+! mining pass could not tell a clean write from one that fired
+! through a release leg without re-reading the whole log. Nonmono
+! routes only: stock writes keep their byte-identical file set.
+! The class token reuses CONV_MARGIN_EVAL's release-leg
+! predicates so the label cannot drift from the gate semantics.
+	  IF(DO_NONMONO_SOB .OR. DO_NONMONO_KNOP)THEN
+	    CALL CONV_MARGIN_EVAL(EPS,BA_EX_MAXCH,BA_DEM_EXM,BA_DEM_EXR,
+	1    BA_SAT_RAW,BA_TRACE_NEEDED,BA_TRACE_DONE,BA_TR_ABS,
+	2    BA_TR_ABSMAX,BA_TR_MAXSWP,CX_MGN_ACT,CX_CH_ACT,CX_MGN_REL,
+	3    CX_CH_REL,CX_WHY_REL,CX_MGN_TRB)
+	    CX_CLASS='clean'
+	    IF(.NOT. CONV_EXIT_MET)CX_CLASS='unconverged'
+	    IF(CONV_EXIT_MET .AND. (CX_WHY_REL .EQ. 'SAT' .OR.
+	1    CX_WHY_REL .EQ. 'trc-need' .OR. CX_WHY_REL .EQ. 'trc-rel'))
+	2    CX_CLASS=CX_WHY_REL
+	    CALL GEN_ASCI_OPEN(LU_CXC,'CONV_EXIT_CLASS','UNKNOWN',' ',' ',
+	1    IZERO,IOS)
+	    WRITE(LU_CXC,'(A)')'state='//TRIM(CX_CLASS)
+	    WRITE(LU_CXC,'(A)')'exit_reason='//TRIM(CONV_EXIT_WHY)
+	    WRITE(LU_CXC,'(A,I0)')'masked_rows=',BA_MASK_N
+	    WRITE(LU_CXC,'(A,I0)')'parked_rows=',BA_QUAR_COUNT
+	    WRITE(LU_CXC,'(A,I0)')'fcap_rows=',FCONV_CAP_IT_CNT
+	    WRITE(LU_CXC,'(A,ES12.4)')'se_residual=',BA_SE_RES
+	    WRITE(LU_CXC,'(A,ES12.4)')'se_residual_actionable=',BA_SE_RES_ACT
+	    WRITE(LU_CXC,'(A,I0,A,I0)')'se_res_loc=',RES_LOC(1),'@',RES_LOC(2)
+	    WRITE(LU_CXC,'(A,I0,A,I0)')'se_res_act_loc=',RES_LOC_ACT(1),'@',
+	1    RES_LOC_ACT(2)
+	    WRITE(LU_CXC,'(A,L1)')'fixed_t=',FIXED_T
+	    WRITE(LU_CXC,'(A,ES12.4)')'lum_out_over_in=',LUM_RATIO_OI
+	    CLOSE(LU_CXC)
 	  END IF
 !
 	  CALL TUNE(ITWO,'GIT')
@@ -5796,12 +5848,21 @@
 ! -- prints what the iteration-state gate cannot see: released
 ! exempted demand, parked/masked census, L_out/L_in, fixed-T
 ! qualifier. Output-only, nonmono routes only.
+	      SE_WIN_POP=-1.0_LDP
+	      SE_ACT_POP=-1.0_LDP
+	      IF(RES_LOC(1) .GE. 1 .AND. RES_LOC(1) .LE. NT-2 .AND.
+	1      RES_LOC(2) .GE. 1 .AND. RES_LOC(2) .LE. ND)
+	2      SE_WIN_POP=POPS(RES_LOC(1),RES_LOC(2))
+	      IF(RES_LOC_ACT(1) .GE. 1 .AND. RES_LOC_ACT(1) .LE. NT-2 .AND.
+	1      RES_LOC_ACT(2) .GE. 1 .AND. RES_LOC_ACT(2) .LE. ND)
+	2      SE_ACT_POP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))
 	      IF(CONV_DIAG_LVL .GE. 1)CALL CONV_AUDIT_WRITE(LUER,
 	1       (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
 	2       BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
 	3       BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
 	4       LUM_RATIO_OI,FIXED_T,BA_SE_RES,BA_SE_RES2,
-	5       RES_LOC,RES_LOC_ACT)
+	5       RES_LOC,RES_LOC_ACT,
+	6       BA_SE_RES_ACT,SE_WIN_POP,SE_ACT_POP,BA_DEM_PFLOOR)
 	    END IF
 ! The pin is unconditional: the exit gate above already refuses to
 ! fire on the NG pass itself, so when it does fire -- including the
