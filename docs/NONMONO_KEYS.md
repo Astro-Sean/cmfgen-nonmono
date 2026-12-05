@@ -408,15 +408,20 @@ which stamps the same value in the initial VADAT.
   reset the episode. Stock path bit-identical (the tracker is
   never called when `LAM_STALL_N=0`).
 - `LAM_STALL_KICK` (default F) / `LAM_STALL_KICK_N` (default 3) -
-  deterministic basin ejection on the declaration edge
-  (05-Dec-2026, `solve_for_pops.f`). Motivation: the E07 5d
-  plateau broke only because an NG kick chanced to fire ~70
-  calls ahead of the stop bound - its >50% extrapolation forced
-  a LAMBDA recondition, the undamped fixed-point step detonated
-  +414%, and the rebuild/recovery path re-contracted to
-  convergence. On a declared post-handoff stall this runs the
-  same demote block deliberately (the `ng_kick` block minus the
-  band extrapolation): `LAMBDA_ITERATION`/`COMPUTE_BA` set,
+  candidate basin ejection on a stalled, measured-stationary
+  verdict (05-Dec-2026, `solve_for_pops.f`; mechanism
+  UNVERIFIED). Motivation: the E07 5d plateau broke only
+  because an NG kick chanced to fire ~70 calls ahead of the
+  stop bound - its >50% extrapolation forced a LAMBDA
+  recondition, the undamped fixed-point step detonated +414%,
+  and the rebuild/recovery path re-contracted to convergence.
+  Every observed escape bundled the NG band extrapolation with
+  the forced LAMBDA call, so whether the ejecting ingredient is
+  the undamped-map step or the extrapolation itself is open
+  until the flag fires on a real dead plateau. On a stalled AND
+  stationary post-handoff verdict this runs the demote half of
+  that chain (the `ng_kick` block minus the band extrapolation):
+  `LAMBDA_ITERATION`/`COMPUTE_BA` set,
   `CNT_LAM`/`CNT_STABLE_LAM`/`LAM_STABLE_PROVEN`/`N_ACC_FULL`/
   `T_HELD_PHASE` cleared, `stall_kick` joins ITER_REASON, and
   the stall accumulators plus latch reset so the next call
@@ -426,6 +431,34 @@ which stamps the same value in the initial VADAT.
   firing and the stop cap can still end a persistently stalled
   run. Warmup stalls are exempt - the call there is already
   LAMBDA. Stock path unchanged (both keys optional).
+  Semantics and limits (05-Dec-2026 resolution):
+  * The verdict is a progress-RATE bound, not measured
+    stationarity: both legs count missing single-call >=1%
+    improvement events, so a run contracting steadily below
+    ~1%/call reads as dead exactly like a bounded basin.
+    `LAM_STALL_STOP` is therefore a budget policy - arming it
+    accepts killing a run that is merely slow.
+  * Ejection adds a stationarity leg: `LAM_STALL_KICK` also
+    requires `STALL_STAT` (LAM_STALL_STEP leg 3: the windowed
+    median declined < ~0.5%/call over the quarter window,
+    rho_est >= 0.995). A slow-but-contracting verdict is not
+    detonated. Because the verdict stays latched per episode,
+    the kick can fire on any call the plateau is dead, not only
+    the declaration edge; a held ejection prints once per
+    episode.
+  * The kick checkpoints the plateau state (SCR_RITE) before
+    the excursion and pushes NEXT_NG a full cadence out so a
+    due NG cannot double-perturb the recovery.
+  * `LAM_STALL_N` in 1..3 silently disables the tracker
+    (window W<4 early-return); CHECK_PARAM_CONSISTENCY warns.
+    `LAM_STALL_KICK_N<0` clamps to 0 with a warning.
+  * Episode accumulators and `LAM_N_KICK` reset on every
+    restart/requeue (`RD_CONTROL_VARIABLES` init; nothing is
+    persisted through the restart write). A run requeued in
+    segments shorter than `LAM_STALL_N` never accumulates the
+    dead-call count - keep `LAM_STALL_N` shorter than the
+    shortest expected job segment or the STOP bound never
+    engages.
 
 ## 4. KNOP lagged-field and stability keys
 
