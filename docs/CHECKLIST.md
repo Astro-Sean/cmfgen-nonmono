@@ -4892,3 +4892,79 @@ Verification this commit: build clean; unit batteries re-run
 (test_lam_handoff pins preserved -- the warmup LAM_STABLE_STEP
 call site is untouched; the post-warmup inline counter is a
 different site).
+
+### 05-Dec-2026 -- devil's-advocate round 2: post-handoff stall coverage (declared investigation)
+
+Context: second adversarial pass, triggered by the live failure --
+all three running SN_B arms ground ~11 h each on plateaus the
+04-Dec machinery could not see, and were cancelled by hand
+(V8M15i 2d job 13976307 it~1146, V8M15i 10d 13976315 it~1125,
+a339i 20d 13968337 it~963 + pending chains). CONV_PLATEAU fired
+144 times on the 2d arm and acts on nothing; LAM_STALL is
+warmup-scoped and its LOW > VAL_EXIT_LAM clause is permanently
+disarmed by any transient dip below the gate (10d cycles 3-53).
+
+Question: can the stall verdict be extended so a declared stall
+covers BOTH the straddling warmup cycle and the post-handoff
+plateau/crawl without killing the escape trajectories (a339i 10d
+converged it895 after a ~400-call median plateau; SN_A 20d still
+descending at it530)?
+
+Design under test (offline-verified on the five real
+ITER_HISTORY metric series before any Fortran edit): replace the
+LOW > VAL_EXIT_LAM clause with a two-leg stationarity verdict --
+leg 1: no new material demand low (MET < 0.99*LOW) for N calls;
+leg 2: windowed median (W=min(48,N_STALL) calls) makes no new
+material low for N calls; verdict fires only while the windowed
+median sits above the phase gate (VAL_EXIT_LAM warmup / EPS
+post-handoff). Simulated verdicts: fires on all three dead runs
+(it1135, it1108, it605), never fires on the a339i 10d escape or
+the still-descending SN_A 20d. Deliberate scope choice: the
+verdict proves measured stationarity, not "too slow" -- a run
+still improving keeps its chance to escape (the escape
+distribution overlaps the stall distribution out to ~500 calls;
+no rate bound discriminates earlier without killing escapes).
+
+Exit criterion: test_lam_handoff battery updated and green
+(contract, flat, below-gate floor, straddle cycle, crawl,
+clear-on-sustained-low cases); stock path bitwise unchanged
+(LAM_STALL_N=0 default never calls); next armed SN_B epoch is a
+bounded attempt in both phases.
+
+Also in scope this pass (from the same review): JFNK_FRZ_FAIL_LIM
+absent-key auto-set under SOB (the hold exists but defaults off;
+855/855 frozen admissions on the 2d arm were reach-gate vetoes at
+~3.3 s each -- LIM=8/HOLD=50 bounds re-probe duty to ~14% while
+leaving the tier able to re-test a residual that unpins); the
+'Model Convergence' headline gains the binding-gate margin
+(conjunct count alone reads 90% while ex_maxch sits 30x out).
+
+Not fixed this pass (remain open): I-DA1..I-DA5 stand; the pinned-T
+demand-floor question (is the ~1.5 dex plateau an unsatisfiable
+reduced problem at shell depths) needs the solve_temperature A/B
+arm -- declared here as I-DA6: rerun the archived V8M15i 2d donor
+with solve_temperature=true on one node; if demand collapses the
+floor is T-inconsistency and exit qualification needs a residual
+leg, if it persists the map itself is non-contracting and the
+stall verdict is the right bound.
+
+Verdict 05-Dec-2026: FIX landed. The two-leg verdict is stepped
+once per judged call on the merged metric (solve_for_pops
+249e9b34), the warmup-only site is retired, and the phase gate
+switches VAL_EXIT_LAM -> EPS at handoff with a full episode reset
+(cmfgen_sub 8757abc5 also re-arms on an IN_ITS RD_LAMBDA reset).
+Tracker: material-low leg (MET < 0.99*LOW) AND windowed-median
+leg (W=min(48,N_STALL)); verdict while the median sits above the
+gate (lam_handoff_mod cb35488f, state in control_variable_mod
+aa1fd1c8). test_lam_handoff 84/84 (drv + pins updated for the
+AND gate: grind, straddle, flat8 cases). JFNK backoff auto-armed
+for absent keys under SOB+DO_JFNK: LIM=8, HOLD=50
+(rd_control_variables a10e81c2). The Model Convergence headline
+now prints the binding-gate margin in dex beside the gate share
+(249e9b34). Build clean (only pre-existing test_fg_sw_sym source
+pin failures on untouched code). Stalled epoch dirs archived:
+_attic_nonchain/{2.00days_stalled_13976307,
+10.00days_stalled_13976315, 20.00days_stalled_13968337}. Next
+armed SN_B epoch gets a bounded verdict in both phases; explicit
+LAM_STALL_N/LAM_STALL_STOP still required -- nothing is on by
+default.
