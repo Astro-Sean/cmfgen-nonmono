@@ -151,6 +151,33 @@
       FULL_TFIX ba_damped_full from the first call.
       Exit criterion unchanged (rho(last10) TRI vs DIAG).
 
+      VERDICT (05-Dec-2026, ~21 vs ~15 damped-full calls,
+      jobs cancelled): honest-but-inert on this cell. The
+      TRI operator was live in every solve (self-report
+      |offdiag/diag| dJ/dETA up to ~3.2, store entries
+      positive ~1e3-1e4 -- no repeat of the -6.8e23
+      pathology). Demand trajectories: both arms marched
+      out of the it1 shock (~1e48) under the 100%
+      BA_DAMP_CAP leash, then floored into identical
+      bouncing classes ~1e28-1e34 -- 24+ dex above every
+      exit gate (BA_SAT_RAW=2000, LAM_ENTER=400, the 1e5
+      re-pin). rho(last10): geo-means hostage to
+      whichever window holds a bounce (both arms spiked
+      1e3-5e4 once); medians ~0.5 DIAG vs ~0.44 TRI --
+      statistically identical leash-limited contraction.
+      Physical state equivalent: outer L ~4.1e7 vs inner
+      4.3e8, SE residual ~4e13 on both. Conclusion: the
+      MOM tri operator is correct and live but changes
+      nothing on this cell -- the bounded non-contraction
+      is a property of the lagged map at these states,
+      not of the diagonal-vs-tridiagonal step direction.
+      No positive efficacy evidence for flipping the
+      depth_independent_solver default; no harm observed
+      either. Recommendation: keep DIAG default; the
+      FG-route bands (GET_FG13_ALO_TRI/GET_FG_ALO_TRI)
+      remain fill-verified only -- the FG FD gate stays
+      open as the remaining unchecked piece.
+
 - [x] Deterministic basin ejection on a declared stall
       (05-Dec-2026, closed: FIX landed; empirical test
       deferred to the first natural dead plateau). Serves the E07 5d plateau follow-up: the
