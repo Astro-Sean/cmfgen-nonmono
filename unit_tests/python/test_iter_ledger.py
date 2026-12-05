@@ -76,7 +76,7 @@ EXPECTED_COLS = (
     "aa_app,aa_skip,aa_sng,aa_rst,"
     "aao_app,aao_rej,aao_sng,aao_fail,freqm,"
     "aa_ran,aa_en,aao_en,"
-    "frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb"
+    "frc_eta,frc_rat,frc_sg,frc_tol,jfnk_prb,se_res_act"
 ).split(",")
 REP.check("header written once", len([l for l in text if l.startswith("#")]) == 1)
 REP.check("header columns", cols == EXPECTED_COLS,
