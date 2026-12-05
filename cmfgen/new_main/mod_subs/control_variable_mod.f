@@ -577,16 +577,26 @@
 ! deck without BA_PROBE_LAM/NUM_LAM probing the warmup has no
 ! other exit -- it grinds to NUM_ITS or the wall clock
 ! (SN_B V8M15i 10d: 2400+ its flat at ~300% demand). The tracker
-! counts calls since the last new MAXCH_CTRL low and declares a
-! stall once the low water sits above the exit gate for
-! LAM_STALL_N flat calls. LAM_STALL_STOP truncates NUM_ITS_TO_DO
-! so the standard budget-exhausted write ends the run with the
-! plateau state and the verdict visible in OUTGEN.
+! counts calls since the last material MAXCH_CTRL low alongside
+! a windowed-median leg of the same patience, and declares a
+! stall once BOTH legs sit dead for LAM_STALL_N calls while the
+! windowed median stays above the phase gate (VAL_EXIT_LAM in
+! warmup, EPS post-handoff -- the tracker is stepped on every
+! judged call once armed; edited 05-Dec-2026). LAM_STALL_STOP
+! truncates NUM_ITS_TO_DO so the standard budget-exhausted write
+! ends the run with the plateau state and the verdict visible in
+! OUTGEN.
 !
-	INTEGER LAM_STALL_N	!flat calls before a stall is declared (0=off)
+	INTEGER LAM_STALL_N	!no-progress calls before a stall is declared (0=off)
 	LOGICAL LAM_STALL_STOP	!T: end the run on a declared stall
-	REAL(KIND=LDP) LAM_STALL_LOW	!lowest warmup MAXCH_CTRL seen
-	INTEGER LAM_N_FLAT	!calls since the last new low
+	REAL(KIND=LDP) LAM_STALL_LOW	!running material demand low water
+	INTEGER LAM_N_FLAT	!calls since the last material low
+	INTEGER, PARAMETER :: LAM_STALL_WLEN=48	!window buffer for the median leg
+	REAL(KIND=LDP) LAM_STALL_WB(LAM_STALL_WLEN)	!recent demand ring
+	INTEGER LAM_STALL_WPOS	!ring cursor
+	INTEGER LAM_STALL_NW	!ring fill count
+	REAL(KIND=LDP) LAM_STALL_MLOW	!running low of the windowed median
+	INTEGER LAM_N_FLAT_M	!calls since the last material median low
 	INTEGER LAM_N_STALL	!stall episodes declared (report edge)
 	LOGICAL LAM_STALL_NOW	!latched verdict, read by CMFGEN_SUB
 !
