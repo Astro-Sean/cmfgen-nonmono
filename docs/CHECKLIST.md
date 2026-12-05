@@ -5387,3 +5387,48 @@ pursued: print a normalized residual (residual / characteristic
 STEQ row scale) in the audit block so the certificate carries a
 unit-free residual, and sample one USE_LAM_ES=T production exit
 the same way.
+
+### 05-Dec-2026, continued -- VEL_LAW=14 second adversarial pass: code-level repairs landed
+
+Question: does the "VEL_LAW=14 is correct + default" claim survive
+an attack on what the 27-Nov audit presupposed - the consumed
+gradient vs the measured one, the Sigma-column steering contract,
+and the unmeasured resampling losses?
+
+Answer: partly. The grid construction itself still stands, but the
+deployed claim leaned on three gaps now closed in code, and on
+spectrum-level falsifiers that remain open.
+
+Landed (test-first, WP6 cases in test_rv_snhyd.py):
+
+- rv_sn_model_snhyd.f: SIGMA_TRUE_CORE is evaluated on the
+  delivered grid; NEW_SN_R_GRID gains a SIG_TRUE column and LUER
+  prints the file-cubic / delivered-cubic / consumed-quadratic
+  sigma-minimum summary - the dilution at steep knots is now
+  measured in every run log, not inferred.
+- rv_sn_model_snhyd.f: file Sigma column re-derived on read
+  (weighted-secant convention) with a warning when the worst
+  departure exceeds max(0.5, 0.05*max|sigma|); the column steers
+  insertion while the solvers re-derive sigma from R,V, so an
+  inconsistent column now surfaces instead of silently steering.
+- rv_sn_model_snhyd.f: reversal-exit detection (sigma crossing
+  -1 upward at an interior V maximum) and monotone density-step
+  detection (adjacent-cell ratio > RHO_SPIKE_FAC either
+  direction) added to the insertion scan - closes open items 1-2
+  of the 27-Nov audit.
+- rd_sn_data.f: logs int(rho R^2 dR) hydro-vs-delivered after the
+  non mass-conserving log-log density interpolation.
+- "Literature-backed" reworded: the U-blend is this fork's
+  construction; the cited papers support the adaptive-grid goal
+  only. ALPHA_R sensitivity measured while adjudicating: on m15
+  the V<100 km/s node count swings 7->28 across ALPHA_R=0->6.
+
+Verified: ifort -O3 compile clean on both files;
+unit_tests/python/test_rv_snhyd.py 79/79 PASS including the six
+new WP6 pins; rd_sn_data header-gate driver unaffected.
+
+Still open (spectrum-level, not code): the ND->spectrum sweep,
+V13/V14 A/B at spectrum level, A1 5600-Angstrom bump attribution,
+ALPHA_R calibration against the narrow:broad line ratio, and the
+consumed-gradient error on a non-power-law profile at production
+clustering. Until those run, V14's adequacy at ND=70 is assumed.
