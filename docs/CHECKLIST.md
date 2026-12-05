@@ -138,6 +138,36 @@
       counts correctly as dead calls; projection ~it645 for
       LAM_STALL_STOP.
 
+      MECHANISM REVISION (05-Dec-2026, decisive): the plateau
+      is sustained by periodic accelerator detonation, not
+      just a slow map. The ledger shows ONE ng_ok commit in
+      the run -- it574 -- and the call after it ran LAMBDA_TFIX
+      and exploded +414x (it575: mc 0.919 -> 414.9 at d77/d120),
+      then cnt_lam_escape, a 70 s rebuild, and a ~50-call
+      grind back down (it579 mc=7.8). The sparse-cadence clone
+      reproduced the identical chain (ng_kick it566 -> LAMBDA
+      explosion it567 -> escape it568). The code comment
+      confirms the protocol: a LAMBDA call follows any NG kick
+      that changed populations >20%. So the undamped
+      fixed-point map at this iterate has a repelling
+      direction ~400x per step; the damped BA-Newton holds it
+      at rho~0.995 crawl (real slow contraction: sparse ran 8
+      recall calls at ~0.7%/call before its cloned NG state
+      fired the same kick; the dense every-call-build arm
+      holds rho~0.995 steady). The plateau persists because
+      every time the crawl contracts enough for NG to fire,
+      the forced post-kick LAMBDA call detonates it back to
+      mc~400. Reframed fix, now testable: DO_NG=F removes both
+      the kick and the forced-LAMBDA detonation -- the
+      residual question is whether the ~0.5%/call crawl then
+      reaches EPS unaided (needs ~1E3 calls; LAM_STALL will
+      bound it first on the live run). Arms: FIX_BA=100 sparse
+      (refuted -- stale recall drifts then its NG kick
+      detonated; cadence knobs cannot remove the kick),
+      FIX_BA=0.5/N_FIX_BA=0 dense (build every call:
+      rho~0.995, steady, instructive but not faster),
+      DO_NG=F (job 13990163) -- the decisive arm.
+
 - [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
       Question: SN_B_E07_V8M15i 10d ground 2400+ its in RD_LAMBDA
