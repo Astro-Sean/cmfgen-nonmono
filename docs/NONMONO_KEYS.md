@@ -407,6 +407,25 @@ which stamps the same value in the initial VADAT.
   transition and a user re-arm of `RD_LAMBDA` through IN_ITS
   reset the episode. Stock path bit-identical (the tracker is
   never called when `LAM_STALL_N=0`).
+- `LAM_STALL_KICK` (default F) / `LAM_STALL_KICK_N` (default 3) -
+  deterministic basin ejection on the declaration edge
+  (05-Dec-2026, `solve_for_pops.f`). Motivation: the E07 5d
+  plateau broke only because an NG kick chanced to fire ~70
+  calls ahead of the stop bound - its >50% extrapolation forced
+  a LAMBDA recondition, the undamped fixed-point step detonated
+  +414%, and the rebuild/recovery path re-contracted to
+  convergence. On a declared post-handoff stall this runs the
+  same demote block deliberately (the `ng_kick` block minus the
+  band extrapolation): `LAMBDA_ITERATION`/`COMPUTE_BA` set,
+  `CNT_LAM`/`CNT_STABLE_LAM`/`LAM_STABLE_PROVEN`/`N_ACC_FULL`/
+  `T_HELD_PHASE` cleared, `stall_kick` joins ITER_REASON, and
+  the stall accumulators plus latch reset so the next call
+  measures a fresh episode and `LAM_STALL_STOP` does not cap
+  the ejecting call itself. `LAM_N_KICK` counts total ejections
+  per run; once it reaches `LAM_STALL_KICK_N` the branch stops
+  firing and the stop cap can still end a persistently stalled
+  run. Warmup stalls are exempt - the call there is already
+  LAMBDA. Stock path unchanged (both keys optional).
 
 ## 4. KNOP lagged-field and stability keys
 
