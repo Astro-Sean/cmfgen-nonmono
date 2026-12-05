@@ -91,6 +91,28 @@
       cca3cc18 exposed by this deck (BA_DEM_PFLOOR>0,
       resacc F), fixed 2ef63c12 and resubmitted.
 
+      RESUBMITTED as NOLAM pair (05-Dec-2026): the LAMBDA
+      arms (13991011/13, killed at it~457) could never
+      produce the measurement -- under RD_LAMBDA the only
+      releases are the stable gate (MAXCH<LAM_EXIT=5 for
+      5 its) and the rdlam probe (needs DO_BA_RES_ACC=T +
+      BA_PROBE_LAM>0 + demand<LAM_ENTER=400); the deck has
+      probes off and the parent family floored at 1e5-1e9%
+      demand (noali arm: 894 its, zero full BA steps), so
+      the TX fill -- and hence the TRI operator -- stays
+      dormant for the whole run (seed-run evidence: the
+      ALO print appears only at FULL-mode entry). The
+      pair was cancelled and resubmitted with DO_LAM_IT=F
+      (stock cycle, bounded full step every call, per the
+      nolam arm precedent): nolamab_diag CMFGEN 13991970
+      (SOL_METH=DIAG, NUM_BNDS=1) and nolamab_tri CMFGEN
+      13991973 (SOL_METH=TRI, NUM_BNDS=3, DO_FG13_ALO_TRI=T),
+      same seed and deck otherwise; OBS 13991971/74 chained.
+      Verified stamped VADAT. At it1 the TRI arm's
+      self-report printed |offdiag/diag| dJ/dETA max
+      1.31 -- the bands are order-unity, not perturbative.
+      Exit criterion unchanged (rho(last10) TRI vs DIAG).
+
 - [x] Deterministic basin ejection on a declared stall
       (05-Dec-2026, closed: FIX landed; empirical test
       deferred to the first natural dead plateau). Serves the E07 5d plateau follow-up: the
