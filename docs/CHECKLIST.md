@@ -68,8 +68,10 @@
       evidence. Also open: FD gate for the FG bands (same
       drv pattern on FG_J_CMF_NONMONO_V1).
 
-- [~] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
-      compression-zone flank (05-Dec-2026). Serves SOB +
+- [x] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
+      compression-zone flank (05-Dec-2026, closed: plateau was
+      a basin; NG-kick detonation ejected it; converged ~it608).
+      Serves SOB +
       formal-J + fixed-T + DIAG (the production route) and the
       NUM_BNDS=3 / SOL_METH=TRI / DO_FG13_ALO_TRI matrix cell.
       Question: the live run (job 13984083) contracted at
@@ -201,6 +203,31 @@
       FIX_BA=0.5/N_FIX_BA=0 dense (build every call:
       rho~0.995, steady, instructive but not faster),
       DO_NG=F (job 13990163) -- the decisive arm.
+
+      RESOLVED (05-Dec-2026, ~it608): the live run CONVERGED.
+      Recovery from the it575 detonation did not return to the
+      plateau -- the excursion landed the iterate on a
+      contractive path and maxch plunged ~25%/call (7.8 at
+      it579 -> 0.02 at it610), binding margin through 0.28 ->
+      -0.40 dex, conv exit [MET] 100% all gates at it609-610.
+      So the plateau was a BASIN, not a floor: a bounded
+      perturbation ejects the iterate and the damped BA-Newton
+      then contracts to the true fixed point. The irony: the
+      NG-kick -> forced-LAMBDA detonation chain that looked
+      like the defect WAS the escape mechanism -- DO_NG=F
+      (proposed as the fix candidate) would have removed it.
+      Timing margin: the kick fired at it574; LAM_STALL_STOP
+      would have bounded the run near it645 -- convergence
+      depended on an accelerator detonation landing ~70 calls
+      before the stall bound, luck not design. Remaining open
+      work (now separable from this run): (a) a deterministic
+      basin-ejection on stall detection -- a bounded kick +
+      recovery instead of a bare LAM_STALL_STOP verdict;
+      (b) the option-(c) coupled tier for the underlying
+      repelling direction (~400x per undamped LAMBDA step);
+      (c) the d116-120 FeV:lev1 residual sector (real,
+      actionable, unrelated to the exit metric).
+      Arms all cancelled once their questions answered.
 
 - [x] Warmup-stall verdict for the spectral series (04-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG (and KNOP routes).
