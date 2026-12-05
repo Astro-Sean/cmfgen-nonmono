@@ -5302,7 +5302,7 @@
 	1     (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
 	2     BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
 	3     BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
-	4     LUM_RATIO_OI,FIXED_T)
+	4     LUM_RATIO_OI,FIXED_T,BA_SE_RES,BA_SE_RES2)
 	  ELSE
 	    WRITE(LUER,'(A)')
 	1     ' Iteration budget exhausted before convergence;'//
@@ -5799,7 +5799,7 @@
 	1       (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
 	2       BA_EX_MAXCH,EPS,BA_DEM_EXM,BA_DEM_EXR,BA_SAT_RAW,
 	3       BA_QUAR_COUNT,BA_MASK_N,FCONV_CAP_IT_CNT,
-	4       LUM_RATIO_OI,FIXED_T)
+	4       LUM_RATIO_OI,FIXED_T,BA_SE_RES,BA_SE_RES2)
 	    END IF
 ! The pin is unconditional: the exit gate above already refuses to
 ! fire on the NG pass itself, so when it does fire -- including the
