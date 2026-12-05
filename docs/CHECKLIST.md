@@ -705,6 +705,44 @@
       currently certifies a censored metric with release legs, and
       the mathematically sounder mechanisms ship unused.
 
+      Phase-2 implementation (05-Dec-2026, user check-in granted):
+      (ii) LANDED -- CONV_AUDIT_WRITE now prints the actionable
+      residual value, the winner-cell populations, a [flr] tag at
+      the demand floor, and res/pop (s^-1) per winner: the audit
+      carries a judgeable scale, not a bare absolute.
+      (iii) LANDED -- the actionable scan's floored test is now
+      uniform over every equation class: EQXzV and EQ_SPECIES
+      slots were exempted as 'always actionable' while
+      POP_FLOOR_STEP masks them like any floored level -- the
+      exemption claimed by the mask comment ('conservation rows
+      are never touched') is false in code and is corrected in
+      the same edit.
+      (iv) LANDED -- CONV_EXIT_CLASS artifact written at every
+      LST_ITERATION write on nonmono routes: state, exit_reason,
+      release-leg class (reusing CONV_MARGIN_EVAL predicates),
+      masked/parked/fcap census, both residual channels and
+      winner cells, fixed_t, L_out/L_in.
+      New inconsistency found while repairing: POP_FLOOR_STEP
+      masks EQ_SPECIES/EQXzV rows when floored -- the
+      conservation equation's host-variable correction is
+      suppressed for floored species. Solver semantics unchanged
+      (telemetry item boundary); whether conservation should be
+      exempt is a separate solver-semantics question, recorded
+      here for the next bounded item.
+      Arms rebuilt on the flagship deck (05-Dec): the *_VAL_sob_jfnk
+      donor path was fictional -- that run (13774528) was cancelled
+      at it250, never converged, and its directory no longer
+      exists. The arms now warm-restart the real converged
+      artifact m15_2p82d_VAL_sob/cmfgen/2.82days (it718, pre-mask)
+      on the verbatim flagship deck:
+      configs/dessart_m15_2p82d_VAL_sob_maskon.yaml (control:
+      shipped defaults, doubles as the (v) wiped-state
+      restart-identical check),
+      configs/dessart_m15_2p82d_VAL_sob_maskoff.yaml
+      (POP_MASK_FLOOR=0: cosmetic-vs-load-bearing),
+      configs/dessart_m15_2p82d_VAL_sob_ncmaxpop.yaml
+      (maskoff + BA_NC_MAXPOP=T: the Arramy counter-position).
+
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
       do the seven depth-14 residual NaNs first arise? Trace the
@@ -4786,7 +4824,7 @@ floor. Per-WP detail: `docs/audits/JFNK_ACCEPTANCE_AUDIT.md`.
       ~0.7x per ~17-it cycle but Newton never lands a step.
       Conv plateaued at 90% (it713 onward), ~110 s/it.
 - [x] JFNK production no-commit audit, second model family
-      (06-Dec-2026, user-directed).
+      (05-Dec-2026, user-directed).
       Question: is JFNK correctly integrated - does it ever
       commit on production runs, and where does every admission
       die? Trigger: SN_A_s12_H10_Ni10_E07 5.00d converged it639
