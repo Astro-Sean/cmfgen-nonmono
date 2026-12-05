@@ -601,18 +601,24 @@
 	LOGICAL LAM_STALL_NOW	!latched verdict, read by CMFGEN_SUB
 !
 ! LAM_STALL_KICK / LAM_STALL_KICK_N (05-Dec-2026, default off):
-! deterministic basin ejection on a declared post-handoff stall.
-! The E07 5d run escaped its plateau only because an NG kick
-! fired ~70 calls ahead of the stop bound -- the >50%
-! extrapolation forced a LAMBDA recondition whose undamped step
-! detonated +414%, and the recovery re-contracted to exit. On
-! the verdict edge SOLVE_FOR_POPS runs that same demote block
-! (LAMBDA_ITERATION/COMPUTE_BA set, stability state cleared)
-! and resets the stall accumulators, so the map's own repelling
-! direction does the ejecting; LAM_STALL_KICK_N bounds total
-! ejections, after which LAM_STALL_STOP may still cap the run.
+! candidate basin ejection on a stalled AND measured-stationary
+! post-handoff verdict. The E07 5d run escaped its plateau only
+! because an NG kick fired ~70 calls ahead of the stop bound --
+! the >50% extrapolation forced a LAMBDA recondition whose
+! undamped step detonated +414%, and the recovery re-contracted
+! to exit. SOLVE_FOR_POPS runs the demote half of that chain
+! (LAMBDA_ITERATION/COMPUTE_BA set, stability state cleared) and
+! resets the stall accumulators. MECHANISM UNVERIFIED: the
+! observed escapes bundled the NG band extrapolation with the
+! forced LAMBDA call, so which ingredient ejected is undecided
+! until the flag fires on a real dead plateau. The verdict is a
+! progress-rate bound, so the fire gate additionally requires
+! the STALL_STAT stationarity leg (LAM_STALL_STEP leg 3,
+! rho_est >= 0.995/call on the windowed median); LAM_STALL_KICK_N
+! bounds total ejections, after which LAM_STALL_STOP may still
+! cap the run.
 !
-	LOGICAL LAM_STALL_KICK	!T: forced-LAMBDA demote on a declared stall
+	LOGICAL LAM_STALL_KICK	!T: forced-LAMBDA demote on a stalled, stationary verdict
 	INTEGER LAM_STALL_KICK_N	!max ejections before STOP may cap
 	INTEGER LAM_N_KICK	!ejections fired this run
 !
@@ -1924,6 +1930,12 @@
 ! no step, gate, or verdict reads it yet.
 	REAL(KIND=LDP) BA_SE_RES_ACT
 	INTEGER RES_LOC_ACT(2)
+! edited 05-Dec-2026: RES_LOC promoted from SOLVEBA_V13 locals so
+! the CONV_AUDIT_WRITE certificate can name the winning
+! (row,depth) of the all-cells residual scan -- the location is
+! what makes an absolute |STEQ| value judgeable (a floored
+! FeV:lev1 row at d120 vs an actionable conservation row).
+	INTEGER RES_LOC(2)
 ! BA_COL_RES: per-depth copy of SOLVEBA_V13's column-max residual
 ! (COL_RES), refreshed every call since 15-Oct-2026 -- including
 ! calls with DO_BA_RES_ACC off, which previously left the residual
