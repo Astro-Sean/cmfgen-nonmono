@@ -121,6 +121,27 @@
       built, key-documented flag; if the forced step does
       not eject, the deficit is the NG extrapolation and
       the design is revisited.
+      IMPLEMENTED (05-Dec-2026): LAM_STALL_KICK +
+      LAM_STALL_KICK_N on the verdict edge; commits
+      6e011320, a7f70610, f98758a7, bdd4e7b1 on main.
+      Arm E07_5p00_kick (job 13990810, warm restart of the
+      cancelled dense checkpoint, N=20, KICK_N=2, STOP=T):
+      re-plateaued near 0.44; NG self-fired at it610 -->
+      detonation 0.63->31.6 --> cnt_lam_escape; a second
+      excursion at it643 was a deep-cell demand flare
+      (POP_MASK exempted 94% at FeV:lev1 d10, +24% d120 --
+      the same sector as the 4.9E7 residual), not a kick;
+      recovery then punched through, converged it677,
+      [MET] 100%, margin -0.30 dex. Verdicts: (1) the
+      NG-detonation escape route reproduced itself in a
+      second independent run -- it is a natural escape,
+      not luck; (2) LAM_STALL_KICK never fired, and that
+      is correct -- both legs stayed alive through the
+      recovery cycles, so the plateau never met the dead
+      definition; the flag is reserved for true dead
+      plateaus like the live its 272-440; (3) the branch
+      still awaits an empirical test, in progress on the
+      dense checkpoint restart (job 13991181).
 
 - [x] SN_A_s12_H10_Ni10_E07 5.00d FULL-mode plateau at the
       compression-zone flank (05-Dec-2026, closed: plateau was
