@@ -416,21 +416,26 @@
 ! ~4.9E7 FeV:lev1 residual spanning every column on the SN_A E07
 ! 5d plateau), which leaves the residual census blind to the
 ! sector that actually limits convergence. T2/JKACT rescan the
-! column over rows a step can still act on: floored level rows
-! and quarantined rows are skipped; conservation (EQ_SPECIES),
-! ADV (EQXzV), ED and T rows are always actionable. Only a
+! column over rows a step can still act on: floored rows
+! and quarantined rows are skipped. Only a
 ! floored winner needs the rescan -- otherwise the
 ! post-quarantine T1/JJ already is the actionable winner.
+!
+! edited 05-Dec-2026 (devil's-advocate repair): the floor test is
+! now uniform over every equation class -- EQXzV and EQ_SPECIES
+! slots carry level variables and POP_FLOOR_STEP does not exempt
+! them, so a floored ionization or conservation winner is as
+! unactionable as a floored level row. The E07 audit found the
+! 'actionable' winner mirroring the all-rows winner because it
+! was FeV:lev1, the EQXzV slot, floored at 3.8E-33. ED and T
+! rows stay exempt -- they carry no population to floor.
 !
 	        T2=T1
 	        JKACT=JJ
 	        LFLOORED=.FALSE.
 	        IF(BA_DEM_PFLOOR .GT. 0.0_LDP .AND. JJ .GE. 1
 	1      .AND. JJ .LE. NT-2)THEN
-	          IF(JJ .NE. EQ_SPECIES(ISPEC) .AND.
-	1        JJ .NE. ATM(ID)%EQXzV)THEN
-	            IF(POPS(JJ,I) .LT. BA_DEM_PFLOOR)LFLOORED=.TRUE.
-	          END IF
+	          IF(POPS(JJ,I) .LT. BA_DEM_PFLOOR)LFLOORED=.TRUE.
 	        END IF
 	        IF(LFLOORED)THEN
 	          T2=0.0_LDP
@@ -445,8 +450,7 @@
 	              IF(LQUAR_OK)THEN
 	                IF(BA_QUAR_MASK(JK,I))CYCLE
 	              END IF
-	              IF(K .LT. SE(ID)%N_SE .AND.
-	1            POPS(JK,I) .LT. BA_DEM_PFLOOR)CYCLE
+	              IF(POPS(JK,I) .LT. BA_DEM_PFLOOR)CYCLE
 	            END IF
 	            IF(ABS(SE(ID)%STEQ(K,I)) .GT. T2)THEN
 	              T2=ABS(SE(ID)%STEQ(K,I))
@@ -460,6 +464,9 @@
 	            IF(.NOT. LADV_OK)THEN
 	              LADV_OK=.TRUE.
 	              IF(LQUAR_OK)LADV_OK=.NOT. BA_QUAR_MASK(JK,I)
+	            END IF
+	            IF(LADV_OK .AND. JK .GE. 1)THEN
+	              LADV_OK=(POPS(JK,I) .GE. BA_DEM_PFLOOR)
 	            END IF
 	            IF(LADV_OK)THEN
 	              IF(ABS(SE(ID)%STEQ_ADV(I)) .GT. T2)THEN
@@ -2412,9 +2419,13 @@
 ! a temporarily underpopulated level can climb back above the floor;
 ! the usual MAX_LAM/MAX_LIN clamps still bound that update. If the
 ! level stays below the floor, masking resumes. POP_MASK_PROBE<=0
-! masks every call with no probe. ED/T and conservation rows are
-! never touched. STEQ/POPS/NT/ND are host-associated; the Item-2
-! controls and BA_MASK_* state come from CONTROL_VARIABLE_MOD.
+! masks every call with no probe. ED/T rows are excluded by the
+! J<=NT-2 loop bound. Conservation (EQ_SPECIES) and ionization
+! (EQXzV) slots carry level variables and ARE masked when floored
+! -- the host variable's correction is suppressed while the
+! equation's matrix content stays inside the LU. STEQ/POPS/NT/ND
+! are host-associated; the Item-2 controls and BA_MASK_* state
+! come from CONTROL_VARIABLE_MOD.
 !
 	SUBROUTINE POP_FLOOR_STEP()
 	USE SET_KIND_MODULE
