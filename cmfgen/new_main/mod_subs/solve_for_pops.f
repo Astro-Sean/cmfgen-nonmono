@@ -3529,6 +3529,50 @@
 	            WRITE(LUER,'(A)')'  LAM_STALL type: flat - demand'//
 	1           ' non-improving; monotone plateau or rho ~ 1 crawl.'
 	          END IF
+	!
+	! edited 05-Dec-2026 [LAM_STALL_KICK, default F]: deterministic
+	! basin ejection on the declaration edge. The E07 5d plateau
+	! broke only because an NG kick chanced to fire ~70 calls ahead
+	! of the stop bound -- its >50% extrapolation forced a LAMBDA
+	! recondition, the undamped fixed-point step detonated +414%,
+	! and the rebuild/recovery path re-contracted to exit. This
+	! branch runs that same demote block deliberately (the ng_kick
+	! block minus the band extrapolation): the map's own repelling
+	! direction does the ejecting, so no population dither or other
+	! physics intervention is introduced. Gated to post-handoff
+	! stalls -- during warmup the call is already LAMBDA and the
+	! demote is meaningless. Accumulators and the latch are reset
+	! so the next call measures a fresh episode and LAM_STALL_STOP
+	! does not cap this call; once LAM_N_KICK reaches
+	! LAM_STALL_KICK_N the branch stops firing and the stop cap
+	! can still end a persistently stalled run.
+	!
+	          IF(LAM_STALL_KICK .AND. .NOT. STALL_IN_WARM .AND.
+	1            LAM_N_KICK .LT. LAM_STALL_KICK_N)THEN
+	            LAM_N_KICK=LAM_N_KICK+1
+	            LAMBDA_ITERATION=.TRUE.
+	            CNT_LAM=0
+	            FIXED_T=.TRUE.
+	            FIX_IMPURITY=.FALSE.
+	            COMPUTE_BA=.TRUE.
+	            CNT_STABLE_LAM=0
+	            LAM_STABLE_PROVEN=.FALSE.
+	            N_ACC_FULL=0
+	            T_HELD_PHASE=.FALSE.
+	            CALL APPEND_ITER_REASON(ITER_REASON,'stall_kick')
+	            LAM_STALL_LOW=HUGE(1.0_LDP)
+	            LAM_N_FLAT=0
+	            LAM_STALL_MLOW=HUGE(1.0_LDP)
+	            LAM_N_FLAT_M=0
+	            LAM_STALL_WPOS=0
+	            LAM_STALL_NW=0
+	            LAM_STALL_WB=0.0_LDP
+	            LAM_STALL_NOW=.FALSE.
+	            LAM_N_STALL=0
+	            WRITE(LUER,'(A,I0,A)')'  LAM_STALL_KICK: ejection ',
+	1            LAM_N_KICK,' - forced LAMBDA recondition; stall'//
+	2            ' accumulators reset for the post-kick episode.'
+	          END IF
 	        END IF
 	      ELSE
 	        LAM_N_STALL=0
