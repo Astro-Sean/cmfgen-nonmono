@@ -4968,3 +4968,36 @@ _attic_nonchain/{2.00days_stalled_13976307,
 armed SN_B epoch gets a bounded verdict in both phases; explicit
 LAM_STALL_N/LAM_STALL_STOP still required -- nothing is on by
 default.
+
+### 05-Dec-2026, continued -- I-DA4 first leg: converged-exit residual measured on E07_0p21d_cplsob
+
+Question: is the SE residual small at a certified-converged state,
+or is the exit certificate vacuous? (I-DA4 falsification leg.)
+
+Measurement (no new run needed -- the ITER_SUM 'se residual' row
+already prints BA_SE_RES, the SOLVEBA STEQ right-hand-side max at
+call entry): the last ~30 calls of the converged E07_0p21d_cplsob
+run show se residual tracking demand at a near-constant ratio:
+demand 5.40% <-> res 3.87E+12; demand 0.05-0.08% <-> res
+4.2-5.4E+10; the certified exit itself (line 37007, 'Converged
+exit; reason: clean convergence') reads se residual 5.20E+10 at
+pops demand 4.7E-2%, and the final budgeted call confirms the
+same pair. Ratio ~1E12 rate-units per % demand across three
+orders of residual -- the two metrics co-move, so a small-demand
+exit carries a proportionally small equation residual.
+
+Verdict: PARTIAL PASS. On this deck the certificate is consistent,
+not vacuous -- the converged state satisfies the SE equations at
+the tolerance the demand gate certifies (~5E-4 relative if the
+~1E12/% proportionality reflects the underlying rate scale).
+Limits: (a) BA_SE_RES is the residual at call ENTRY; the post-step
+final-state residual is unmeasured (bounded by resacc where
+armed); (b) one deck, one arm -- the exempted-row coverage lives
+in the 'all cells' channel but its growth-at-exit history is not
+in this check; (c) the absolute 5E10 figure has no normalization
+printed, so 'small' is inferred through the demand
+proportionality, not an independent unit audit. Next leg if
+pursued: print a normalized residual (residual / characteristic
+STEQ row scale) in the audit block so the certificate carries a
+unit-free residual, and sample one USE_LAM_ES=T production exit
+the same way.
