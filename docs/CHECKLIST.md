@@ -73,8 +73,8 @@
       converged m15_2p82d_VAL_sob checkpoint on the gsrlx
       deck (WP-M5 refresh pair + MOM_BLKGMRES + DO_ES_ALI=F
       held identical), single variable = the BA operator.
-      Control triab_diag: CMFGEN 13990595 (SOL_METH=DIAG,
-      NUM_BNDS=1). Experiment triab_tri: CMFGEN 13990597
+      Control triab_diag: CMFGEN 13991011 (SOL_METH=DIAG,
+      NUM_BNDS=1). Experiment triab_tri: CMFGEN 13991013
       (SOL_METH=TRI, NUM_BNDS=3, DO_FG13_ALO_TRI=T -- the
       new column-solve MOM store). Stamped VADAT/MODEL_SPEC
       verified post-submit. Exit: rho(last10) on the TRI
@@ -82,7 +82,14 @@
       matrix cell; identical bounded stall class -> the
       honest operator cannot reach the lagged-map defect
       and the cell records that bound. Both cancelled when
-      the answer is in; OBS jobs chained (13990596/598).
+      the answer is in; OBS jobs chained (13991012/14).
+      First submit (13990595/7) crashed ~100s in inside
+      SOLVEBA_V13's new actionable-residual scan: its
+      floored-winner ADV tail indexed BA_QUAR_MASK without
+      the LQUAR_OK gate, and the mask exists only under
+      DO_BA_RES_ACC+DO_BA_QUAR -- pre-existing defect in
+      cca3cc18 exposed by this deck (BA_DEM_PFLOOR>0,
+      resacc F), fixed 2ef63c12 and resubmitted.
 
 - [~] Deterministic basin ejection on a declared stall
       (05-Dec-2026). Serves the E07 5d plateau follow-up: the
