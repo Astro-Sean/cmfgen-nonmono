@@ -164,9 +164,15 @@ The observed-frame continuum rescue described below is enabled by default.
   `RV_SN_MODEL_SNHYD` builds the depth grid from `SN_HYDRO_DATA`,
   uniform in `log tau_es` (VEL_LAW=13) or in a blended
   tau-Rosseland and log-radius coordinate with structure-aware
-  insertion at velocity reversals and density spikes (VEL_LAW=14).
-  The `RV_SN_MODEL_SNIIN` reader was repaired so VEL_LAW=12 again
-  runs on the standard seven-column `input_hydro.dat`.
+  insertion at velocity reversals (entries, minima and exits)
+  and density spikes or steep monotone steps (VEL_LAW=14).
+  `NEW_SN_R_GRID` carries the solver-consumed `SIG_TRUE` gradient
+  beside the cubic `SIGMA` so run logs show the three-way
+  file/delivered/consumed dilution at steep knots, and
+  `RD_SN_DATA` logs the shell-mass drift of the density
+  resampling. The `RV_SN_MODEL_SNIIN` reader was repaired so
+  VEL_LAW=12 again runs on the standard seven-column
+  `input_hydro.dat`.
 - **Epoch-chaining regrid repairs** (`REGRID_LOG_DC_V1` RSP
   branch): spectral time series seed each epoch's populations from
   the previous converged epoch. Two upstream defects broke or
