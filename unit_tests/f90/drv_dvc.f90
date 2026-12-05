@@ -35,6 +35,11 @@
 !   esalif  : esali with DJDETA straddling the ES_ALI_BA_MIN floor
 !             -> DENB capped at 1/MIN, floor-hit counter = 2
 !   tri     : SOB + DO_FG13_ALO + TRI store -> off-diag fill
+!   momtri  : SOB + LAM_ES=F + MOM tri store -> off-diag fill from
+!             GET_MOM_ALO_TRI
+!   fgtri   : KNOP + LAM_ES + FG tri store -> off-diag fill from
+!             GET_FG_ALO_TRI
+!   momtriquar : momtri + QUAR mask      -> masked rows' bands zeroed
 !
       PROGRAM DRV_DVC
       USE SET_KIND_MODULE
@@ -46,9 +51,13 @@
       USE CONTROL_VARIABLE_MOD
       USE ANG_QW_MOD
       USE FG_J_CMF_NONMONO_MOD_V1, ONLY: &
-     &    ALO_DJDCHI,ALO_DJDETA,ALO_VALID,ALO_ND
+     &    ALO_DJDCHI,ALO_DJDETA,ALO_VALID,ALO_ND, &
+     &    ALO_DJDCHI_M,ALO_DJDETA_M, &
+     &    ALO_DJDCHI_P,ALO_DJDETA_P,ALO_TRI_VALID
       USE MOD_MOM_J_NONMONO_V1, ONLY: &
      &    MOM_ALO_DCHI,MOM_ALO_DETA,MOM_ALO_VALID,MOM_ALO_ND, &
+     &    MOM_ALO_DCHI_M,MOM_ALO_DETA_M, &
+     &    MOM_ALO_DCHI_P,MOM_ALO_DETA_P,MOM_ALO_TRI_VALID, &
      &    MOM_CELL_QUAR
       USE FG_J_CMF_MOD_V13, ONLY: &
      &    V13_DJDCHI => ALO_DJDCHI, V13_DJDETA => ALO_DJDETA, &
@@ -116,15 +125,18 @@
       DO_ES_ALI_BA=(CASE .EQ. 'esali' .OR. CASE .EQ. 'esalif')
       ES_ALI_BA_MIN=0.05_LDP
       ES_ALI_BA_NFLOOR=0
-      DO_FG13_ALO_TRI=(CASE .EQ. 'tri')
+      DO_FG13_ALO_TRI=(CASE .EQ. 'tri' .OR. CASE .EQ. 'momtri' &
+     &     .OR. CASE .EQ. 'fgtri' .OR. CASE .EQ. 'momtriquar')
       DO_FG13_ALO=(CASE .EQ. 'fg13' .OR. CASE .EQ. 'tri')
       DO_SOB_FG_KNOP=(CASE .EQ. 'sobfgk')
 !
       DO_NONMONO_SOB=(CASE .EQ. 'fg13' .OR. CASE .EQ. 'sobfgk' &
-     &     .OR. CASE .EQ. 'sobmom' .OR. CASE .EQ. 'tri')
+     &     .OR. CASE .EQ. 'sobmom' .OR. CASE .EQ. 'tri' &
+     &     .OR. CASE .EQ. 'momtri' .OR. CASE .EQ. 'momtriquar')
       DO_NONMONO_KNOP=.NOT. DO_NONMONO_SOB
       USE_LAM_ES=(CASE .EQ. 'fg' .OR. CASE .EQ. 'fg13' &
      &     .OR. CASE .EQ. 'sobfgk' .OR. CASE .EQ. 'tri' &
+     &     .OR. CASE .EQ. 'fgtri' &
      &     .OR. CASE .EQ. 'esali' .OR. CASE .EQ. 'esalif')
 !
       IF(CASE .EQ. 'fg' .OR. CASE .EQ. 'esali' &
@@ -147,9 +159,40 @@
         MOM_ALO_DETA=(/ 0.9_LDP,0.8_LDP,0.7_LDP,0.6_LDP /)
         MOM_ALO_VALID=.TRUE.; MOM_ALO_ND=ND
       END IF
-      IF(CASE .EQ. 'momquar')THEN
+      IF(CASE .EQ. 'momquar' .OR. CASE .EQ. 'momtriquar')THEN
         ALLOCATE(MOM_CELL_QUAR(ND))
         MOM_CELL_QUAR=(/ .FALSE.,.TRUE.,.FALSE.,.TRUE. /)
+      END IF
+      IF(CASE .EQ. 'momtri' .OR. CASE .EQ. 'momtriquar')THEN
+        ALLOCATE(MOM_ALO_DCHI(ND),MOM_ALO_DETA(ND))
+        ALLOCATE(MOM_ALO_DCHI_M(ND),MOM_ALO_DETA_M(ND))
+        ALLOCATE(MOM_ALO_DCHI_P(ND),MOM_ALO_DETA_P(ND))
+        MOM_ALO_DCHI=(/ -5.0E-02_LDP,-6.0E-02_LDP, &
+     &                  -7.0E-02_LDP,-8.0E-02_LDP /)
+        MOM_ALO_DETA=(/ 0.9_LDP,0.8_LDP,0.7_LDP,0.6_LDP /)
+        MOM_ALO_DCHI_M=(/ -5.0E-03_LDP,-5.1E-03_LDP, &
+     &                    -5.2E-03_LDP,-5.3E-03_LDP /)
+        MOM_ALO_DETA_M=(/ 0.51_LDP,0.52_LDP,0.53_LDP,0.54_LDP /)
+        MOM_ALO_DCHI_P=(/ -6.0E-03_LDP,-6.1E-03_LDP, &
+     &                    -6.2E-03_LDP,-6.3E-03_LDP /)
+        MOM_ALO_DETA_P=(/ 0.61_LDP,0.62_LDP,0.63_LDP,0.64_LDP /)
+        MOM_ALO_VALID=.TRUE.; MOM_ALO_TRI_VALID=.TRUE.
+        MOM_ALO_ND=ND
+      END IF
+      IF(CASE .EQ. 'fgtri')THEN
+        ALLOCATE(ALO_DJDCHI(ND),ALO_DJDETA(ND))
+        ALLOCATE(ALO_DJDCHI_M(ND),ALO_DJDETA_M(ND))
+        ALLOCATE(ALO_DJDCHI_P(ND),ALO_DJDETA_P(ND))
+        ALO_DJDCHI=(/ -1.0E-02_LDP,-2.0E-02_LDP, &
+     &                -3.0E-02_LDP,-4.0E-02_LDP /)
+        ALO_DJDETA=(/ 0.4_LDP,0.5_LDP,0.6_LDP,0.7_LDP /)
+        ALO_DJDCHI_M=(/ -3.0E-03_LDP,-3.1E-03_LDP, &
+     &                  -3.2E-03_LDP,-3.3E-03_LDP /)
+        ALO_DJDETA_M=(/ 0.31_LDP,0.32_LDP,0.33_LDP,0.34_LDP /)
+        ALO_DJDCHI_P=(/ -4.0E-03_LDP,-4.1E-03_LDP, &
+     &                  -4.2E-03_LDP,-4.3E-03_LDP /)
+        ALO_DJDETA_P=(/ 0.41_LDP,0.42_LDP,0.43_LDP,0.44_LDP /)
+        ALO_VALID=.TRUE.; ALO_TRI_VALID=.TRUE.; ALO_ND=ND
       END IF
       IF(CASE .EQ. 'fg13' .OR. CASE .EQ. 'tri')THEN
         ALLOCATE(V13_DJDCHI(ND),V13_DJDETA(ND))
