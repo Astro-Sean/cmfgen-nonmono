@@ -133,6 +133,24 @@
       CMFGEN 13993215, nolamab_tri CMFGEN 13993218
       (OBS 13993216/19), same seed/deck otherwise.
 
+      THIRD RESUBMIT (05-Dec-2026, it1 rejection): the
+      BA_SAT_LIM=999 pair still demoted at it1 --
+      BA_MAXCH_FAIL=1e2 rejects any committed step above
+      the MAX_LIN=5 clip ceiling (~400% applied), and the
+      undamped it1 step always clips, so the arm fell back
+      to LAMBDA and the sub-1e5 MAXCH_CTRL window (a tail
+      event: gen-2 diag hit one in ~50 calls, tri zero)
+      remained the only entry. Deck change:
+      BA_MAXCH_FAIL=1e7, above the clip ceiling, so every
+      clipped step commits while the non-finite-POPS
+      reject stays armed -- it1 commits, raw demand
+      >=BA_SAT_RAW=2000 holds ba_damped_full from it1
+      onward. nolamab_diag CMFGEN 13993520, nolamab_tri
+      CMFGEN 13993522 (OBS 13993521/23), same seed/deck
+      otherwise. Verified live: both arms FULL_TFIX ->
+      FULL_TFIX ba_damped_full from the first call.
+      Exit criterion unchanged (rho(last10) TRI vs DIAG).
+
 - [x] Deterministic basin ejection on a declared stall
       (05-Dec-2026, closed: FIX landed; empirical test
       deferred to the first natural dead plateau). Serves the E07 5d plateau follow-up: the
