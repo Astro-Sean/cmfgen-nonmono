@@ -7,7 +7,7 @@
 	USE, INTRINSIC :: IEEE_ARITHMETIC
 	USE CONTROL_VARIABLE_MOD, ONLY: LTE_MODEL,
 	1     DO_BA_RES_ACC,BA_RES_GROW,BA_RES_HARD,BA_TRUST,
-	2     BA_TRUST_CUR,BA_SE_RES,
+	2     BA_TRUST_CUR,BA_SE_RES,BA_SE_RES_ACT,RES_LOC_ACT,
 	3     BAACC_PENDING,BA_STEP_REJECTED,BAACC_RES_PREV,
 	4     BAACC_RES_MIN,BA_NREJ,BA_NREJ_CONSEC,POPS_BA_SAVE,
 	5     DO_NONMONO_SOB,DO_NONMONO_KNOP,BA_SE_RES2,
@@ -154,13 +154,13 @@
 	INTEGER NFIN,IFIN,JFIN
 	REAL(KIND=LDP) VFIN
 	INTEGER RES2_COL
-	INTEGER ISPEC,ID,JJ
+	INTEGER ISPEC,ID,JJ,JKACT
 	REAL(KIND=LDP) COL_RES(ND)
 	REAL(KIND=LDP) COL_RES_S(ND)
 	INTEGER NFAIL
 	INTEGER JK,NQUAR_NEW
 	LOGICAL LCOL_OK,LMASK_OK,LQUAR_OK,L_PROG,L_ANY_MASK,
-	1    LADV_OK
+	1    LADV_OK,LFLOORED
 	REAL(KIND=LDP) STEQ_QMAX
 	LOGICAL REJ_BULK,REJ_MAX,REJ_STATE,REJ_PART,WLD_REJ
 	LOGICAL, SAVE :: BAACC_R2GATE_PRINTED=.FALSE.
@@ -332,6 +332,9 @@
 	  END IF
 	  BA_PART_THIS=.FALSE.
 	  BA_SE_RES=0.0_LDP
+	  BA_SE_RES_ACT=0.0_LDP
+	  RES_LOC_ACT(1)=1
+	  RES_LOC_ACT(2)=1
 !
 ! Per-call adjudication telemetry for the residual-driven recall
 ! policy [DO_BA_RES_REUSE] in SOLVE_FOR_POPS: reset each call so a
@@ -407,6 +410,71 @@
 	        END IF
 	        END IF
 !
+! Actionable-sector residual [BA_SE_RES_ACT, 05-Dec-2026,
+! telemetry only -- nothing reads it for a step or verdict]. The
+! BA_SE_RES scan saturates on rows that cannot take a correction:
+! level rows parked at the BA_DEM_PFLOOR population floor (the
+! ~4.9E7 FeV:lev1 residual spanning every column on the SN_A E07
+! 5d plateau), which leaves the residual census blind to the
+! sector that actually limits convergence. T2/JKACT rescan the
+! column over rows a step can still act on: floored level rows
+! and quarantined rows are skipped; conservation (EQ_SPECIES),
+! ADV (EQXzV), ED and T rows are always actionable. Only a
+! floored winner needs the rescan -- otherwise the
+! post-quarantine T1/JJ already is the actionable winner.
+!
+	        T2=T1
+	        JKACT=JJ
+	        LFLOORED=.FALSE.
+	        IF(BA_DEM_PFLOOR .GT. 0.0_LDP .AND. JJ .GE. 1
+	1      .AND. JJ .LE. NT-2)THEN
+	          IF(JJ .NE. EQ_SPECIES(ISPEC) .AND.
+	1        JJ .NE. ATM(ID)%EQXzV)THEN
+	            IF(POPS(JJ,I) .LT. BA_DEM_PFLOOR)LFLOORED=.TRUE.
+	          END IF
+	        END IF
+	        IF(LFLOORED)THEN
+	          T2=0.0_LDP
+	          JKACT=0
+	          DO K=1,SE(ID)%N_SE
+	            IF(K .EQ. SE(ID)%N_SE)THEN
+	              JK=EQ_SPECIES(ISPEC)
+	            ELSE
+	              JK=SE(ID)%EQ_IN_BA(K)
+	            END IF
+	            IF(JK .GE. 1 .AND. JK .LE. NT-2)THEN
+	              IF(LQUAR_OK)THEN
+	                IF(BA_QUAR_MASK(JK,I))CYCLE
+	              END IF
+	              IF(K .LT. SE(ID)%N_SE .AND.
+	1            POPS(JK,I) .LT. BA_DEM_PFLOOR)CYCLE
+	            END IF
+	            IF(ABS(SE(ID)%STEQ(K,I)) .GT. T2)THEN
+	              T2=ABS(SE(ID)%STEQ(K,I))
+	              JKACT=JK
+	            END IF
+	          END DO
+	          IF(ASSOCIATED(SE(ID)%STEQ_ADV))THEN
+	            JK=ATM(ID)%EQXzV
+	            IF(JK .LT. 1 .OR. JK .GT. NT-2)JK=0
+	            LADV_OK=(JK .EQ. 0)
+	            IF(.NOT. LADV_OK)
+	1          LADV_OK=.NOT. BA_QUAR_MASK(JK,I)
+	            IF(LADV_OK)THEN
+	              IF(ABS(SE(ID)%STEQ_ADV(I)) .GT. T2)THEN
+	                T2=ABS(SE(ID)%STEQ_ADV(I))
+	                JKACT=JK
+	              END IF
+	            END IF
+	          END IF
+	        END IF
+	        IF(.NOT. (T2 .LE. HUGE(1.0_LDP)))T2=HUGE(1.0_LDP)
+	        IF(T2 .GT. BA_SE_RES_ACT)THEN
+	          BA_SE_RES_ACT=T2
+	          RES_LOC_ACT(1)=JKACT
+	          RES_LOC_ACT(2)=I
+	        END IF
+!
 	        IF(.NOT. (T1 .LE. HUGE(1.0_LDP)))T1=HUGE(1.0_LDP)
 	        IF(T1 .GT. COL_RES(I))COL_RES(I)=T1
 	        IF(T1 .GT. BA_SE_RES)THEN
@@ -427,6 +495,11 @@
 	        RES_LOC(1)=NT-1
 	        RES_LOC(2)=I
 	      END IF
+	      IF(T1 .GT. BA_SE_RES_ACT)THEN
+	        BA_SE_RES_ACT=T1
+	        RES_LOC_ACT(1)=NT-1
+	        RES_LOC_ACT(2)=I
+	      END IF
 	    END DO
 	  END IF
 	  IF(.NOT. MOD_FIXED_T)THEN
@@ -442,6 +515,11 @@
 	        BA_SE_RES=T1
 	        RES_LOC(1)=NT
 	        RES_LOC(2)=I
+	      END IF
+	      IF(T1 .GT. BA_SE_RES_ACT)THEN
+	        BA_SE_RES_ACT=T1
+	        RES_LOC_ACT(1)=NT
+	        RES_LOC_ACT(2)=I
 	      END IF
 	    END DO
 	  END IF
@@ -550,6 +628,13 @@
 	    WRITE(LUER,'(A,2I6,2A)')
 	1    '    worst eqn (var,depth)           :',RES_LOC(1),
 	1    RES_LOC(2),'  ',TRIM(EQ_DESC(RES_LOC(1)))
+! 05-Dec-2026: actionable-sector companions -- the residual a step
+! can still act on, floor-pinned and quarantined rows excluded.
+	    WRITE(LUER,'(A,ES12.4)')
+	1    '    actionable-sector residual      :',BA_SE_RES_ACT
+	    WRITE(LUER,'(A,2I6,2A)')
+	1    '    worst actionable eqn (var,depth):',RES_LOC_ACT(1),
+	1    RES_LOC_ACT(2),'  ',TRIM(EQ_DESC(RES_LOC_ACT(1)))
 	    IF(BA_HOLD_RESTORE_REVIVAL .GT. 0_8)WRITE(LUER,'(A,I6)')
 	1    '    held-snapshot restore revivals  :',
 	2    BA_HOLD_RESTORE_REVIVAL
