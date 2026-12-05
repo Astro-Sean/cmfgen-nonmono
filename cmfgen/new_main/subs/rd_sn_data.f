@@ -282,6 +282,28 @@
 	CALL MON_INTERP(DENSITY,ND,IONE,LOG_R,ND,WRK_HYDRO,NX,LOG_R_HYDRO,NX)
 	DENSITY=EXP(DENSITY)
 !
+! Diagnostic (05-Dec-2026): the monotone log-log interpolation above
+! is not mass-constrained.  Report the shell-mass proxy integral
+! int(rho R^2 dR) on the hydro grid vs the delivered grid so drift in
+! the thin outer zones is visible in the run log (VEL_LAW=14 audit).
+!
+	T1=0.0_LDP
+	DO I=2,NX
+	  T1=T1+0.5_LDP*(DENSITY_HYDRO(I-1)*R_HYDRO(I-1)**2+
+	1               DENSITY_HYDRO(I)*R_HYDRO(I)**2)*
+	2              (R_HYDRO(I-1)-R_HYDRO(I))
+	END DO
+	T2=0.0_LDP
+	DO I=2,ND
+	  T2=T2+0.5_LDP*(DENSITY(I-1)*R(I-1)**2+DENSITY(I)*R(I)**2)*
+	1             (R(I-1)-R(I))
+	END DO
+	IF(T1 .GT. 0.0_LDP)THEN
+	  WRITE(LUER,'(A,2ES14.6,A,ES10.2)')
+	1   '   int(rho R^2 dR) hydro vs delivered:',T1,T2,
+	2   '   rel diff=',(T2-T1)/T1
+	END IF
+!
 	IF(CLUMP_FAC_SET)THEN
 	  CALL MON_INTERP(CLUMP_FAC,ND,IONE,LOG_R,ND,CLUMP_FAC_HYDRO,NX,LOG_R_HYDRO,NX)
 	END IF
