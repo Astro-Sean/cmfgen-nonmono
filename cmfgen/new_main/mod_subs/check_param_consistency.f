@@ -115,6 +115,18 @@
 	2     ' BA_DAMP_CAP > 0'
 	END IF
 !
+! edited 05-Dec-2026: LAM_STALL_STEP's median window is
+! W=min(48,N_STALL) and the tracker early-returns for W<4, so
+! LAM_STALL_N in 1..3 arms the verdict on paper yet no leg can
+! ever run -- a dead key that reads as instrumented in OUTGEN.
+! Warn rather than stop: the run is legal, the detector is off.
+!
+	IF(LAM_STALL_N .GT. 0 .AND. LAM_STALL_N .LT. 4)THEN
+	  WRITE(LUER,*)TRIM(ER_LAB),' LAM_STALL_N=',LAM_STALL_N,
+	1     ' < 4: the stall median window cannot fill;'//
+	2     ' tracker disabled. Set 0 (off) or >= 4.'
+	END IF
+!
 ! DO_JFNK + USE_LAM_ES=F is a permanently dead combination (audit
 ! T-03/F-02, closed 04-Nov-2026): admission in SOLVE_FOR_POPS requires
 ! USE_LAM_ES because the eval-time lagged-field freeze covers only
