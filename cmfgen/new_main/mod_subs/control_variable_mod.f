@@ -1895,6 +1895,19 @@
 ! residual growth in the rest of the grid -- the single-metric
 ! acceptance test was blind to that (FreeNe LAM blow-up, Sep-2026).
 	REAL(KIND=LDP) BA_SE_RES2
+! BA_SE_RES_ACT: actionable-sector residual channel (05-Dec-2026,
+! telemetry only). Same column-max scan as BA_SE_RES but skipping
+! rows that cannot take a correction -- level rows at the
+! BA_DEM_PFLOOR population floor and quarantined rows -- so the
+! channel sees the sector that actually limits convergence. The
+! max and rank channels saturate on floor-pinned rows (the ~4.9E7
+! FeV:lev1 residual spanning every depth column on the SN_A E07
+! 5.00d plateau), which left resacc and the residual census blind
+! to whether an applied step contracts the working demand.
+! RES_LOC_ACT(1:2) is the winning (row,depth); telemetry only --
+! no step, gate, or verdict reads it yet.
+	REAL(KIND=LDP) BA_SE_RES_ACT
+	INTEGER RES_LOC_ACT(2)
 ! BA_COL_RES: per-depth copy of SOLVEBA_V13's column-max residual
 ! (COL_RES), refreshed every call since 15-Oct-2026 -- including
 ! calls with DO_BA_RES_ACC off, which previously left the residual
