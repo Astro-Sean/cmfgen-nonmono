@@ -58,10 +58,14 @@ from common import (SRC,
 
 HELPERS = [
     SRC / "tools" / "set_kind_module.f",
+    SRC / "new_main" / "mod_subs" / "control_variable_mod.f",
     SRC / "unix" / "term_io.f",
     SRC / "subs" / "lin_interp.f",
     SRC / "subs" / "mon_interp.f",
     SRC / "subs" / "mon_int_funs_v2.f",
+    # rv_sn_model_snhyd now calls SIGMA_TRUE_CORE for the NEW_SN_R_GRID
+    # consumed-gradient diagnostic column.
+    SRC / "new_main" / "subs" / "recompute_sigma_true.f",
 ]
 
 NX = 60
@@ -183,10 +187,14 @@ def parse(out):
     rmax = rcore = None
     for i, ln in enumerate(lines):
         t = ln.split()
+        try:
+            vals = [float(x) for x in t]
+        except ValueError:
+            continue  # diagnostic text line
         if len(t) == 2 and rmax is None:
-            rmax, rcore = float(t[0]), float(t[1])
+            rmax, rcore = vals
         elif t and t[0].isdigit():
-            rows[int(t[0]) - 1] = [float(x) for x in t[1:]]
+            rows[int(t[0]) - 1] = vals[1:]
     arr = np.array([rows[i] for i in sorted(rows)]) if rows else None
     return rmax, rcore, arr
 
@@ -241,7 +249,7 @@ def sharp_shell(nx=400):
     return r, v, _sig_grad(r, v), dens, kap
 
 
-def _predict_ugrid(r, v, sig, dens, kap, nd=ND, gap_fac=U_GAP_FAC):
+def _predict_ugrid(r, v, sig, dens, kap, nd=ND, gap_fac=U_GAP_FAC, detect=True):
     """Replica of the TAU_OPT=1 coordinate path.  Returns the packed
     output R grid and the uniform-U targets actually used."""
     n = len(r)
@@ -266,13 +274,16 @@ def _predict_ugrid(r, v, sig, dens, kap, nd=ND, gap_fac=U_GAP_FAC):
     nt = dlog_u * np.arange(mnd)
     used = np.zeros(mnd, bool)
     for j in range(1, n - 1):
-        ins = (
+        ins = detect and (
             (sig[j] < -1.0 and sig[j - 1] >= -1.0)
             or (sig[j] < -1.0 and sig[j] <= sig[j - 1] and sig[j] <= sig[j + 1])
+            or (sig[j - 1] < -1.0 and sig[j] >= -1.0)
             or (
                 dens[j] > RHO_SPIKE_FAC * dens[j - 1]
                 and dens[j] > RHO_SPIKE_FAC * dens[j + 1]
             )
+            or (dens[j] > RHO_SPIKE_FAC * dens[j + 1])
+            or (dens[j + 1] > RHO_SPIKE_FAC * dens[j])
         )
         if ins and 0.0 < u[j] < u[-1]:
             i0 = int(np.floor(u[j] / dlog_u + 0.5)) + 1
@@ -766,6 +777,102 @@ def main():
             and not np.allclose(a[:, 0], runif, rtol=1e-9, atol=0.0),
             f"vs dip replica={np.abs(a[:,0]-rrep).max()/rrep.min():.2e} "
             f"vs uniform={np.abs(a[:,0]-runif).max()/runif.min():.2e}",
+        )
+
+    # ---------------- WP6 detection additions (05-Dec-2026) -------
+    # (a) Monotone density step: a ~100x climb spread over ~5 cells
+    # produces no local maximum, so the old RHO_SPIKE test missed it.
+    # The monotone-step clause must fire; grid must differ from the
+    # detection-free uniform-U baseline and match the replica.
+    d = WORKDIR / "snhyd_monostep"
+    r, v, sig, dens, kap = profiles("beta")
+    nstep = NX // 2
+    dens = (1.0e-12 * (r / r[0]) ** -3.0).copy()
+    step = np.ones(NX)
+    step[nstep : nstep + 5] = np.geomspace(1.0, 100.0, 5)
+    step[nstep + 5 :] = 100.0
+    dens = dens * step
+    write_snhyd(d, r, v, sig, dens, kap)
+    p = run_case(exe, d, OLD_AGE, tau_opt=1)
+    ok = "RESULT_OK" in p.stdout
+    rep.check("WP6(a) monotone-step TAU_OPT=1: completes", ok,
+              p.stdout[-200:] if not ok else "")
+    if ok:
+        _, _, a = parse(p.stdout)
+        rrep, _, _ = _predict_ugrid(r, v, sig, dens, kap)
+        runif, _, _ = _predict_ugrid(r, v, sig, dens, kap, detect=False)
+        rep.check(
+            "WP6(a) step inserts: grid differs from uniform baseline",
+            not np.allclose(a[:, 0], runif, rtol=1e-9, atol=0.0)
+            and np.allclose(a[:, 0], rrep, rtol=1e-9, atol=0.0),
+            f"vs replica={np.abs(a[:,0]-rrep).max()/rrep.min():.2e} "
+            f"vs uniform={np.abs(a[:,0]-runif).max()/runif.min():.2e}",
+        )
+        rep.check("WP6(a) R strictly decreasing",
+                  np.all(np.diff(a[:, 0]) < 0))
+
+    # (b) Reversal exit: sigma crosses back above -1 at an interior
+    # velocity maximum; the exit insertion must fire and the grid must
+    # still match the replica node for node.
+    d = WORKDIR / "snhyd_sigexit"
+    r = np.geomspace(1.0e5, 1.0e3, NX)
+    v = 3000.0 + 3000.0 * r / r[0]
+    v = v + 12000.0 * np.exp(-(((r - 0.35 * r[0]) / (0.03 * r[0])) ** 2))
+    sig = np.gradient(np.log(v), np.log(r)) - 1.0
+    dens = 1.0e-12 * (r / r[0]) ** -3.0
+    kap = np.full(NX, 0.34)
+    write_snhyd(d, r, v, sig, dens, kap)
+    p = run_case(exe, d, OLD_AGE, tau_opt=1)
+    ok = "RESULT_OK" in p.stdout
+    rep.check("WP6(b) reversal-exit TAU_OPT=1: completes", ok,
+              p.stdout[-200:] if not ok else "")
+    if ok:
+        _, _, a = parse(p.stdout)
+        rrep, _, _ = _predict_ugrid(r, v, sig, dens, kap)
+        rep.check(
+            "WP6(b) exit insertion: grid matches replica",
+            np.allclose(a[:, 0], rrep, rtol=1e-9, atol=0.0),
+            f"max rel err={np.abs(a[:,0]-rrep).max()/rrep.min():.2e}",
+        )
+        rep.check("WP6(b) R strictly decreasing",
+                  np.all(np.diff(a[:, 0]) < 0))
+
+    # (c) Sigma column inconsistent with the file's own R,V must warn
+    # (it steers insertion; the solver re-derives sigma from R,V).
+    d = WORKDIR / "snhyd_sigincons"
+    r, v, sig, dens, kap = profiles("beta")
+    sig_bad = sig.copy()
+    sig_bad[NX // 3] -= 50.0  # far outside the consistency tolerance
+    write_snhyd(d, r, v, sig_bad, dens, kap)
+    p = run_case(exe, d, OLD_AGE, tau_opt=1)
+    rep.check(
+        "WP6(c) inconsistent Sigma column warns",
+        "disagrees with dlnV/dlnR-1" in p.stdout,
+        p.stdout[-300:] if "disagrees" not in p.stdout else "",
+    )
+
+    # (d) NEW_SN_R_GRID carries the consumed-field SIGMA_TRUE column
+    # and the run log reports the three-way sigma minimum summary.
+    d = WORKDIR / "snhyd_sigtrue_col"
+    r, v, sig, dens, kap = profiles("reversal")
+    write_snhyd(d, r, v, sig, dens, kap)
+    p = run_case(exe, d, OLD_AGE, tau_opt=1)
+    ok = "RESULT_OK" in p.stdout
+    rep.check("WP6(d) completes", ok, p.stdout[-200:] if not ok else "")
+    if ok:
+        rep.check(
+            "WP6(d) sigma-minima summary printed",
+            "sigma minima" in p.stdout,
+        )
+        gpath = d / "NEW_SN_R_GRID"
+        last = [
+            ln.split()
+            for ln in gpath.read_text().splitlines()[1:]
+            if ln.split() and ln.split()[0].isdigit()
+        ]
+        rep.check(
+            "WP6(d) NEW_SN_R_GRID has SIG_TRUE column",
+            all(len(rw) >= 8 for rw in last[:-1]) and len(last[-1]) >= 6,
         )
 
     # ---------------- fixed audit defects (22-Nov-2026 audit, -----
