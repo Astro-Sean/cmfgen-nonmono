@@ -283,7 +283,7 @@
 ! Newton outcome. LEDG_AA_* carry the MOM refresh AA census from
 ! GET_MOM_AA_STATE (last refresh this call; zeros when none ran).
 !
-	LOGICAL NG_TRY_THIS,NG_OK_THIS,NG_DEF_THIS
+	LOGICAL NG_TRY_THIS,NG_OK_THIS,NG_DEF_THIS,NG_RHO_DEF
 	LOGICAL LEDG_AA_ON,LEDG_AA_OUT_ON,LEDG_AA_FAIL,LEDG_FREQM
 	LOGICAL LEDG_RF_RAN
 	INTEGER*8 LEDG_AA_APP,LEDG_AA_SKIP,LEDG_AA_SNG,LEDG_AA_RST
@@ -548,6 +548,14 @@
 	INTEGER, SAVE :: N_MATURE=0
 ! Previous call's raw MAXCH for the demand-contraction row below.
 	REAL(KIND=LDP), SAVE :: DEM_PREV=-1.0_LDP
+! Stall-metric history for the LAM_STALL period-2 check: the last
+! two merged-metric values seen by the stall tracker. Cross-episode
+! carryover self-corrects within two tracker calls; it only colours
+! the verdict label.
+	REAL(KIND=LDP), SAVE :: DEM_STALL_P1=-1.0_LDP
+	REAL(KIND=LDP), SAVE :: DEM_STALL_P2=-1.0_LDP
+	REAL(KIND=LDP) STALL_MET
+	LOGICAL STALL_OSC
 	EXTERNAL GET_FG_GS_MATURITY,GET_MOM_GS_MATURITY,
 	1         GET_FG_SWEEP_CLAMPS
 	EXTERNAL GET_MOM_GS_CLS,GET_FG_GS_CLS
@@ -634,6 +642,7 @@
 	NG_TRY_THIS=.FALSE.
 	NG_OK_THIS=.FALSE.
 	NG_DEF_THIS=.FALSE.
+	NG_RHO_DEF=.FALSE.
 !
 ! Consume the rd_lam probe arm into a call-local flag. CMFGEN_SUB
 ! already read BA_RDLAM_PROBE to leave LAMBDA_ITERATION false for this
@@ -3833,9 +3842,23 @@
 ! production SOB route the metric is bit-identical to MAXCH_CTRL.
 !
 	  IF(LAM_STALL_N .GT. 0)THEN
-	    CALL LAM_STALL_STEP(
-	1    MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),VAL_EXIT_LAM,
-	2    LAM_STALL_N,LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_NOW)
+	    STALL_MET=MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)
+	    CALL LAM_STALL_STEP(STALL_MET,VAL_EXIT_LAM,
+	1    LAM_STALL_N,LAM_STALL_LOW,LAM_N_FLAT,LAM_STALL_NOW)
+!
+! edited 05-Dec-2026: stall-type discrimination (devil's-advocate
+! M1). 'Floored' covers three different attractors -- monotone
+! plateau, rho ~ 1 crawl, and the period-2 border-collision cycle
+! proven on ray 81 (K1) -- and the old verdict could not tell them
+! apart. A period-2 orbit returns toward its two-calls-ago value
+! while still stepping: |x - x2| << |x - x1|. The check labels the
+! episode only; it does not change the latch.
+!
+	    STALL_OSC=DEM_STALL_P2 .GT. 0.0_LDP .AND.
+	1    ABS(STALL_MET-DEM_STALL_P2) .LT.
+	2    0.5_LDP*ABS(STALL_MET-DEM_STALL_P1)
+	    DEM_STALL_P2=DEM_STALL_P1
+	    DEM_STALL_P1=STALL_MET
 	    IF(LAM_STALL_NOW)THEN
 	      CALL APPEND_ITER_REASON(ITER_REASON,'lam_stall')
 	      IF(LAM_N_STALL .EQ. 0)THEN
@@ -3844,6 +3867,14 @@
 	1        '  LAM_STALL: warmup attractor floored - no new'//
 	2        ' demand low for ',LAM_N_FLAT,' calls; low water ',
 	3        LAM_STALL_LOW,' still above exit gate ',VAL_EXIT_LAM
+	        IF(STALL_OSC)THEN
+	          WRITE(LUER,'(A)')'  LAM_STALL type: oscillatory -'//
+	1        ' demand returns toward its two-calls-ago value;'//
+	2        ' period-2-like orbit, not a monotone plateau.'
+	        ELSE
+	          WRITE(LUER,'(A)')'  LAM_STALL type: flat - demand'//
+	1        ' non-improving; monotone plateau or rho ~ 1 crawl.'
+	        END IF
 	      END IF
 	    ELSE
 	      LAM_N_STALL=0
@@ -3923,7 +3954,16 @@
 ! an immature lagged store does not count toward release here
 ! either. It is always F on stock and plain SOB+LAM_ES=T.
 !
-	     IF(MAXCH_CTRL .LT. VAL_EXIT_LAM)THEN
+! edited 05-Dec-2026: same merged metric as the RD_LAMBDA counter
+! above. Under KNOP MAXCH_CTRL is the applied (post-clamp) step --
+! a trust-capped LAMBDA call can read quiet while raw demand sits
+! at the clamped sentinel, so earning release on the applied metric
+! certifies damped quiet, not contraction (the release/demote cycle
+! the BA_ENTER_RAW guard, default off, was built to hold). MERGE is
+! bit-identical under SOB where MAXCH_CTRL=MAXCH.
+!
+	     IF(MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP)
+	1         .LT. VAL_EXIT_LAM)THEN
 	        IF(.NOT. GS_FREEZE .AND. .NOT. LAM_FIELD_NOT_READY)
 	1         CNT_STABLE_LAM=CNT_STABLE_LAM+1
 	     ELSE
@@ -4327,6 +4367,25 @@
 	    NEXT_NG=MAIN_COUNTER+1
 	    NG_DEFERRED=.TRUE.
 	    NG_DEF_THIS=.TRUE.
+	  ELSE IF(NG_RHO_GATE .AND. DEM_PREV .GT. 0.0_LDP .AND.
+	1     MAXCH .GE. DEM_PREV)THEN
+! edited 05-Dec-2026 [NG_RHO_GATE, default F; auto-set on the
+! non-mono routes]: defer the extrapolation by one call when the
+! measured contraction stalls. rho = MAXCH/DEM_PREV (the 'demand
+! rho' row below) is the per-call contraction of the population
+! map; rho >= 1 means this call demanded no less than the last --
+! the regime in which an unguarded secant extrapolation is a
+! settled liability (S1: NG sustained a boundary-pinned limit
+! cycle that dissolved 22 its after DO_NG=F; Zhang, O'Donoghue &
+! Boyd 2020 SIAM J Optim 30, 3170 make an acceptance check on the
+! extrapolate the standard safeguard). This is the cheap subset --
+! it only refuses to gamble on a non-contracting call, it cannot
+! inject an instability, and mid-cycle it can still fire on the
+! downswing, so it is a guard, not a fix. Defer like NG_CLEAN:
+! +1, self-armed so a stepped-over target still honours the gate.
+	    NEXT_NG=MAIN_COUNTER+1
+	    NG_DEFERRED=.TRUE.
+	    NG_RHO_DEF=.TRUE.
 	  ELSE
 	  CALL DO_NG_BAND_ACCEL_V4(POPS,R,V,SIGMA,R_OLD,
 	1         NT,ND,NG_BAND_WIDTH,NG_DONE,T1,T2,
@@ -4606,7 +4665,8 @@
 ! Audit D2 accelerator-state row: enabled state and activity are
 ! reported separately so a zero count cannot masquerade as
 ! 'disabled'. ng codes: '-' not due, 'd' deferred by the NG_CLEAN
-! window, 'r' fired but rejected/cancelled, 'A' committed. jfnk
+! window, 'g' deferred by NG_RHO_GATE (non-contracting call), 'r'
+! fired but rejected/cancelled, 'A' committed. jfnk
 ! codes: '-' not admitted, 'a' admitted only, 'A' committed
 ! Newton. rf is the moment-refresh executed latch; aa/oa carry
 ! off|on and, only when the refresh ran, the activity counts
@@ -4618,6 +4678,7 @@
 	  IF(NG_TRY_THIS)THEN
 	    NG_CH='r'
 	    IF(NG_DEF_THIS)NG_CH='d'
+	    IF(NG_RHO_DEF)NG_CH='g'
 	    IF(NG_OK_THIS)NG_CH='A'
 	  END IF
 	  JF_CH='-'
