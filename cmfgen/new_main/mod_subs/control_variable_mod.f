@@ -2002,12 +2002,17 @@
 	INTEGER BA_NREJ_SOFT
 !
 ! BA_RBK_STREAK(I) counts consecutive adjudicated calls on which
-! column I was masked out of a partial reject. It is maintained by
+! column I failed the residual test. It is maintained by
 ! SOLVEBA_V13 alongside BA_RBK_MASK and is not VADAT. A bulk
 ! residual can keep improving while the same columns fail every
 ! call (the L_PROG exemption resets BA_NREJ_CONSEC on any
 ! improvement), so the scalar streak cannot see a persistent local
-! cycle; this per-column streak can. BA_RBK_MAX_STREAK holds
+! cycle; this per-column streak can. A failing column is masked
+! every call except each POP_MASK_PROBE-th one, when it is let
+! through for a probe step -- a held column's residual cannot
+! move, so without the probe a parked column stays parked. The
+! streak counts failures including probe calls, so BA_NREJ_LIM
+! still bounds the parked state. BA_RBK_MAX_STREAK holds
 ! MAXVAL(BA_RBK_STREAK) from the last adjudicated call and is the
 ! conv-exit gate input: a converged exit requires no column in an
 ! active masked streak.
