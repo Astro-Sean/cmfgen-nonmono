@@ -232,6 +232,35 @@
       COL_MIN/COL_PREV on restore and remove the L_PROG
       exemption for masked events (bulk progress should
       not pardon parked degradation).
+      VERDICT (06-Dec-2026 ~18:40 CET): resacc layer
+      CONFIRMED as the stall mechanism. The ACC=F arm
+      converged cleanly at it37 -- conv exit 100% all 12
+      gates, ex_maxch 3.6e-2 < eps 5e-2, parked census 0,
+      OBS completed with OBSFLUX written -- while the
+      identical resacc deck masked {5,6,15,17,113} from
+      ~it24 and stopped at it123. The columns it parked
+      at 1e10-class residuals converged to ~5e8 like every
+      other column: a masked column's residual is exogenous
+      (it grew while its pops were frozen), so per-column
+      acceptance vetoes transient worsening that normal
+      contraction needs and can never unmask. Fixes landed
+      same evening: DO_BA_RES_ACC/DO_BA_RES_REUSE absent-key
+      auto-sets removed from rd_control_variables.f
+      (intervention now explicit-override opt-in only);
+      streak stop moved out of the NFAIL-gated report block
+      (a pure-probe call would slip past it -- fires on
+      every adjudicated call now); probe release re-bases
+      BAACC_COL_MIN to the live residual (release judged on
+      its own trajectory, not a stale bound); probe calls
+      no longer reset BA_NREJ_CONSEC or grow BA_TRUST_CUR.
+      rbk_mask pins 9/9, rebuilt 18:26. Probe chain
+      14008445-465 cancelled (question answered). Grid
+      resubmitted under ACC=F: SN_A_..._noacc config with
+      skip_converged_epochs; 1d skipped (already converged),
+      5d warm FINAL 14009281 running, seeds+FINAL+OBS wired
+      through 30d OBS 14009306 (manual chain after the
+      name-collision guard refused the 5d FINAL mid-queue
+      flush; 10d seed script donor repaired 1d->5d).
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
