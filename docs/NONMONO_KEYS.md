@@ -688,6 +688,25 @@ which stamps the same value in the initial VADAT.
     field-consistent radius. The step still passes the
     DO_BA_RES_ACC residual-acceptance test and the all-ray-FULL
     release gate is untouched. F is the default path unchanged.
+  - `BA_REL_RPOP` (default 1.0D-3 s^-1, 06-Dec-2026): residual
+    release bound in SOLVE_FOR_POPS. On the nonmono routes both
+    LAMBDA->FULL release channels (stable exit and the
+    `cnt_lam_escape` cadence probe) additionally require
+    `BA_SE_RES_ACT <= BA_REL_RPOP * POPS(RES_LOC_ACT)` -- the
+    actionable-sector rate imbalance per unit population at its
+    worst cell. The release channels were residual-blind: the
+    E07 5d arms released and re-released while HeI:lev1@d120
+    held a flat ~5.4E9 residual (res/pop ~6.6E-2/s, ~0.13%/it
+    drift), and each released full step demanded ~1E7 from a
+    state the Newton map could not contract -- the detonation.
+    Below the bound the row is inside the contraction basin a
+    full step can fix; above it the iterate keeps grinding
+    LAMBDA to the LAM_STALL verdict instead of wrecking.
+    Calibration: converged E07 1d exited at res/pop ~3E-5/s.
+    RES_LOC_ACT winners on the ED/T rows carry no population
+    and pass through to the demand gates. A held release
+    surfaces as the `ba_res_hold` iter-reason. Stock path and
+    non-nonmono VADATs unchanged.
 - `KN_GATE_CLAMPS` (default F, diagnostic, 04-Dec-2026): fold the
   sweep-side clamp and dropped-slot census into the SOLVE_FOR_POPS
   maturity gate. Any negative-intensity clamp (`N_NEG_INT_SWEEP`),
