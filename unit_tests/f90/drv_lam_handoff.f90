@@ -21,7 +21,7 @@ program drv_lam_handoff
   real(kind=ldp) low,mlow,wmed
   real(kind=ldp) wb(48)
   integer nflat,nflat_m,wpos,nw
-  logical stall,stat
+  logical stall,stat,ever_stall,ever_kick
 !
 ! ---- LAM_FIELD_GATE(has_lagged, held, freeze, raw_immature,
 !                     n_mature, rel_stable) -------------------------
@@ -194,7 +194,7 @@ program drv_lam_handoff
                    .true.,.false.)
   call conv_exit_eval(.false.,.false.,0,1, &
     .false.,0.5_LDP,1.0_LDP,.true.,.false.,.false.,.false., &
-    -1,.false.,.true.,0,lam_ok,all_met,npass,fails)
+    -1,.false.,.true.,0,0,0,lam_ok,all_met,npass,fails)
   write(*,'(A,L1,A,A)') 'P1_partial_exit=',all_met, &
     ' fails=',trim(fails)
 !
@@ -203,7 +203,7 @@ program drv_lam_handoff
                    .true.,.true.)
   call conv_exit_eval(.false.,.false.,0,1, &
     .false.,0.5_LDP,1.0_LDP,.true.,.false.,.false.,.false., &
-    -1,.true.,.true.,0,lam_ok,all_met,npass,fails)
+    -1,.true.,.true.,0,0,0,lam_ok,all_met,npass,fails)
   write(*,'(A,L1,A,A)') 'P2_gate_exit=',all_met, &
     ' fails=',trim(fails)
 !
@@ -212,7 +212,7 @@ program drv_lam_handoff
                    .true.,.false.)
   call conv_exit_eval(.false.,.false.,0,1, &
     .false.,0.5_LDP,1.0_LDP,.true.,.false.,.false.,.false., &
-    -1,.false.,.false.,0,lam_ok,all_met,npass,fails)
+    -1,.false.,.false.,0,0,0,lam_ok,all_met,npass,fails)
   write(*,'(A,L1,A,A)') 'P3_clean_exit=',all_met, &
     ' fails=',trim(fails)
 !
@@ -377,6 +377,30 @@ program drv_lam_handoff
   end do
   write(*,'(A,I0,A,L1)') 'T_statwarm=',0,' stat=',stat
 !
+  call stall_reset()
+  ever_stall=.false.
+  ever_kick=.false.
+  do i=1,1000
+    call lam_stall_step(300.0_LDP*0.9975_LDP**i,5.0_LDP,120, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+    ever_stall=ever_stall .or. stall
+    ever_kick=ever_kick .or. (stall .and. stat)
+  end do
+  write(*,'(A,I0,A,L1,A,L1)') 'T_slow_contract=', &
+    merge(1,0,ever_kick),' stall=',ever_stall,' stat=',stat
+
+  call stall_reset()
+  ever_stall=.false.
+  ever_kick=.false.
+  do i=1,1000
+    call lam_stall_step(300.0_LDP*0.99999_LDP**i,5.0_LDP,120, &
+      wb,wpos,nw,low,nflat,mlow,nflat_m,stall,wmed,stat)
+    ever_stall=ever_stall .or. stall
+    ever_kick=ever_kick .or. (stall .and. stat)
+  end do
+  write(*,'(A,I0,A,L1,A,L1)') 'T_budget_contract=', &
+    merge(1,0,ever_kick),' stall=',ever_stall,' stat=',stat
+
   write(*,'(A)') 'DONE'
 contains
 !
