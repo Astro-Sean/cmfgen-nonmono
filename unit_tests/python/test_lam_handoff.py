@@ -304,7 +304,7 @@ REP.check(
     "pin: cmfgen_sub handoff runs LAM_HANDOFF_OK",
     re.search(
         r"ELSE IF\(LAM_HANDOFF_OK\(DO_LAMBDA_AUTO,RD_LAMBDA,\s*\n"
-        r"\s*1\s*MERGE\(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP\),",
+        r"\s*1\s*MAX\(MERGE\(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP\),",
         cms,
     )
     is not None,
@@ -482,3 +482,44 @@ REP.check(
 )
 
 sys.exit(REP.summary())
+
+# 06-Dec-2026: residual release gate -- the LAMBDA->FULL release
+# channels were demand/cadence-blind to the actionable residual and
+# re-armed the E07 5d detonation (HeI:lev1@d120 flat at res/pop
+# ~6.6E-2/s while demand read quiet; converged arms exit ~3E-5/s).
+# Release now also requires BA_SE_RES_ACT <= BA_REL_RPOP * winning-
+# cell population; ED/T winners carry no population and pass through.
+REP.check(
+    "pin: release res/pop gate evaluated on the winner cell",
+    "BA_REL_APOP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))" in sfp
+    and "BA_REL_RESOK=BA_REL_APOP .LE. 0.0_LDP .OR." in sfp,
+)
+REP.check(
+    "pin: bound is BA_REL_RPOP * winner population",
+    "BA_SE_RES_ACT .LE. BA_REL_RPOP*BA_REL_APOP" in sfp,
+)
+REP.check(
+    "pin: stable exit and cadence escape both gated",
+    re.search(
+        r"VAL_EXIT_LAM \.AND\.\s*\n\t3\s+BA_REL_RESOK\)\)THEN", sfp
+    )
+    is not None
+    and re.search(
+        r"VAL_ENTER_LAM \.AND\.\s*\n\t3\s+BA_REL_RESOK\)\)THEN", sfp
+    )
+    is not None,
+)
+REP.check(
+    "pin: held release surfaces the ba_res_hold reason",
+    ".NOT. BA_REL_RESOK" in sfp and "'ba_res_hold'" in sfp,
+)
+REP.check(
+    "pin: BA_REL_RPOP declared and parsed default 1E-3",
+    "REAL(KIND=LDP) BA_REL_RPOP" in cvm
+    and re.search(
+        r"BA_REL_RPOP=1\.0E-03_LDP\s*\n\s*CALL RD_STORE_DBLE"
+        r"\(BA_REL_RPOP,'BA_REL_RPOP'",
+        rcv,
+    )
+    is not None,
+)
