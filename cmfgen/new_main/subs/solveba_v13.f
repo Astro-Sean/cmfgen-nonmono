@@ -25,7 +25,8 @@
 	6     BA_ARG_J,BA_ARG_I,BA_ARG_PCT,
 	7     POP_RUNAWAY_DEM,POP_RUNAWAY_TOPN,POP_TRACE_MAXFAC,
 	8     POP_MASK_FLOOR,POP_MASK_PROBE,BA_MASK_N,BA_MASK_MAX,
-	9     BA_MASK_J,BA_MASK_I,BA_MASK_STREAK,USE_LAM_ES
+	9     BA_MASK_J,BA_MASK_I,BA_MASK_STREAK,USE_LAM_ES,
+	1     BA_RBK_STREAK,BA_RBK_MAX_STREAK
 	USE MOD_CMFGEN, ONLY: NUM_SPECIES,SPECIES_BEG_ID,
 	1     SPECIES_END_ID,EQ_SPECIES,ATM,MOD_FIXED_NE,
 	2     MOD_FIXED_T
@@ -704,6 +705,28 @@
 	        NFAIL=NFAIL+1
 	      END IF
 	    END DO
+!
+! edited 06-Dec-2026: per-column masked streak. The L_PROG
+! exemption resets BA_NREJ_CONSEC whenever the bulk RES2 channel
+! improves, so a column that fails every adjudicated call while
+! the rest of the grid contracts never trips the consecutive-
+! rejection kill switch (SN_A E07 1d: same ~16 columns masked for
+! 185 calls, RES2 falling the whole time). Count the streak per
+! column; the max feeds the conv-exit gate and the BA_NREJ_LIM
+! stop in the PARTIAL REJ report below.
+!
+	    IF(ALLOCATED(BA_RBK_STREAK))THEN
+	      IF(SIZE(BA_RBK_STREAK) .EQ. ND)THEN
+	        DO I=1,ND
+	          IF(BA_RBK_MASK(I))THEN
+	            BA_RBK_STREAK(I)=BA_RBK_STREAK(I)+1
+	          ELSE
+	            BA_RBK_STREAK(I)=0
+	          END IF
+	        END DO
+	        BA_RBK_MAX_STREAK=MAXVAL(BA_RBK_STREAK)
+	      END IF
+	    END IF
 	  END IF
 !
 ! REJ_BULK is the grid-wide failure signal: the RES2 channel is the
@@ -908,6 +931,21 @@
 	2      MAIN_COUNTER,' ----------------------------'
 	    WRITE(LUER,'(A,I6,A,I6)')
 	1      '    masked depth columns         :',NFAIL,' of ',ND
+!
+! edited 06-Dec-2026: name the masked columns and their streak.
+! The count alone hides which columns keep failing (the SN_A E07
+! 1d stall masked ~16 columns for 185 calls with no way to see
+! which), and the L_PROG exemption lets a per-column cycle run
+! forever without BA_NREJ_CONSEC ever growing. The streak stop
+! uses the same BA_NREJ_LIM budget the scalar streak uses.
+!
+	    WRITE(LUER,'(A,*(1X,I4))')
+	1      '    masked column ids            :',
+	2      PACK([(I,I=1,ND)],BA_RBK_MASK)
+	    IF(ALLOCATED(BA_RBK_STREAK))THEN
+	      WRITE(LUER,'(A,I6)')
+	1        '    max masked-col streak        :',BA_RBK_MAX_STREAK
+	    END IF
 	    WRITE(LUER,'(A,ES14.4)')
 	1      '    SE residual before armed step:',BAACC_RES_PREV
 	    WRITE(LUER,'(A,ES14.4)')
@@ -922,6 +960,13 @@
 	1    THEN
 	      WRITE(LUER,'(A,I4,A)')'BA_RES_ACC: ',BA_NREJ_CONSEC,
 	1      ' consecutive rejections reach BA_NREJ_LIM -- stopping'
+	      STOP
+	    END IF
+	    IF(BA_NREJ_LIM .GT. 0 .AND.
+	1      BA_RBK_MAX_STREAK .GE. BA_NREJ_LIM)THEN
+	      WRITE(LUER,'(A,I4,A)')'BA_RES_ACC: a column has been'//
+	1      ' masked ',BA_RBK_MAX_STREAK,
+	2      ' consecutive calls reaching BA_NREJ_LIM -- stopping'
 	      STOP
 	    END IF
 	    BAACC_PENDING=.FALSE.
@@ -1109,12 +1154,33 @@
 	    IF(IOS .EQ. 0)THEN
 	      IF(.NOT. ALLOCATED(BA_RBK_MASK))THEN
 	        ALLOCATE(BA_RBK_MASK(ND),STAT=IOS)
+	        IF(IOS .EQ. 0)BA_RBK_MASK(1:ND)=.FALSE.
 	      ELSE IF(SIZE(BA_RBK_MASK) .NE. ND)THEN
 	        DEALLOCATE(BA_RBK_MASK)
 	        ALLOCATE(BA_RBK_MASK(ND),STAT=IOS)
+	        IF(IOS .EQ. 0)BA_RBK_MASK(1:ND)=.FALSE.
 	      END IF
-	      IF(IOS .EQ. 0)BA_RBK_MASK(1:ND)=.FALSE.
 	    END IF
+	    IF(IOS .EQ. 0)THEN
+	      IF(.NOT. ALLOCATED(BA_RBK_STREAK))THEN
+	        ALLOCATE(BA_RBK_STREAK(ND),STAT=IOS)
+	        IF(IOS .EQ. 0)BA_RBK_STREAK(1:ND)=0
+	      ELSE IF(SIZE(BA_RBK_STREAK) .NE. ND)THEN
+	        DEALLOCATE(BA_RBK_STREAK)
+	        ALLOCATE(BA_RBK_STREAK(ND),STAT=IOS)
+	        IF(IOS .EQ. 0)BA_RBK_STREAK(1:ND)=0
+	      END IF
+	    END IF
+!
+! edited 06-Dec-2026 (bug fix): the reset above now only runs on
+! fresh storage. It previously ran on every armed call -- after
+! adjudication had populated the mask -- so restored columns kept
+! a STEQ column linearized at the rejected populations, which the
+! masked hold in the DO_BA_RES_ACC .AND. .NOT. LAMBDA_IT solve
+! block exists to zero (ES_ALI_BA_AUDIT contract). The
+! pre-adjudication reset near the residual scan already clears
+! the mask each call, so clearing here is only needed to
+! initialize fresh storage.
 !
 ! edited 07-Oct-2026: [DO_BA_QUAR] storage. The mask is
 ! persistent state -- quarantine must survive between armed calls,
