@@ -2001,6 +2001,20 @@
 	LOGICAL BA_PART_THIS
 	INTEGER BA_NREJ_SOFT
 !
+! BA_RBK_STREAK(I) counts consecutive adjudicated calls on which
+! column I was masked out of a partial reject. It is maintained by
+! SOLVEBA_V13 alongside BA_RBK_MASK and is not VADAT. A bulk
+! residual can keep improving while the same columns fail every
+! call (the L_PROG exemption resets BA_NREJ_CONSEC on any
+! improvement), so the scalar streak cannot see a persistent local
+! cycle; this per-column streak can. BA_RBK_MAX_STREAK holds
+! MAXVAL(BA_RBK_STREAK) from the last adjudicated call and is the
+! conv-exit gate input: a converged exit requires no column in an
+! active masked streak.
+!
+	INTEGER, ALLOCATABLE :: BA_RBK_STREAK(:)
+	INTEGER :: BA_RBK_MAX_STREAK=0
+!
 ! BA_SOFT_THIS flags a LAMBDA-follow-up soft rejection on this call:
 ! the armed step was judged degraded but not undone, so its record
 ! is a committed-but-bad iterate in the SCRTEMP history. Consumed
