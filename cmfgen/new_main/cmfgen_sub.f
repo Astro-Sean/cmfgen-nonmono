@@ -5227,7 +5227,17 @@
 	3    BA_DEM_EXIT_OK .AND. .NOT. DONE_HYDRO_REVISION .AND.
 	4    .NOT. GS_POPS_HELD .AND. .NOT. BAACC_PENDING .AND.
 	5    (MAIN_COUNTER .NE. LAST_NG) .AND. .NOT. LAM_FIELD_NOT_CONVERGED
-	6    .AND. FCONV_CAP_IT_CNT .EQ. 0
+	6    .AND. BA_RBK_MAX_STREAK .EQ. 0 .AND. BA_QUAR_COUNT .EQ. 0
+	7    .AND. FCONV_CAP_IT_CNT .EQ. 0
+!
+! edited 06-Dec-2026: the masked-streak and quarantine conjuncts.
+! A column repeatedly restored out of a partial reject (streak > 0)
+! or a parked equation (DO_BA_QUAR) means part of the SE system is
+! deliberately held out of the accepted solution -- a converged
+! exit on that state would certify a clamped answer, so the exit
+! holds until no column is in an active masked streak and no
+! equation is quarantined. Mirrored in CONV_EXIT_EVAL
+! (LAM_HANDOFF_MOD) for the ITER_SUM replica.
 !
 ! Exit-reason string for the one-time report: a converged exit can be
 ! clean, ride on a saturated (unsatisfiable) exempted demand, or close
@@ -5732,7 +5742,8 @@
 	3    BA_DEM_EXIT_OK .AND. .NOT. DONE_HYDRO_REVISION .AND.
 	4    .NOT. GS_POPS_HELD .AND. .NOT. BAACC_PENDING .AND.
 	5    (MAIN_COUNTER .NE. LAST_NG) .AND. .NOT. LAM_FIELD_NOT_CONVERGED
-	6    .AND. FCONV_CAP_IT_CNT .EQ. 0
+	6    .AND. BA_RBK_MAX_STREAK .EQ. 0 .AND. BA_QUAR_COUNT .EQ. 0
+	7    .AND. FCONV_CAP_IT_CNT .EQ. 0
 !
 ! Deferred-exit diagnostic: when every other gate passes but the
 ! resacc verdict is still pending, name the one-iteration deferral
