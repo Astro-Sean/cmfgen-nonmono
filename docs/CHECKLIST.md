@@ -261,6 +261,14 @@
       through 30d OBS 14009306 (manual chain after the
       name-collision guard refused the 5d FINAL mid-queue
       flush; 10d seed script donor repaired 1d->5d).
+      Pipeline default flipped to match: run_model_grid.py
+      _nm_defaults now stamps DO_BA_RES_ACC=F/DO_BA_RES_REUSE=F
+      for absent-key SOB runs (explicit T still opts in),
+      and the 1-30d config's own T override was flipped to F
+      (inert tuning keys kept). 5d FINAL 14009281 warm-start
+      contracting in LAMBDA (margin 22->2.3 dex, d39-43 seed
+      residual 7e10->3.4e9); watch for premature
+      cnt_lam_escape ejection while demand ~2 dex.
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
