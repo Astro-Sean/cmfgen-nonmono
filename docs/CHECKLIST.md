@@ -1,5 +1,64 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] Convergence critique C1-C5 adjudication (06-Dec-2026).
+      Serves pillars 1/4/5: nonmono SOB formal-J fixed-T DIAG,
+      with formal/moment and JFNK variants treated separately.
+      Question: which concerns require solver changes rather than
+      narrower claims or already-existing acceptance machinery?
+      Evidence: current production predicates, saved m15 mask-on/off
+      exit artifacts, E07 dense OUTGEN, primary method references.
+      Bounded test: exercise the production LAM_STALL_STEP object
+      on monotone rho=0.9975 and rho=0.99999 demand histories,
+      checking the conjunction of stall and stationarity, not just
+      the stationarity threshold. Exit: record C1-C5 verdicts and
+      measured regression results; obtain approval before changing
+      residual-certificate or controller-escape policy. No model
+      submissions or live-binary rebuilds in this test-only phase.
+      User selected certification-first repair after adjudication.
+      Source finding: BA_SE_RES scans individual SE(ID)%STEQ
+      entries, including separate species-number contributions;
+      GENERATE_FULL_MATRIX_V3 instead sums overlapping rows and
+      species contributions, adds ionization/advection/X-ray terms,
+      selects ground-state replacements, then applies FIXPOP. The
+      existing maximum and res/pop cannot certify those assembled
+      equations; their large absolute values alone do not establish
+      equation error. Rate rows and density constraints need distinct
+      scales. Required certificate input is the selected physical
+      residual before FIXPOP/projection, evaluated at held candidate
+      populations after a fresh transfer pass. Do not substitute the
+      approximate BA Jacobian for gross physical rate throughput.
+      C1 remains VALID-MAJOR for missing certification, but the
+      critique's interpretation of the absolute maxima is withdrawn.
+      C2 is PARTIALLY VALID: delayed bounded-growth acceptance and
+      rollback already exist. C3 is PARTIALLY VALID: frozen-radiative
+      Newton is a surrogate, not intrinsically an invalid outer method.
+      C4 remains UNRESOLVED for cold-start or observable effects;
+      inspected m15 maskoff/maskon artifacts both say state=clean,
+      with residual telemetry 1.7484E11/2.2264E11 respectively.
+      C5 is PARTIALLY VALID pending the added conjunction tests:
+      rate-threshold eligibility alone cannot establish a kick.
+      Raw E07 dense OUTGEN confirms the trace-budget exit at it652
+      (lines 81765-81796), not a calibrated physical-error magnitude.
+      Verification (06-Dec): user approved a one-CPU overlapping
+      test step in interactive allocation 14004729 after queue job
+      14004923 hit AssocMaxJobsLimit. Production-object lam_handoff
+      90/90 and conv_exit 53/53 PASS. The added rho=0.9975 history
+      never stalls or kicks despite passing the rate threshold;
+      rho=0.99999 can exhaust the progress budget. This refutes
+      ejection of the former monotone crawl by the threshold alone,
+      not the remaining unisolated kick mechanism. Cancelled the
+      redundant agent-created queued test job after both tests ran.
+      User also authorized cancellation of pending SN_A models:
+      19 pending SN_A_* jobs 14004611-14004629 cancelled; running
+      jobs, SN_B jobs and separately named E07 prerepair arms left
+      unchanged. No production solver changes yet. git diff --check
+      passed. Added production GENERATE_FULL_MATRIX_V3 regression
+      nccancel: +1E12 and -1E12 per-ion number contributions assemble
+      to zero species residual; test_gfm 28/28 PASS in allocation
+      14004729. This proves a per-ion maximum is not a certificate
+      input even when labelled a residual. Certificate implementation
+      and runtime calibration remain owed, not repaired.
+
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
       formal-J + fixed-T + DIAG (production route).
@@ -35,11 +94,38 @@
       kick ejection) instead of detonating; a bounded
       failure closes with the basin-floor question, a
       clean run seeds the 10-30d chain.
-      Discriminating arm owed: old-inputs resubmit
-      (cmfgen_validation/E07_5p00_prerepair hydro, Dec-3)
-      on the current binary to close input-vs-code
-      attribution. Crashed dir archived to
-      cmfgen/_attic_nonchain/5.00days_diverged_14003858.
+      Discriminating arm ran (job 14004729, 4.04d on the
+      Dec-4 hydro -- T_bnd 10.4kK, tau_Ross 199 -- plus the
+      original unguarded deck on the current binary):
+      first FULL step at the it58 handoff exceeded
+      BA_MAXCH_FAIL (same-call reject, 1.5E5 sentinel),
+      then three loops of cnt_lam_escape -> ba_damped_full
+      HELD at the 1E7 cap -> ba_sat_demote -> LAMBDA
+      recovery (dem 1.1E2 -> 2.1E1) -> escape again at
+      dem 2.9E1 (still above LAM_EXIT=5 -- escape is
+      independent of the gate). Verdict: input change
+      REJECTED as sole differentiator -- old inputs +
+      old deck reproduce the same out-of-basin cycle on
+      the current binary. Attribution narrows to binary
+      vintage (the unvetted Dec-5 TRI-store/solveba-scan
+      commits) or basin-edge luck: the converged run
+      13973342 (pre-Dec-5 binary) also sat out-of-basin
+      ~500 its until a chance NG kick at it574-608.
+      Guarded-deck arm: 1d (job 14004610) entered a
+      resacc masked-rej crawl at it40 -- every call
+      ba_partial_rej, ba_reuse_stall every ~3rd, demand
+      drifting UP 0.9 -> 1.8 over ~80 its where the
+      unguarded run converged at it37; resacc converts
+      detonation to bounded stall, not convergence.
+      Chain pending jobs (14004611-29) were cancelled
+      externally during monitoring; all diverged jobs
+      then killed (14004610, 14004729, 14004730-31) and
+      dirs archived to _attic_nonchain/
+      1.00days_stalled_14004610 and
+      4.04days_limitcycle_14004729. The 5d guarded-deck
+      test never ran. Owed: line-audit the TRI-store and
+      solveba-scan commits; a repeat-run determinism
+      check on an identical dir.
 
 - [~] Make SOL_METH=TRI a real operator on nonmono routes
       (05-Dec-2026). Serves Pillar 5 (DIAG and TRIDIAG first-class)
