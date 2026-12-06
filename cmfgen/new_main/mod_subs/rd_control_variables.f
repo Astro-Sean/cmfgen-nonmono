@@ -4498,29 +4498,21 @@
 	    END IF
 !
 ! Accelerator defaults under SOB (absent-key only, 21-Oct-2026):
-! DO_BA_RES_ACC is the rollback net -- the freeze/watchdog stack is
-! KNOP-scoped, so a rejected-correction guard is the only safety on
-! the unverified moment path; DO_BA_RES_REUSE recalls the stored BA
-! matrix while the judged residual still contracts; NG_ABSTAIN keeps
-! the contracting components of an NG correction rather than vetoing
-! the whole step. The NG_ABSTAIN probe must stay here: its read
-! site sits ~300 lines later, after enough other reads that the
-! GET_KEY_STRING cursor skip no longer applies (22-Oct-2026).
+! NG_ABSTAIN keeps the contracting components of an NG correction
+! rather than vetoing the whole step. The NG_ABSTAIN probe must stay
+! here: its read site sits ~300 lines later, after enough other reads
+! that the GET_KEY_STRING cursor skip no longer applies (22-Oct-2026).
 !
-	    CALL GET_KEY_STRING(TMP_STRING,'DO_BA_RES_ACC',L_FALSE,
-	1     L_FALSE_TMP)
-	    IF(.NOT. L_FALSE_TMP)THEN
-	      DO_BA_RES_ACC=.TRUE.
-	      WRITE(LUER,'(A)')' SOB auto-set: DO_BA_RES_ACC=T'
-	    END IF
-	    IF(DO_BA_RES_ACC)THEN
-	      CALL GET_KEY_STRING(TMP_STRING,'DO_BA_RES_REUSE',L_FALSE,
-	1       L_FALSE_TMP)
-	      IF(.NOT. L_FALSE_TMP)THEN
-	        DO_BA_RES_REUSE=.TRUE.
-	        WRITE(LUER,'(A)')' SOB auto-set: DO_BA_RES_REUSE=T'
-	      END IF
-	    END IF
+! DO_BA_RES_ACC/DO_BA_RES_REUSE auto-sets removed (06-Dec-2026): the
+! SN_A E07 1d discriminator arm ran the identical deck with an
+! explicit F (job 14008615) and converged cleanly at it37 with zero
+! parked columns, while the resacc arm masked {5,6,15,17,113} from
+! ~it24 and stopped at it123 on BA_NREJ_LIM. A masked column's
+! residual is exogenous -- it grew 1.3->2.2e10 while its populations
+! were frozen -- so per-column acceptance vetoes transient worsening
+! that normal contraction needs and can never unmask. The layer is
+! still available as an explicit vadat_overrides T opt-in.
+!
 	    CALL GET_KEY_STRING(TMP_STRING,'NG_ABSTAIN',L_FALSE,
 	1     L_FALSE_TMP)
 	    IF(.NOT. L_FALSE_TMP)THEN
