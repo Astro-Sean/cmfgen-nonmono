@@ -6226,3 +6226,21 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       (healthy deck earned release at it9), but the "cold LTE
       start" wording is wrong; the deck also differs from 5d
       in LIN_INT.
+
+      GRID SETUP AUDIT (06-Dec-2026, 5d deck): VERIFIED adequate.
+      ND=120 over the full ejecta (RCORE=2.32e14 = hydro inner
+      boundary, tau_Ross=367.5, T~1.5e4 K, V=5112 km/s); deep
+      cells inner-refine packed (dV 2-5 km/s at d117-120);
+      dT/T~0.7%, dlogrho~2% at d100-116; no intra-domain tau
+      cliff. IB_METH=DIFFUSION with LSTAR=2.4e7 imposed (correct
+      method for decay-powered base). The stiff HeI:lev1@d120
+      sits at the ejecta-base boundary cell -- BC-driven, not
+      under-resolved: a genuinely stiff minority-carrier
+      equation, not a grid defect. FLAG: IB_STAB=0.1 is stamped
+      unconditionally by prepare_VADAT.py:6011 while upstream
+      defaults it to 0.0 under DIFFUSION -- a ~10% boundary-T
+      perturbation at exactly the stiff cell. Not a claimed
+      cause; worth a cheap zeroed-test on a future arm. Setup
+      verdict: no grid fix available; the handle is the solver
+      (bounded Newton on the stiff direction) + IB_STAB
+      consistency test.
