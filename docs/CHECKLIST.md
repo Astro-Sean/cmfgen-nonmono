@@ -338,6 +338,57 @@
       solveba-scan commits; a repeat-run determinism
       check on an identical dir.
 
+      Update (06-Dec-2026): floor-masking exonerated --
+      POP_MASK_FLOOR=0 (job 14010836) pinned v17@d120 at
+      5.4E9 flat it14-27 identical to masked arms; 686a206b
+      is a bystander. Seed audit: config vadat_overrides
+      carry LIN_INT=F + DC_METH=LTE so every epoch ran an
+      LTE-population start; the donor *_IN copies were dead
+      weight all along (warm path never exercised this
+      campaign). Row identity verified via
+      LEVEL_SL_STEQ_LINKS: STEQ 17 = HeI lev 1 (1s1s1Se)
+      ground state. Cold-start 5d (14003858) hits the
+      identical attractor (5.389E9, ~0.13%/it drift) ->
+      residual is start-invariant; seed-coupling (H3)
+      substantially refuted, seed/reseed parked as wreck
+      fix. STEQ decomposition (BA_ASCI_N_DND): residual
+      concentrated on HeI level rows with lev1 dominant;
+      the HeII conservation slot (row 32) is satisfied to
+      ~1E-5; depth trend d5 ~1E-2, d41 ~63, d120 5.35E9 --
+      grows monotonically inward to the deepest cell.
+      He ~96% ionized there (lev1 8.16E10 vs HeII 2.27E12);
+      the ground-state rate row is a reservoir-dominated
+      near-cancellation -> structurally stiff (H1/H2).
+
+      Fix landed: residual-aware release gate
+      [BA_REL_RPOP] (default 1.0D-3 s^-1, VADAT-tunable).
+      Both LAMBDA->FULL release channels (stable exit and
+      cnt_lam_escape) now also require
+      BA_SE_RES_ACT <= BA_REL_RPOP * POPS(RES_LOC_ACT) --
+      the actionable rate imbalance per unit population at
+      its worst cell. Calibration: wrecked arms released at
+      res/pop ~6.6E-2/s; converged 1d exited ~3E-5/s.
+      ED/T-row winners pass through. Held releases surface
+      as the ba_res_hold iter-reason. Files:
+      control_variable_mod.f, rd_control_variables.f,
+      solve_for_pops.f; pins in test_lam_handoff.py (90/90);
+      NONMONO_KEYS.md row added. Design note: the bound is
+      unconditional (covers ACC=F decks where no rejection
+      ever fires) and converts a residual-pinned deck to
+      the honest LAM_STALL verdict instead of detonation.
+
+      Arm: 5d FINAL resubmitted on the rebuilt binary as
+      job 14011717 (5.00days restored from the wrecked
+      inputs; wreck state archived to
+      _attic_nonchain/5.00days_diverged_14009281). Exit
+      criterion: converges (OBSFLUX written) or exits
+      bounded (LAM_STALL verdict) instead of detonating.
+      Note: 5 stale pins elsewhere predate this change
+      (test_fg_sw_sym 3x: source strings renamed by
+      bd3cf0d5-era edits + knray_badid link line;
+      test_lam_handoff handoff pin fixed here;
+      test_auto_ion needs the missing m15 fixture dir).
+
 - [~] Make SOL_METH=TRI a real operator on nonmono routes
       (05-Dec-2026). Serves Pillar 5 (DIAG and TRIDIAG first-class)
       and every nonmono x TRI matrix cell. Adversarial review
