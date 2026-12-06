@@ -6244,3 +6244,26 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       verdict: no grid fix available; the handle is the solver
       (bounded Newton on the stiff direction) + IB_STAB
       consistency test.
+
+      INNER-BOUNDARY CAP FOR PENDING EPOCHS (06-Dec-2026, user
+      directive): tau_max=100 now enforced as a hard ceiling on
+      the SN_HYDRO_DATA inner boundary for the un-run epochs.
+      Yaml cmfgen_conversion gains cmfgen_tau_max=100 (explicit),
+      isotope_tau_cap 200->100, inner_boundary_tau_cap 500->100
+      (project repo commit cdf1fa4f, branch knop/wp4-store-ls);
+      per-epoch converter_config.yaml patched in 10/15/20/25/30d;
+      SN_HYDRO_DATA regenerated via convert_stella_swd_to_cmfgen
+      --config. New inner boundaries: 10d tau_Ross=99.6 T=1.74e4
+      R=4.53e14; 15d 100.0/1.87e4/5.39e14; 20d 99.8/1.59e4/6.46e14;
+      25d 99.7/1.35e4/4.95e14; 30d 78.8/1.07e4/4.43e14 (was already
+      <100). Ni56 kept inside domain: 10d/15d 0%, 20d 39.8%,
+      25d 92.5%, 30d 100% -- at 10-15d the decay source is entirely
+      below the boundary, so power enters only via the LSTAR
+      DIFFUSION flux and in-domain TRT_NON_TE deposition ~zero.
+      Physics flag: the boundary-zone T at 25d (1.35e4) and 30d
+      (1.07e4) sit below inner_boundary_t_min=1.5e4 -- Rosseland
+      tau still ~100 there so the es-opacity validity concern the
+      guard exists for does not materialize, but it is on record.
+      1d (done), 5d running arms, and 5d_lte intentionally keep
+      the deep boundary -- the comparison vs the tau=100 epochs is
+      itself diagnostic for the stiff-row mechanism.
