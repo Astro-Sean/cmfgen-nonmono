@@ -4079,7 +4079,19 @@
 	        CNT_STABLE_LAM=0
 	        LAM_STABLE_PROVEN=.FALSE.
 	     END IF
-	     IF(CNT_STABLE_LAM .GE. N_STABLE_LAM)THEN
+!
+! edited 06-Dec-2026: on the nonmono routes the release also needs
+! BA_EX_MAXCH below the exit threshold -- the raw all-rows demand
+! the converged-exit gate judges. CNT_STABLE_LAM earns on
+! MAXCH_CTRL, which drops the NV-th-largest outliers; a few
+! floor-pinned/quarantined rows can sit at 1E2x demand unseen and
+! the released full step detonates on them (E07 5d, job 14009281).
+! Stock path unchanged (the clause short-circuits T outside the
+! nonmono flags).
+!
+	     IF(CNT_STABLE_LAM .GE. N_STABLE_LAM .AND.
+	1       (.NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
+	2        BA_EX_MAXCH .LT. VAL_EXIT_LAM))THEN
 	       LAM_STABLE_PROVEN=.TRUE.
 	       IF(LUM_BLOCKED)THEN
 !
@@ -4175,7 +4187,21 @@
 	       END IF
 	     ELSE
 	        CNT_LAM=CNT_LAM+1
-	        IF(CNT_LAM .GE. RD_CNT_LAM)THEN
+!
+! edited 06-Dec-2026: on the nonmono routes the cadence escape may
+! release a full step only while the all-rows demand sits inside
+! the full-step band (BA_EX_MAXCH < VAL_ENTER_LAM -- the same
+! bound that forces back into LAMBDA above it). The escape is a
+! pure cadence count, blind to demand magnitude; at ~76x it
+! released a series of damped accepted steps that diverged to 11
+! dex (E07 5d, job 14009281). Above the bound the iterate keeps
+! grinding in LAMBDA -- the honest stall the LAM_STALL verdict
+! can then declare -- rather than re-arming the
+! reject/demote/escape detonation loop. Stock path unchanged.
+!
+	        IF(CNT_LAM .GE. RD_CNT_LAM .AND.
+	1          (.NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
+	2           BA_EX_MAXCH .LT. VAL_ENTER_LAM))THEN
 	          LAMBDA_ITERATION=.FALSE.
 	          FIX_IMPURITY=RD_FIX_IMP
 	          FIXED_T=RD_FIX_T
