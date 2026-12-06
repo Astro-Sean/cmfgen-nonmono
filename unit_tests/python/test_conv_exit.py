@@ -21,16 +21,19 @@ Compiles the production lam_handoff_mod.f90 with drv_conv_exit and
 asserts on the printed verdicts, then pins the production
 integration points by source inspection:
 
-  * exhaustive truth table: all 1024 input combinations must return
+  * exhaustive truth table: all 4096 input combinations must return
     ALL=AND and NPASS=popcount;
-  * case A: nine old gates pass, field not ready -> HOLD;
-  * case B: all ten pass -> MET, NPASS=10 (100%);
+  * case A: eleven old gates pass, field not ready -> HOLD;
+  * case B: all twelve pass -> MET, NPASS=12 (100%);
   * case G: a nonzero f-iteration cap census holds the exit and
     names 'f-cap-exits';
   * case C: each single failure prints exactly its own label;
   * case D: multiple failures print all labels;
+  * cases H/I: a masked-column streak and a quarantined equation
+    each hold the exit and name 'masked-cols'/'quarantined-eqns'
+    (06-Dec-2026 gate additions);
   * source pins: the solve_for_pops call passes the live
-    LAM_FIELD_NOT_READY, the percent denominator is 9.0, the real
+    LAM_FIELD_NOT_READY, the percent denominator is 12.0, the real
     CONV_EXIT_MET blocks are unchanged, and CONV_DEM_OK keeps its
     BA_DEM_EXIT_OK mirror semantics.
 
@@ -44,7 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import common
 
-REP = common.Report("test_conv_exit (ten-gate exit replica)")
+REP = common.Report("test_conv_exit (twelve-gate exit replica)")
 
 WORK = common.WORKDIR / "conv_exit"
 WORK.mkdir(parents=True, exist_ok=True)
@@ -87,22 +90,22 @@ def fails_part(name):
 
 
 # ---- exhaustive truth table --------------------------------------
-REP.check("exhaustive 1024-combination table has no violations",
+REP.check("exhaustive 4096-combination table has no violations",
           vals.get("EXH_nbad") == "0")
 
-# ---- case A: nine old gates pass, field not ready ----------------
+# ---- case A: eleven old gates pass, field not ready --------------
 REP.check("A: field-not-ready alone holds the exit",
           not tf("A_holdfield"))
-REP.check("A: npass is 9 of 10",
-          field("A_holdfield", "npass=") == "9")
+REP.check("A: npass is 11 of 12",
+          field("A_holdfield", "npass=") == "11")
 REP.check("A: labels name lam-field-not-ready",
           "lam-field-not-ready" in fails_part("A_holdfield"))
 
-# ---- case B: all ten pass ----------------------------------------
-REP.check("B: all ten pass -> MET",
+# ---- case B: all twelve pass -------------------------------------
+REP.check("B: all twelve pass -> MET",
           tf("B_allpass"))
-REP.check("B: npass is 10 -> 100%",
-          field("B_allpass", "npass=") == "10")
+REP.check("B: npass is 12 -> 100%",
+          field("B_allpass", "npass=") == "12")
 REP.check("B: no failures reported",
           "all pass" in vals.get("B_allpass", ""))
 
@@ -148,10 +151,26 @@ REP.check("E: rd_lam without auto passes the lambda gate",
 # ---- case G: f-iteration cap census holds the exit ---------------
 REP.check("G: cap count > 0 blocks the exit",
           not tf("G_cap"))
-REP.check("G: npass is 9 of 10",
-          field("G_cap", "npass=") == "9")
+REP.check("G: npass is 11 of 12",
+          field("G_cap", "npass=") == "11")
 REP.check("G: labels name f-cap-exits",
           "f-cap-exits" in fails_part("G_cap"))
+
+# ---- case H: masked-column streak holds the exit ----------------
+REP.check("H: active masked streak blocks the exit",
+          not tf("H_rbk"))
+REP.check("H: npass is 11 of 12",
+          field("H_rbk", "npass=") == "11")
+REP.check("H: labels name masked-cols",
+          "masked-cols" in fails_part("H_rbk"))
+
+# ---- case I: quarantined equations hold the exit ----------------
+REP.check("I: parked equations block the exit",
+          not tf("I_quar"))
+REP.check("I: npass is 11 of 12",
+          field("I_quar", "npass=") == "11")
+REP.check("I: labels name quarantined-eqns",
+          "quarantined-eqns" in fails_part("I_quar"))
 
 
 # ---- CONV_MARGIN_EVAL --------------------------------------------
@@ -250,8 +269,8 @@ REP.check(
     call is not None,
 )
 REP.check(
-    "percent-converged denominator is ten gates",
-    "CONV_NPASS/10.0_LDP" in POPS,
+    "percent-converged denominator is twelve gates",
+    "CONV_NPASS/12.0_LDP" in POPS,
 )
 REP.check(
     "evaluator carries the ninth conjunct on the strict flag",
@@ -292,6 +311,8 @@ REP.check(
     len(blocks) >= 2,
 )
 for tok in (
+    "BA_RBK_MAX_STREAK .EQ. 0",
+    "BA_QUAR_COUNT .EQ. 0",
     "JFNK_UNCONVERGED_COMMIT",
     "FCONV_CAP_IT_CNT .EQ. 0",
     "BA_EX_MAXCH .LT. EPS",
