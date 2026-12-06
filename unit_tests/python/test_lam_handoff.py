@@ -481,18 +481,28 @@ REP.check(
     is not None,
 )
 
-sys.exit(REP.summary())
 
 # 06-Dec-2026: residual release gate -- the LAMBDA->FULL release
 # channels were demand/cadence-blind to the actionable residual and
 # re-armed the E07 5d detonation (HeI:lev1@d120 flat at res/pop
 # ~6.6E-2/s while demand read quiet; converged arms exit ~3E-5/s).
 # Release now also requires BA_SE_RES_ACT <= BA_REL_RPOP * winning-
-# cell population; ED/T winners carry no population and pass through.
+# cell population; level winners normalize on POPS, ED-row winners
+# on local electron density, T-row winners pass through (accepted
+# hole, live only on free-T decks).
 REP.check(
     "pin: release res/pop gate evaluated on the winner cell",
     "BA_REL_APOP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))" in sfp
     and "BA_REL_RESOK=BA_REL_APOP .LE. 0.0_LDP .OR." in sfp,
+)
+REP.check(
+    "pin: ED-row winners normalize on local electron density",
+    re.search(
+        r"RES_LOC_ACT\(1\) \.EQ\. NT-1[\s\S]*?"
+        r"BA_REL_APOP=ED\(RES_LOC_ACT\(2\)\)",
+        sfp,
+    )
+    is not None,
 )
 REP.check(
     "pin: bound is BA_REL_RPOP * winner population",
@@ -523,3 +533,11 @@ REP.check(
     )
     is not None,
 )
+REP.check(
+    "pin: out-of-band BA_REL_RPOP warns instead of silently gating",
+    "BA_REL_RPOP .LT. 1.0E-05_LDP" in rcv
+    and "release gate may be unreachable or disarmed" in rcv,
+)
+
+
+sys.exit(REP.summary())
