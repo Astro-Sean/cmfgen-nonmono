@@ -6011,3 +6011,34 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       the observed ~0.05 dex/it), or does v17@d120 floor it --
       an honest stall then indicts the 5d hydro/pops mismatch at
       d120, not the solver path.
+
+06-Dec-2026 (cont. 2): replay + discriminator verdicts.
+      - Replay arm (14010313, fixed binary): reproduced the
+        wreck bit-identically -- it49 handoff at MAXCH_CTRL=3.8,
+        it50 1E7% rejection, it52 escape, damped divergence.
+        Units correction: ex_maxch is log10(demand/EPS), so
+        1.88 dex = 3.8% demand -- it AGREED with MAXCH_CTRL, no
+        hidden 76x. Demand was genuinely quiet; the release
+        gates are residual-blind, not demand-blind. The
+        BA_EX_MAXCH legs stay as harmless consistency fixes.
+      - Discriminator arm (14010836, POP_MASK_FLOOR=0, verified
+        in-file post-seed): v17@d120 sat at 5.4e9 flat from
+        it14-27, identical value/trajectory to both masked
+        arms, zero suppression prints after line 2781.
+        VERDICT: POP_FLOOR_STEP is a BYSTANDER. The flat
+        residual is intrinsic to the seeded state -- index-
+        blind seed plants 1d pops (V(ND)=9233 km/s) into 5d
+        innermost cells whose material is V(ND)=5112 km/s,
+        never modeled at 1d. LAMBDA cannot move it (~0.3%/it),
+        Newton detonates on it, resacc parked it (exogenous).
+      - User observation confirmed: the 10% CORRECTION_SUM
+        column is the floor-pinned class (~99.8% at FeV:lev1),
+        exempted channel, gates exit not handoff, flat.
+      - Disease hunt CLOSED on this path: the only recent
+        behavioral delta (686a206b EQXzV/EQ_SPECIES floor
+        extension) is refuted as cause; all session edits
+        verified inert or dormant. Remaining defects are
+        (a) residual-blind release gates (documented),
+        (b) index-blind seeding across a receded inner
+        boundary (V-aware reseed is the fix, not yet written).
+      - All wreck arms killed (14010836-39); no live chain.
