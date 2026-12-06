@@ -89,6 +89,27 @@
       SE(2)%BA(2,1,DI,:)=95.0_LDP
       SE(2)%STEQ(1,:)=2.4_LDP
       SE(2)%STEQ(2,:)=2.9_LDP
+      IF(CASE .EQ. 'nccancel')THEN
+        SE(1)%STEQ(4,:)=1.0E+12_LDP
+        SE(2)%STEQ(2,:)=-1.0E+12_LDP
+      END IF
+      IF(CASE .EQ. 'certpair' .OR. CASE .EQ. 'certperturb')THEN
+        POPS(1,:)=1.0_LDP
+        POPS(2,:)=2.0_LDP
+        IF(CASE .EQ. 'certperturb')THEN
+          POPS(1,:)=1.1_LDP
+          POPS(2,:)=1.9_LDP
+        END IF
+        POPS(3:4,:)=0.0_LDP
+        SE(1)%STEQ(1,:)=-2.0_LDP*POPS(1,:)+POPS(2,:)
+        SE(1)%STEQ(2,:)=-SE(1)%STEQ(1,:)
+        SE(1)%STEQ(3,:)=0.0_LDP
+        SE(1)%STEQ(4,:)=POPS(1,:)+POPS(2,:)
+        SE(2)%STEQ(1,:)=0.0_LDP
+        SE(2)%STEQ(2,:)=-3.0_LDP
+        STEQ_ED=0.0_LDP
+        STEQ_T=0.0_LDP
+      END IF
 !
       CALL GENERATE_FULL_MATRIX_V3(C_MAT,STEQ_VEC,POPS,REPLACE, &
      &     ZERO_STEQ,NT,ND,NION,NB,DI,DI,KD,.TRUE.,.FALSE.,.TRUE.)
@@ -99,5 +120,7 @@
       END DO
       WRITE(*,'(A)')'STEQ_VEC'
       WRITE(*,'(6ES24.16)')STEQ_VEC(:)
+      WRITE(*,'(A)')'POPS_VEC'
+      WRITE(*,'(6ES24.16)')POPS(:,KD)
       WRITE(*,'(A)')'DONE_'
       END
