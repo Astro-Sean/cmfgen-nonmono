@@ -1,5 +1,46 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
+      recombination-guard inputs (06-Dec-2026). Serves SOB +
+      formal-J + fixed-T + DIAG (production route).
+      Question: did the Dec-6 11:16 conversion (new
+      inner_boundary_t_min/tau_cap guard -> boundary moved
+      2.76e14 -> 2.32e14 cm, T_inner 9.7kK -> 14.8kK,
+      tau_Ross ~0.6 -> 367, whole 313-pt grid remapped)
+      land the cold start outside the damped-BA basin, and
+      does the guarded deck (DO_BA_RES_ACC=T +
+      LAM_STALL_N/STOP/KICK) converge or fail bounded?
+      Mechanism (observed, job 14003858): LAMBDA warmup
+      pinned on a stationary ~5E9 FeIV ionization-eq row
+      at d120 + compression-zone rows d53-57 (same stiff
+      sector class as the old grid's 4.9E7 FeV:lev1@d120,
+      ~100x stronger); cnt_lam_escape released FULL_TFIX
+      at it52 outside the contraction basin; 8 capped
+      100% steps committed (DO_BA_RES_ACC=F removed the
+      rejection test; BA_MAXCH_FAIL bounds correction size
+      only); se res 5E9 -> 1E11 -> 4E17; pops floored;
+      L_out 1.5E15 vs LSTAR 2.4E7; comp_j_blank STOP it69.
+      Code regression eliminated: all in-binary Dec-5
+      commits flag-gated off or print-only on this route
+      (stall/kick need absent LAM_STALL_* keys; V14 grid
+      insertion never fired -- no sigma<-1 or rho-spike
+      >1.5 in file data; suspect 686a206b postdates the
+      22:35 build); REV_RGRID=F -> no mid-run regrid;
+      deck identical to the converged arms (same explicit
+      overrides). Unvetted: TRI-band store commits and
+      the solveba actionable-scan (expected inert, not
+      proven); OMP run-to-run determinism unverified.
+      Exit criterion: 5d FINAL converges (OBSFLUX written)
+      or exits bounded (BA_NREJ_LIM / LAM_STALL verdict /
+      kick ejection) instead of detonating; a bounded
+      failure closes with the basin-floor question, a
+      clean run seeds the 10-30d chain.
+      Discriminating arm owed: old-inputs resubmit
+      (cmfgen_validation/E07_5p00_prerepair hydro, Dec-3)
+      on the current binary to close input-vs-code
+      attribution. Crashed dir archived to
+      cmfgen/_attic_nonchain/5.00days_diverged_14003858.
+
 - [~] Make SOL_METH=TRI a real operator on nonmono routes
       (05-Dec-2026). Serves Pillar 5 (DIAG and TRIDIAG first-class)
       and every nonmono x TRI matrix cell. Adversarial review
