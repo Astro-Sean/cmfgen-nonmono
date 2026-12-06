@@ -90,7 +90,7 @@ def check_nc_case(rep, exe, case):
         exp_steq34 = (4.8, 1.3)
     else:
         exp3, exp4 = rate3, nc
-        exp_steq34 = (1.3, 4.8)
+        exp_steq34 = (1.3, 0.0 if case == "nccancel" else 4.8)
     for tag, got, exp in (
         ("row1 rate eq", cmat[0], row1),
         ("NC/rate row 3", cmat[2], exp3),
@@ -127,6 +127,7 @@ def main():
     exe_nc = build_nc()
     check_nc_case(rep, exe_nc, "ncdef")
     check_nc_case(rep, exe_nc, "ncmax")
+    check_nc_case(rep, exe_nc, "nccancel")
 
     rep.summary()
 
