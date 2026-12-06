@@ -6267,3 +6267,42 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       1d (done), 5d running arms, and 5d_lte intentionally keep
       the deep boundary -- the comparison vs the tau=100 epochs is
       itself diagnostic for the stiff-row mechanism.
+
+      FULL SPECTRA-SEQUENCE SUBMISSION (07-Dec-2026, user directive):
+      two arms over all 7 epochs in _noacc, differing ONLY in init.
+      ARM A (sequence snapshots+input = time-series chain, each
+      epoch warm-restarts the predecessor's populations via
+      seed_job->FINAL->OBS, afterok): 1d = converged control
+      (14012535, OBSFLUX present; OBS re-render job 14013257);
+      5d = 14011717 which EXITED at it350 'iteration budget
+      exhausted', ba_res_hold to the end, res ~5.2e9 pinned at
+      v17@d120 -- verdict: gate held the whole budget, honest
+      non-convergence; OBS 14013254 renders the it350 state.
+      The pipeline seeder for 10d (14013260) correctly REFUSED
+      the unconverged 5d donor ('no marker after last Model
+      started on') and the chain auto-cancelled. Per the user's
+      explicit chain choice (a pinned-state seed was disclosed
+      and accepted), the seed scripts were regenerated with the
+      convergence gate relaxed to a WARNING and resubmitted:
+      seed+FINAL+OBS = 10d 14013372/14013373/14013374, 15d
+      14013375/14013376/14013377, 20d 14013378/14013379/14013380,
+      25d 14013381/14013382/14013383, 30d
+      14013384/14013385/14013386; each seed afterok the previous
+      FINAL. 10-30d dirs carry the tau=100 SN_HYDRO_DATA; 1d/5d
+      keep the deep boundary (inherited arms).
+      ARM B (LTE_EST=T for every epoch, independent cold starts):
+      sibling dirs 1d/10d/15d/20d/25d/30d_lte = staged-input
+      copies with slurms repathed (chdir/job-name) and
+      use_proxy=False (forces LTE_EST=T past the proxy branch;
+      species *_IN omitted -- LIN_INT=F means they are never
+      opened). Stamped VADAT verified T [LTE_EST] + F [LIN_INT]
+      on the running jobs. SINGLE_FINAL+OBS: 1d 14013297/14013298,
+      10d 14013299/14013300, 15d 14013301/14013302, 20d
+      14013303/14013304, 25d 14013305/14013306, 30d
+      14013307/14013308; 5d_lte already running (14012973) + OBS
+      14013309 afterok. 1d_lte uses the deep-boundary
+      SN_HYDRO_DATA (same input as arm A's 1d); 10-30d_lte use
+      the tau=100 versions, matching arm A per-epoch inputs.
+      WATCH: each arm-B epoch is a fresh LTE->NLTE transient;
+      each arm-A epoch inherits the previous state incl. the
+      stiff-row pin if it is carried by the seed.
