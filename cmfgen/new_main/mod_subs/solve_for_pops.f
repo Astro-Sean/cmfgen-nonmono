@@ -4089,18 +4089,32 @@
 ! reports. The E07 5d wreck (jobs 14009281/14003858) released
 ! FULL steps while the actionable residual sat at res/pop
 ! ~6.6E-2/s (HeI:lev1@d120, ~0.13%/it drift); the converged 1d
-! arm exited at ~3E-5/s. Below the bound the row is inside the
-! Newton contraction basin -- a full step can plausibly fix it;
-! above it the iterate keeps grinding LAMBDA to the LAM_STALL
-! verdict rather than detonating. RES_LOC_ACT winners on the
-! ED/T rows carry no population -> pass through to the demand
-! gates. Nonmono routes only; the stock path is unchanged.
+! arm exited at ~3E-5/s. The bound is a DEFERRAL, not a
+! certification: it is calibrated on one wreck against one
+! converged arm, not demonstrated to predict a contracting full
+! step. Above it the iterate keeps grinding LAMBDA to the
+! LAM_STALL verdict rather than detonating; below it release
+! passes to the same demand gates as before. RES_LOC_ACT winners:
+! level rows (1..NT-2) normalize on POPS; the ED row (NT-1)
+! normalizes on local electron density ED -- the same s^-1 rate
+! class; T-row winners (NT, live only when T is free) carry no
+! population analog and pass through to the demand gates (an
+! accepted hole, documented). Two release paths bypass this
+! gate by construction: the GS_FREEZE trial step (KNOP only,
+! capped at MAX_LIN_COR) and the JFNK dirchk call (bounded by
+! the Krylov machinery) -- neither can run the sustained
+! accepted-step streak the gate was built to prevent. Nonmono
+! routes only; the stock path is unchanged.
 !
 	     BA_REL_APOP=-1.0_LDP
 	     IF(RES_LOC_ACT(1) .GE. 1 .AND. RES_LOC_ACT(1) .LE. NT-2
 	1        .AND. RES_LOC_ACT(2) .GE. 1 .AND.
 	2        RES_LOC_ACT(2) .LE. ND)
 	3        BA_REL_APOP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))
+	     IF(RES_LOC_ACT(1) .EQ. NT-1 .AND.
+	1        RES_LOC_ACT(2) .GE. 1 .AND.
+	2        RES_LOC_ACT(2) .LE. ND)
+	3        BA_REL_APOP=ED(RES_LOC_ACT(2))
 	     BA_REL_RESOK=BA_REL_APOP .LE. 0.0_LDP .OR.
 	1        BA_SE_RES_ACT .LE. BA_REL_RPOP*BA_REL_APOP
 !
