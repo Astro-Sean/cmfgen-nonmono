@@ -157,7 +157,8 @@
 	INTEGER ISPEC,ID,JJ,JKACT
 	REAL(KIND=LDP) COL_RES(ND)
 	REAL(KIND=LDP) COL_RES_S(ND)
-	INTEGER NFAIL
+	INTEGER NFAIL,NPROBE
+	LOGICAL LPROBE
 	INTEGER JK,NQUAR_NEW
 	LOGICAL LCOL_OK,LMASK_OK,LQUAR_OK,L_PROG,L_ANY_MASK,
 	1    LADV_OK,LFLOORED
@@ -689,6 +690,7 @@
 !
 	  IF(.NOT. GS_POPS_HELD)THEN
 	  NFAIL=0
+	  NPROBE=0
 	  LCOL_OK=ALLOCATED(BAACC_COL_PREV) .AND.
 	1    ALLOCATED(BAACC_COL_MIN) .AND. ALLOCATED(BA_RBK_MASK)
 	  IF(LCOL_OK)LCOL_OK=(SIZE(BAACC_COL_PREV) .EQ. ND .AND.
@@ -701,31 +703,48 @@
 	      IF(COL_RES(I) .GT. 0.5_LDP*HUGE(1.0_LDP) .OR.
 	1        COL_RES(I)/BA_RES_GROW .GT. BAACC_COL_PREV(I) .OR.
 	2        COL_RES(I)/BA_RES_HARD .GT. BAACC_COL_MIN(I))THEN
-	        BA_RBK_MASK(I)=.TRUE.
-	        NFAIL=NFAIL+1
+!
+! edited 06-Dec-2026 (second pass): the streak counts consecutive
+! FAILED calls, not consecutive masked calls. A held column keeps
+! its restored populations, so its residual cannot move and the
+! acceptance test can never unmask it -- the SN_A E07 1d restart
+! parked {5,6,15,17,113} for 100 straight calls while the bulk
+! converged (residual excl. worst cols 5.0e8 -> 4.2e8). The mask
+! needs a release path: every POP_MASK_PROBE-th failing call the
+! column is let through unmasked for one probe step (same idiom
+! as the POP_MASK_FLOOR recovery probe). The step still passes
+! the usual MAX_LAM/MAX_LIN clamps and the bulk reject can still
+! roll it back, so a probe cannot inject a diverged correction.
+! A column whose probe lands a consistent residual clears the
+! test on the next call and its streak resets to zero; a column
+! that keeps failing retains its streak through the probe call,
+! so the BA_NREJ_LIM stop below still catches a permanently
+! parked column (~10 probe attempts first). Streak lives only in
+! BA_RBK_STREAK, so without it every failing column masks as
+! before.
+!
+	        LPROBE=.FALSE.
+	        IF(ALLOCATED(BA_RBK_STREAK))THEN
+	          IF(SIZE(BA_RBK_STREAK) .EQ. ND)THEN
+	            BA_RBK_STREAK(I)=BA_RBK_STREAK(I)+1
+	            IF(POP_MASK_PROBE .GT. 0 .AND.
+	1              MOD(BA_RBK_STREAK(I),POP_MASK_PROBE) .EQ. 0)
+	2            LPROBE=.TRUE.
+	          END IF
+	        END IF
+	        IF(LPROBE)THEN
+	          NPROBE=NPROBE+1
+	        ELSE
+	          BA_RBK_MASK(I)=.TRUE.
+	          NFAIL=NFAIL+1
+	        END IF
+	      ELSE IF(ALLOCATED(BA_RBK_STREAK))THEN
+	        IF(SIZE(BA_RBK_STREAK) .EQ. ND)BA_RBK_STREAK(I)=0
 	      END IF
 	    END DO
-!
-! edited 06-Dec-2026: per-column masked streak. The L_PROG
-! exemption resets BA_NREJ_CONSEC whenever the bulk RES2 channel
-! improves, so a column that fails every adjudicated call while
-! the rest of the grid contracts never trips the consecutive-
-! rejection kill switch (SN_A E07 1d: same ~16 columns masked for
-! 185 calls, RES2 falling the whole time). Count the streak per
-! column; the max feeds the conv-exit gate and the BA_NREJ_LIM
-! stop in the PARTIAL REJ report below.
-!
 	    IF(ALLOCATED(BA_RBK_STREAK))THEN
-	      IF(SIZE(BA_RBK_STREAK) .EQ. ND)THEN
-	        DO I=1,ND
-	          IF(BA_RBK_MASK(I))THEN
-	            BA_RBK_STREAK(I)=BA_RBK_STREAK(I)+1
-	          ELSE
-	            BA_RBK_STREAK(I)=0
-	          END IF
-	        END DO
-	        BA_RBK_MAX_STREAK=MAXVAL(BA_RBK_STREAK)
-	      END IF
+	      IF(SIZE(BA_RBK_STREAK) .EQ. ND)
+	1        BA_RBK_MAX_STREAK=MAXVAL(BA_RBK_STREAK)
 	    END IF
 	  END IF
 !
@@ -946,6 +965,8 @@
 	      WRITE(LUER,'(A,I6)')
 	1        '    max masked-col streak        :',BA_RBK_MAX_STREAK
 	    END IF
+	    WRITE(LUER,'(A,I6)')
+	1      '    probe-released columns       :',NPROBE
 	    WRITE(LUER,'(A,ES14.4)')
 	1      '    SE residual before armed step:',BAACC_RES_PREV
 	    WRITE(LUER,'(A,ES14.4)')
