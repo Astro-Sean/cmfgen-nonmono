@@ -699,14 +699,23 @@ which stamps the same value in the initial VADAT.
     held a flat ~5.4E9 residual (res/pop ~6.6E-2/s, ~0.13%/it
     drift), and each released full step demanded ~1E7 from a
     state the Newton map could not contract -- the detonation.
-    Below the bound the row is inside the contraction basin a
-    full step can fix; above it the iterate keeps grinding
-    LAMBDA to the LAM_STALL verdict instead of wrecking.
-    Calibration: converged E07 1d exited at res/pop ~3E-5/s.
-    RES_LOC_ACT winners on the ED/T rows carry no population
-    and pass through to the demand gates. A held release
-    surfaces as the `ba_res_hold` iter-reason. Stock path and
-    non-nonmono VADATs unchanged.
+    The bound is a deferral, not a certification: it is
+    calibrated on one wreck against one converged arm
+    (E07 1d exited at res/pop ~3E-5/s), not demonstrated to
+    predict a contracting full step. Above it the iterate
+    keeps grinding LAMBDA to the LAM_STALL verdict instead
+    of wrecking; below it release passes to the same demand
+    gates as before. Winner normalizers: level rows
+    (RES_LOC_ACT(1) in 1..NT-2) divide by POPS at the cell;
+    ED-row winners (NT-1) divide by local ED (same s^-1
+    rate class); T-row winners (NT, live only on free-T
+    decks) have no population analog and pass through --
+    an accepted hole. Two release paths bypass the gate by
+    construction: the GS_FREEZE trial step (KNOP only,
+    capped at MAX_LIN_COR) and the JFNK dirchk call. Out-
+    of-band values (<1E-5 or >1E-1 s^-1) warn in OUTGEN.
+    A held release surfaces as the `ba_res_hold` iter-reason.
+    Stock path and non-nonmono VADATs unchanged.
 - `KN_GATE_CLAMPS` (default F, diagnostic, 04-Dec-2026): fold the
   sweep-side clamp and dropped-slot census into the SOLVE_FOR_POPS
   maturity gate. Any negative-intensity clamp (`N_NEG_INT_SWEEP`),
