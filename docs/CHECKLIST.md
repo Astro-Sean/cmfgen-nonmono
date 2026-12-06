@@ -6042,3 +6042,52 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
         (b) index-blind seeding across a receded inner
         boundary (V-aware reseed is the fix, not yet written).
       - All wreck arms killed (14010836-39); no live chain.
+
+06-Dec-2026 (cont. 3): devil's-advocate adjudication of the seed-fix
+      agenda -- VERDICT: the seed/reseed premise is REJECTED as the
+      wreck mechanism; the defect is start-invariant and solver-side.
+      Evidence chain:
+      - v17 = HeI:lev1 (1s1s1Se ground state) CONFIRMED via
+        LEVEL_SL_STEQ_LINKS -- not a conservation row.
+      - The COLD start (14003858, no seed at all, old binary) pins
+        the identical attractor: v17@d120 = 5.389E9 drifting
+        ~0.13%/it, same magnitude, same cell, then the same
+        escape->detonation. A fully independent initial state
+        landing on the same value makes the residual intrinsic to
+        the cell (H1/H2), not seed-coupled (H3 substantially
+        weakened): at pinning time the mid-grid was already
+        near-converged, so coupling-driven residual should have
+        contracted too.
+      - Donor-edge HeI:lev1 b ~= 0.97 ~= LTE: EVERY seed variant
+        (RSP anchored, hypothetical 'RH' frozen-extension, LTE)
+        hands d120 the same guess anyway; the cell sits in the
+        new-material band V in [5112,9233] where no donor coverage
+        exists -- no regrid can reach it by construction.
+      - The residual is ABSOLUTE (SE%STEQ), ~1e-4 of local
+        density, drifting ~0.13%/it -- the LAMBDA map relaxes it
+        asymptotically; % demand sits quiet (3.8%) so gates
+        release, then the first FULL step demands 1E7%: an
+        ill-conditioned/off-basin Newton step at the deepest,
+        densest cell. Documented kin: warmtest's 'depth-2
+        singular DIAG solve' and MODEL_SPEC's He2 prune
+        ('~1e14x correction from LTE').
+      - Inner boundary is hydro-domain-pinned: R(ND)=TA(MND) =
+        hydro profile inner edge (RV_SN_MODEL_SNHYD blended-U
+        grid) -- covering V down to 5112 is the model domain at
+        5d, not a tunable knob. A V-floor would truncate the
+        modeled ejecta (a physics decision, not a knob).
+      REVISED AGENDA:
+      1. Solver-side first (the wreck): decompose the HeI:lev1
+         STEQ row at d120 (which rates dominate; coupling to the
+         HeII ionization/EQ_SPECIES slot); residual-aware release
+         gating (channels currently release on demand-quiescence
+         while an actionable residual drifts).
+      2. Start policy is an OPERATIONAL decision deferred until a
+         converged 5d exists to measure warm-vs-LTE benefit:
+         LTE-for-all is the de-facto baseline and is legitimate
+         (determinism, no donor dependence); it did NOT cause the
+         wreck (cold start identical). 'RH'/RSP regrid work PARKED
+         -- no demonstrated value on this deck.
+      3. RSP endpoint-anchoring remains a documented wrong-parcel
+         defect for receding-boundary hops, but is unexercised
+         while DC_METH=LTE/LIN_INT=F persists in the chain config.
