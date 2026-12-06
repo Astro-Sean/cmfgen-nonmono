@@ -6142,3 +6142,20 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       3. RSP endpoint-anchoring remains a documented wrong-parcel
          defect for receding-boundary hops, but is unexercised
          while DC_METH=LTE/LIN_INT=F persists in the chain config.
+
+      GATE VERDICT (live, job 14011717): BA_REL_RPOP confirmed
+      working on the resubmitted 5d arm. ITER_LEDGER retained
+      wreck rows (lines 53-112: it52 cnt_lam_escape -> FULL_TFIX
+      -> jfnk_defer+ba_damped_full detonation); new-run rows
+      (line 163+) show it51/52/53 all held LAMBDA_TFIX with
+      reason=ba_res_hold at the IDENTICAL residual/exm the wreck
+      escaped on (res=5.32E9, exm=3.5). Before/after at the
+      detonation point is now directly observed.
+      Trajectory: res/pop ~6.5E-2 >> 1E-3 bound, declining
+      ~0.03%/it -> release unreachable; expected outcome is the
+      honest LAM_STALL verdict (~400 dead calls, KICK/STOP
+      armed). If res/pop ever contracts below the bound the
+      release is earned and convergence becomes possible.
+      Note: ITER_LEDGER was not stashed with the other wreck
+      artifacts -> stale rows pollute the file; new-run rows
+      begin at line 163.
