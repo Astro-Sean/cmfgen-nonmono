@@ -303,6 +303,14 @@ is the **rank channel**, not the scalar max.
   rolled back (`RESTORE_FG_INEXT_LATEST` under KNOP,
   `RESTORE_MOM_JNEXT_LATEST` under KNOP-or-SOB moment paths);
   worst equation per masked column is quarantined. Does not demote.
+  *Correction 06-Dec-2026*: the STEQ zeroing was dead code on the
+  FULL path from 10-Oct-2026 until this date -- the re-arm alloc
+  block reset `BA_RBK_MASK(1:ND)=.FALSE.` after adjudication
+  populated it, so restored columns still applied the correction
+  linearized at the rejected populations (SN_A E07 1d stall,
+  ~16 columns cycling for 185 iterations). The reset now only
+  initializes fresh storage; the invariant this bullet describes
+  is live again.
 - **Full reject**: `POPS=POPS_BA_SAVE` (or `POPS_GS_SAVE` revival
   if held), lagged fields rolled back, `STEQ=0`, `MAXCH` capped to
   `[100, 1.5E5]`, `BA_STEP_REJECTED` returned.
