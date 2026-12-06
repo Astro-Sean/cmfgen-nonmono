@@ -134,6 +134,25 @@ def test_module_state():
     return check("control_variable_mod carries streak state", ok)
 
 
+def test_probe_release_path():
+    # The streak must count consecutive failed calls, not masked
+    # calls: increment before the probe decision, probe every
+    # POP_MASK_PROBE-th failing call, masked otherwise.
+    adj = section(SUB, "BAACC_PENDING .AND. LCOL_OK", "REJ_BULK is")
+    streak_inc = adj.index("BA_RBK_STREAK(I)=BA_RBK_STREAK(I)+1")
+    probe = adj.index("MOD(BA_RBK_STREAK(I),POP_MASK_PROBE)")
+    mask = adj.index("BA_RBK_MASK(I)=.TRUE.")
+    ok = (
+        streak_inc < probe < mask
+        and "LPROBE" in adj
+        and "NPROBE=NPROBE+1" in adj
+        and "POP_MASK_PROBE .GT. 0" in adj
+    )
+    rej = section(SUB, "BA_RES_ACC PARTIAL REJ", "BAACC_PENDING=.FALSE.")
+    ok = ok and "probe-released columns" in rej
+    return check("masked streak probes every POP_MASK_PROBE-th fail", ok)
+
+
 def main():
     tests = [
         test_reset_before_adjudication,
@@ -142,6 +161,7 @@ def main():
         test_report_names_columns_and_streak,
         test_exit_gate_blocks_masked_and_quar,
         test_module_state,
+        test_probe_release_path,
     ]
     results = [t() for t in tests]
     print(f"{sum(results)}/{len(results)} passed")
