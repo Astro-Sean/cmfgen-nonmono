@@ -734,6 +734,15 @@
 	        END IF
 	        IF(LPROBE)THEN
 	          NPROBE=NPROBE+1
+! A released column must not be judged against a bound recorded
+! under an earlier global field: its residual is dominated by the
+! neighbors' evolved populations (the SN_A E07 parked columns
+! drifted 1.3->2.2e10 while frozen). Re-base the absolute bound to
+! the live residual so the next call's test asks only whether the
+! probe step itself made things worse -- a genuine amnesty instead
+! of a release into a test it could never pass. BAACC_COL_PREV
+! re-bases itself at re-arm since the column is unmasked.
+	          BAACC_COL_MIN(I)=COL_RES(I)
 	        ELSE
 	          BA_RBK_MASK(I)=.TRUE.
 	          NFAIL=NFAIL+1
@@ -746,6 +755,17 @@
 	      IF(SIZE(BA_RBK_STREAK) .EQ. ND)
 	1        BA_RBK_MAX_STREAK=MAXVAL(BA_RBK_STREAK)
 	    END IF
+! The streak stop lives here, not inside the partial-reject report:
+! on a pure-probe call every failing column is released so NFAIL=0
+! skips that block entirely, and a streak reaching BA_NREJ_LIM on
+! exactly a probe call (MOD(LIM,PROBE)=0) would slip past it.
+	  IF(BA_NREJ_LIM .GT. 0 .AND.
+	1    BA_RBK_MAX_STREAK .GE. BA_NREJ_LIM)THEN
+	    WRITE(LUER,'(A,I4,A)')'BA_RES_ACC: a column has been'//
+	1    ' masked ',BA_RBK_MAX_STREAK,
+	2    ' consecutive calls reaching BA_NREJ_LIM -- stopping'
+	    STOP
+	  END IF
 	  END IF
 !
 ! REJ_BULK is the grid-wide failure signal: the RES2 channel is the
@@ -887,11 +907,15 @@
 !
 ! A judged-but-progressing step (WLD_REJ with L_PROG) resets the
 ! streak like a clean accept, but the trust radius stays put --
-! the step was not clean.
+! the step was not clean. NPROBE>0 means every failure this call
+! was a deliberately released probe step, not progress: leave the
+! bookkeeping untouched rather than let a probe count as either.
 !
-	      BA_NREJ_CONSEC=0
-	      IF(.NOT. WLD_REJ)
-	1      BA_TRUST_CUR=MIN(BA_TRUST,1.25_LDP*BA_TRUST_CUR)
+	      IF(NPROBE .EQ. 0)THEN
+	        BA_NREJ_CONSEC=0
+	        IF(.NOT. WLD_REJ)
+	1        BA_TRUST_CUR=MIN(BA_TRUST,1.25_LDP*BA_TRUST_CUR)
+	      END IF
 	    END IF
 	    BAACC_PENDING=.FALSE.
 	    BAACC_RDLAM_PROBE=.FALSE.
