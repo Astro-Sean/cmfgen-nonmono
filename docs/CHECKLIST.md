@@ -174,6 +174,29 @@
       quarantined eqns now hold the exit); replica updated to 12
       gates. 14005837 + chain cancelled. Pending: rebuild, unit
       test of masked-STEQ-zero, se_certificate suite, grid restart.
+      Restart verdict (06-Dec-2026 ~17:45 CET, chain 14007325): the
+      fix and the new machinery all fired as designed. Masked hold
+      now real ('BA_RES_ACC: masked N rolled-back' prints every
+      call, ba=MASKED). Masked set was a FIXED 5 columns {5,6,15,
+      17,113} parked from it~24 onward -- the outer max-decrease
+      pair, the 15-17 max-increase region, and the d113 HII
+      conservation row, exactly the demand-trouble cells of the
+      dead run. Streak counter climbed 1/call to 100 and the new
+      BA_NREJ_LIM stop fired at it123: 'a column has been masked
+      100 consecutive calls reaching BA_NREJ_LIM -- stopping'.
+      Conv exit held at 75% naming masked-cols. Job FAILED (6:0),
+      afterok chain cancelled -- no silent chaining onto a defect.
+      The discriminating evidence: bulk convergence continued
+      (residual excl. worst cols 5.0e8 -> 4.2e8 at stop) while the
+      masked-column residual grew -- a frozen column's residual
+      can never beat its historical-minimum test (1.5x COL_PREV
+      or 1e2 x COL_MIN), so a parked column stays parked. H2
+      (ratchet) CONFIRMED as the residual stall mechanism: the
+      accept/reject mask has no release path. Owed next: a
+      release/unmask design (probe retry after N calls, or
+      unmask when the bulk residual converges, or re-evaluate
+      COL_MIN on the live state) -- masked-hold alone converts
+      a silent crawl into a labelled stop but cannot converge.
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
