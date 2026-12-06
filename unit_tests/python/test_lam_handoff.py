@@ -255,6 +255,18 @@ REP.check(
     "stat: a young episode never reads stationary",
     not stat("T_statwarm"),
 )
+REP.check(
+    "stat: rho=0.9975 passes rate threshold but never stalls or kicks",
+    cnt("T_slow_contract") == 0
+    and not stall("T_slow_contract")
+    and stat("T_slow_contract"),
+)
+REP.check(
+    "stat: rho=0.99999 contraction can exhaust the progress budget",
+    cnt("T_budget_contract") == 1
+    and stall("T_budget_contract")
+    and stat("T_budget_contract"),
+)
 
 # ---- Production integration source pins ---------------------------
 def src(rel):
