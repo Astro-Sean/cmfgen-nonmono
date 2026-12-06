@@ -5976,3 +5976,38 @@ V13/V14 A/B at spectrum level, A1 5600-Angstrom bump attribution,
 ALPHA_R calibration against the narrow:broad line ratio, and the
 consumed-gradient error on a non-power-law profile at production
 clustering. Until those run, V14's adequacy at ND=70 is assumed.
+
+06-Dec-2026 (cont.): the ACC=F 5d warm FINAL (job 14009281)
+      diverged -- but NOT via the resacc mechanism. Anatomy:
+      DO_LAM_AUTO stable-exit handoff fired legitimately at it49
+      on MAXCH_CTRL=3.8 (3rd consecutive call < LAM_EXIT=50),
+      while BA_EX_MAXCH -- the raw all-rows demand the
+      converged-exit gate judges -- sat at 1.88 dex (~76x). The
+      NV-th-largest reduction hides the top outlier rows
+      (v17@d120, 5.3e9 residual, 11.8% column share) from
+      MAXCH_CTRL. it50: first full step demanded 1E7%,
+      BA_MAXCH_FAIL rejected the 400% commit, demoted to LAMBDA
+      (that machinery worked). it52: cnt_lam_escape re-released
+      on pure cadence (NUM_LAM=2), blind to demand and to the
+      just-rejected step; its 53-58 committed damped steps that
+      walked the state off the basin, ex_maxch 1.85->10.94 dex.
+      Job + chain cancelled once the answer was in.
+      FIX (both release channels now see the exit's metric,
+      nonmono-flag-gated, stock path bitwise unchanged):
+      - cmfgen_sub DO_LAM_AUTO handoff: demand arg is
+        max(MERGE(MAXCH,MAXCH_CTRL,KNOP), BA_EX_MAXCH) under
+        nonmono.
+      - solve_for_pops stable-exit release: additionally
+        requires BA_EX_MAXCH < VAL_EXIT_LAM.
+      - solve_for_pops cnt_lam_escape: only releases while
+        BA_EX_MAXCH < VAL_ENTER_LAM (the same bound that forces
+        back into LAMBDA); above it the run grinds toward an
+        honest LAM_STALL verdict instead of detonating.
+      Rebuilt cmfgen_dev.exe 19:23; rbk_mask pins 9/9; ES suite
+      116/116. ACC=F chain resubmitted fresh from the converged
+      1d: s5=14010312 f5=14010313 o5=14010314 ... s30=14010327
+      f30=14010328 o30=14010329, all afterok. Watch: does the
+      LAMBDA grind contract ex_maxch below the gate (~44 its at
+      the observed ~0.05 dex/it), or does v17@d120 floor it --
+      an honest stall then indicts the 5d hydro/pops mismatch at
+      d120, not the solver path.
