@@ -105,10 +105,31 @@ def test_report_names_columns_and_streak():
     ok = (
         "masked column ids" in rej
         and "max masked-col streak" in rej
-        and "BA_RBK_MAX_STREAK .GE. BA_NREJ_LIM" in rej
-        and "consecutive calls reaching BA_NREJ_LIM" in rej
     )
-    return check("PARTIAL REJ prints ids + streak + streak stop", ok)
+    return check("PARTIAL REJ prints ids + streak", ok)
+
+
+def test_streak_stop_independent_of_rej():
+    # The streak stop sits inside the adjudication block, before the
+    # PARTIAL REJ report -- a pure-probe call (NFAIL=0) skips the
+    # report path entirely and must still fire the stop.
+    adj = section(SUB, "BAACC_PENDING .AND. LCOL_OK", "REJ_BULK is")
+    ok = (
+        "BA_RBK_MAX_STREAK .GE. BA_NREJ_LIM" in adj
+        and "consecutive calls reaching BA_NREJ_LIM" in adj
+    )
+    return check("streak stop fires independent of NFAIL path", ok)
+
+
+def test_probe_rebases_col_min():
+    # A probe release re-bases the absolute bound to the live
+    # residual: the stale COL_MIN recorded under an earlier global
+    # field made the release test unwinnable.
+    adj = section(SUB, "BAACC_PENDING .AND. LCOL_OK", "REJ_BULK is")
+    lprobe = adj.index("IF(LPROBE)THEN")
+    mask_set = adj.index("BA_RBK_MASK(I)=.TRUE.", lprobe)
+    ok = "BAACC_COL_MIN(I)=COL_RES(I)" in adj[lprobe:mask_set]
+    return check("probe release re-bases COL_MIN", ok)
 
 
 def test_exit_gate_blocks_masked_and_quar():
@@ -159,6 +180,8 @@ def main():
         test_rearm_no_unconditional_clear,
         test_masked_hold_is_live,
         test_report_names_columns_and_streak,
+        test_streak_stop_independent_of_rej,
+        test_probe_rebases_col_min,
         test_exit_gate_blocks_masked_and_quar,
         test_module_state,
         test_probe_release_path,
