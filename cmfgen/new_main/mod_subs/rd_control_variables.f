@@ -3076,6 +3076,22 @@
 	  CALL RD_STORE_DBLE(BA_REL_RPOP,'BA_REL_RPOP',L_FALSE,
 	1     'LAMBDA-release res/pop bound (s^-1): actionable-sector'//
 	2     ' residual / winning-cell population; release held above')
+!
+! Sanity band on the release bound (06-Dec-2026): the gate is
+! calibrated on res/pop ~3E-5 (converged arm) vs ~6.6E-2 (the E07
+! 5d wreck). Below 1E-5 the bound is unreachable on any realistic
+! deck and every release grinds to LAM_STALL; above 1E-1 the gate
+! admits the wreck regime and is disarmed. Warn and keep the user
+! value -- a mistyped exponent silently changes the gate's
+! behavior either way, so flag it rather than clamp.
+!
+	  IF(BA_REL_RPOP .LT. 1.0E-05_LDP .OR.
+	1     BA_REL_RPOP .GT. 1.0E-01_LDP)THEN
+	    WRITE(LUER,'(A,ES12.4,A)')
+	1     ' WARNING: BA_REL_RPOP=',BA_REL_RPOP,
+	2     ' s^-1 outside the sane band [1E-5,1E-1];'//
+	3     ' release gate may be unreachable or disarmed'
+	  END IF
 	  BAACC_RES_PREV=0.0_LDP
 	  BAACC_RES_MIN=HUGE(1.0_LDP)
 	  BAACC_RES2_PREV=0.0_LDP
