@@ -210,7 +210,28 @@
       parked state after ~10 probe attempts. PARTIAL REJ now
       prints 'probe-released columns'. Conv exit still
       requires streak==0. Rebuilt clean (17:40), rbk_mask
-      pins 7/7. Resubmitted below.
+      pins 7/7. Probe arm resubmitted (chain 14008445,
+      1-30d, run dir unchanged).
+      Discriminator arm declared (06-Dec-2026 ~18:10 CET):
+      same 1.00d deck with DO_BA_RES_ACC=F +
+      DO_BA_RES_REUSE=F (stock unconditional stepping),
+      sibling run dir SN_A_s12_H10_Ni10_E07_noacc so the
+      probe arm is undisturbed (stella/ symlinked for the
+      swd; manual sbatch after the model-name collision
+      guard - different dirs, intentional duplicate names).
+      Config: SN_A_s12_H10_Ni10_E07_1d_noacc_sob_jfnk_
+      eps5em2.yaml; jobs FINAL 14008615 + OBS 14008616.
+      Question: does stock commit the steps the mask parks
+      and converge, making the resacc layer the stall
+      mechanism - or does it grind identically, pointing
+      upstream (closure/boundary)? Exit criterion: the 1d
+      FINAL either converges (OBSFLUX written) or detonates
+      without the accept/reject containment. If converged:
+      split resacc into always-on observability vs opt-in
+      intervention; if intervention stays: re-base
+      COL_MIN/COL_PREV on restore and remove the L_PROG
+      exemption for masked events (bulk progress should
+      not pardon parked degradation).
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
