@@ -6200,3 +6200,29 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       Owed: 1d control verdict; ED-normalizer live check (first
       ED-row winner on a gated deck); 5d arm final verdict
       (earned release vs lam_stall).
+
+      5D LTE COLD-START ARM (declared 06-Dec-2026):
+      Question: is the HeI:lev1@d120 pinned fixed point seeded
+      by the warm-start carry-over populations, or intrinsic to
+      the 5d epoch physics? Exit criterion: cold arm pins the
+      same row (res ~5e9, res/pop >> bound, ba_res_hold holds)
+      -> intrinsic stiffness; converges or earns release ->
+      warm-seed artifact.
+      Arm: sibling dir .../cmfgen/5d_lte (copy of 5.00days
+      staged inputs, run products culled), submitted via
+      run_cmfgen_SINGLE_FINAL.slurm patched in the copy only:
+      chdir/job-name/hydro/diag paths retargeted and
+      use_proxy=False so --single-final's stamped LTE_EST=T is
+      not overridden by the *_IN proxy branch. Requeue branch
+      left stock (LTE_EST=F warm continue is correct for
+      checkpoint restarts). Deck otherwise identical to the
+      running arm (same config_resolved.yaml overrides, same
+      gated binary).
+      CORRECTION to the 1d control record above: job 14012535
+      is a WARM restart, not a cold LTE start -- VADAT shows
+      LTE_EST=F, LIN_INT=T; the SINGLE_FINAL proxy branch
+      (proxy_ok on restored *_IN) flipped LTE_EST to F and the
+      requeue branch confirmed it. Its control purpose stands
+      (healthy deck earned release at it9), but the "cold LTE
+      start" wording is wrong; the deck also differs from 5d
+      in LIN_INT.
