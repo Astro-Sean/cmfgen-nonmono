@@ -770,6 +770,39 @@
       configs/dessart_m15_2p82d_VAL_sob_ncmaxpop.yaml
       (maskoff + BA_NC_MAXPOP=T: the Arramy counter-position).
 
+      A/B readout (06-Dec-2026): all three arms warm-started at
+      it415 on the donor checkpoint.
+      maskon (13994480): state=clean at it440, exit reason 'clean
+      convergence (MAXCH < EPS, exempted demand small)', mask
+      census 5854 suppressed row-demands at the write, residual
+      winner var27@d70 pop 6.4E13 res/pop 3.5E-03 s^-1, LUM 1.445.
+      maskoff (13994482): state=clean at it435, mask census 0,
+      SAME winner and population, residual LOWER (1.75E11 vs
+      2.23E11; res/pop 2.7E-03), LUM 1.444. Verdict: on this warm
+      restart the mask is COSMETIC -- floored-row demand stayed
+      inside the exempted channel (exm 0.04%) and the run
+      converged clean 5 its faster with a smaller residual.
+      Caveat: this tests holding a converged state, not reaching
+      it from cold; the load-bearing question on approach remains
+      open.
+      ncmaxpop (13994484): REFUTED -- cancelled at it975 (~560 own
+      its) pinned at Conv 80% on all-LAMBDA calls for the entire
+      run, exempted demand oscillating 6-320% across Fe ions with
+      no trend; the NC-at-most-populated substitution never let
+      the warmup hand off. The Arramy counter-position does not
+      hold this converged restart; the mask's superiority over
+      in-system conditioning is established on m15 only in the
+      weak sense that the shipped default converges and the
+      alternative does not.
+      maskon doubled as the (v) wiped-state check: a restart with
+      no streak/counter state reproduced the same class, winner
+      cell, and LUM as the donor write -- trajectory dependence
+      not detected at write granularity.
+      Both winners are var27@d70 (populated, no [flr] tag): the
+      dominant residual is a populated outer-depth row at
+      res/pop ~3E-03 s^-1, physically negligible -- the
+      normalized channel did its job.
+
 - [~] E07 day-4.04 Fe II non-finite residual (03-Dec-2026).
       Serves SOB + formal-J + fixed-T + DIAG + JFNK. Question: where
       do the seven depth-14 residual NaNs first arise? Trace the
