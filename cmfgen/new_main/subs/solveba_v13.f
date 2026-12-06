@@ -411,8 +411,11 @@
 	        END IF
 	        END IF
 !
-! Actionable-sector residual [BA_SE_RES_ACT, 05-Dec-2026,
-! telemetry only -- nothing reads it for a step or verdict]. The
+! Actionable-sector residual [BA_SE_RES_ACT, 05-Dec-2026]:
+! census for the BA_REL_RPOP release gate in SOLVE_FOR_POPS --
+! the gate normalizes it by the winner cell's population (or ED
+! for an NT-1 winner) and holds LAMBDA->FULL release while the
+! actionable residual is unrelaxed. The
 ! BA_SE_RES scan saturates on rows that cannot take a correction:
 ! level rows parked at the BA_DEM_PFLOOR population floor (the
 ! ~4.9E7 FeV:lev1 residual spanning every column on the SN_A E07
