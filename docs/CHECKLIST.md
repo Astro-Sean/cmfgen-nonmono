@@ -6159,3 +6159,44 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       Note: ITER_LEDGER was not stashed with the other wreck
       artifacts -> stale rows pollute the file; new-run rows
       begin at line 163.
+
+      ADVERSARIAL REVIEW OF THE GATE (06-Dec-2026, resolved):
+      devil's-advocate pass on BA_REL_RPOP + this session's edits.
+      Adjudication: (a) bound's causal claim -- VALID as
+      "unvalidated": res/pop <= bound is a deferral condition,
+      not a demonstrated sufficient condition for a safe full
+      step; claim narrowed in code comment + NONMONO_KEYS
+      (commits bb726e35, a3e11c10). Decisive test scheduled:
+      1d control arm on the gated binary (job 14012535, cold
+      LTE start, same VADAT) -- converges ~as before -> false-
+      positive cost ~0 on this cell; stalls -> gate mis-gates
+      healthy decks. (b) ungated release paths -- PARTIALLY
+      VALID: GS_FREEZE trial release (sfp ~2152, KNOP-only) is
+      capped at MAX_LIN_COR=5 single-shot and re-evaluated next
+      call; JFNK dirchk (~2763) is Krylov-bounded; neither can
+      run the sustained accepted-step streak the gate prevents.
+      Documented in the gate comment. (c) ED/T winners pass
+      through -- PARTIALLY VALID: real hole for the ED row
+      (MOD_FIXED_NE=F here); fixed -- ED winners now normalize
+      on local ED (res/ne, same s^-1 class). T-row winners stay
+      pass-through (no population analog; free-T decks only) --
+      accepted risk. (d) gate disables the kick-escape -- VALID
+      in intent, INVALID in mechanism: the kick is gated on
+      .NOT. STALL_IN_WARM and was never reachable on warmup
+      stalls anyway; the detonation-escape it replaced is the
+      failure the gate exists to prevent. (e) healthy-deck
+      control -- VALID, scheduled (1d arm above). (f) VADAT
+      validation -- VALID, fixed: out-of-band BA_REL_RPOP
+      (<1E-5 or >1E-1 s^-1) warns in OUTGEN (6a833456).
+      (g) stale comment in solveba_v13 -- VALID, fixed
+      (ea274595). (h) RES_LOC_ACT=(1,1) edge -- INVALID
+      (RES_ACT=0 passes through correctly). (i) POPS indexing
+      -- INVALID (SE_ACT_POP=8.16E10 = HeI:lev1 confirmed).
+      (j) test pins were dead code after sys.exit -- VALID and
+      serious: the gate pins added this week never ran (90/90
+      excluded them); moved before sys.exit, 97/97 now run and
+      pass (3001e0b7). First true validation of the gate's
+      source-level contract.
+      Owed: 1d control verdict; ED-normalizer live check (first
+      ED-row winner on a gated deck); 5d arm final verdict
+      (earned release vs lam_stall).
