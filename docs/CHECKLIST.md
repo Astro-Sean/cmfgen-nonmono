@@ -58,6 +58,122 @@
       14004729. This proves a per-ion maximum is not a certificate
       input even when labelled a residual. Certificate implementation
       and runtime calibration remain owed, not repaired.
+      Follow-up scope approved by user: avoid a new VADAT key;
+      develop only a dedicated certificate harness first. No production
+      capture/gate or new SOB_SE_CERT control is authorized by this
+      step. Prototype is unit_tests/se_certificate.py, consumed by
+      test_se_certificate.py and the real GFM object on manufactured
+      two-level states. For physical event rates g>=0, stoichiometry N
+      and selected-row operator P, use C=P*N BEFORE absolute values:
+      rate defect = abs(F)/(sum(abs(C)*g)), computed per row after
+      scaling by the largest contributing event rate. Internal
+      transitions therefore cannot inflate an ionization-row scale.
+      Density defects use abs(actual-target)/(actual+target), scaled
+      before adding to avoid overflow. Zero equations have defect zero
+      and are counted; this is not a uniqueness or forward-error claim.
+      Supplied F must agree with event reconstruction within the
+      floating-point summation bound 2*gamma_(nevents+3)*throughput,
+      gamma_n=n*u/(1-n*u), u=eps/2 (Higham 1993, SIAM J Sci Comput
+      14, 783, doi:10.1137/0914050). Reject subnormal inputs and
+      arithmetic underflow outside that relative-error model rather
+      than silently flooring them. No artificial physical bounds or
+      thresholds enter the solver. Harness tolerances are explicit
+      manufactured-test budgets, not calibrated model defaults.
+      Fresh-state and process-coverage metadata are synthetic in these
+      tests. A saved-state exporter, converged fresh-transfer pass,
+      complete active-physics coverage, and runtime tolerance studies
+      are still required before this can certify an actual model.
+      Verification on the user-approved one-CPU overlapping step
+      in allocation 13994898: certificate prototype 55/55, GFM 28/28,
+      handoff 90/90, exit predicate 53/53 PASS. This uses the existing
+      production GFM/lam_handoff objects; no production source or
+      executable changed. Black 24.4.2, isort and Ruff 0.11.13 checks
+      passed on the new Python files; git diff --check passed. Earlier
+      Python files retain their existing layout outside edited ranges.
+      Full-suite verification BLOCKED on normal Slurm job 14005644,
+      AssocMaxJobsLimit; left queued as requested, not run inside the
+      shared allocation. No full-suite, JFNK-suite, build or model PASS
+      claimed. Decision: harness verified on declared fixtures only;
+      production certification DEFERRED to the next scoped phase.
+      Git integration proposal (no commits/push performed): fetched
+      origin/main=c1019db6 is an ancestor of HEAD=6bd972e8, three
+      CHECKLIST-only commits ahead. After suite verification, review
+      and commit the harness files, then request approval to fast-
+      forward origin/main explicitly from HEAD without checking out
+      or resetting the stale local main. Re-fetch and recheck ancestry
+      before any push; never force. Current upstream remains the
+      feature branch, so do not use a bare git push.
+
+- [~] Characterize the resacc masked-rej crawl on the SN_A
+      1.00days epoch (07-Dec-2026). Serves the convergence-certificate
+      item: a stall class that bounded-grinds rather than converging
+      is exactly what certification must distinguish from a clean exit.
+      Question: is the stall a cell-local numerical failure (fixable
+      by local elimination/Ψtc), a physics/deck absence of fixed
+      point, a limit cycle, equation-selection churn, or a grid
+      artifact? Evidence from live run 14005837 (it~77):
+      worst-eqn history d120 x22 (warmup), d103 x5, then d113
+      pinned 46+ its during the crawl; H2:lev1 is v16, the ionized-H
+      ionization-balance row (constraint class, not a rate row);
+      masked set grew 6->14/120 monotonically (spreading, not
+      cycling); demand drifting up 0.91->1.36 matching archived
+      stall 14004610 (0.91->1.85 by it120); res2 saturating at ~5e8.
+      Read: localized-at-one-depth stall on a conservation-class
+      row; limit-cycle and scattered-cell hypotheses weakened, not
+      eliminated. Owed before any solver remedy: (1) extract masked
+      depth ids and map d113 to its grid/physical context
+      (compression cell? V14-inserted point?); (2) check equation
+      replacement churn at that depth; (3) REINSERTION test, not a
+      bare frozen-J solve -- solve the bad columns at frozen J from
+      multi-start seeds, write back, take one outer step, watch
+      whether the masked set regrows (kill criterion for ASPIN-style
+      elimination). Cheap options first per community practice:
+      reseed column from donor epoch, depth insertion. Solver
+      machinery (ASPIN/Ψtc/CL escalation) only if confirmed
+      numerical and cell-local. Devil's-advocate adjudication:
+      row-class and test-design criticisms VALID; "wandering worst
+      eqn" partially refuted (pinned during stall); ASPIN-vs-Ψtc
+      ordering is test-dependent, not literature-ordered.
+      Update 15:15 CET: stall confirmed reproduced - it146 demand
+      2.15 (vs 14004610's 1.85 at it120), res 1.65e10 pinned v16
+      d113, masked 17/120, ba_reuse_stall every ~3rd call. Verdict:
+      the resubmitted deck stalls identically; question answered.
+      Pending user decision on cancelling 14005837 + chain.
+      se_certificate suite verified on compute node (job 14006395,
+      55/55 PASS) - batch env fix: module load is inert inside
+      sbatch --wrap; export PATH (ifort 2024.0.2, waterboa python)
+      and LD_LIBRARY_PATH (mkl/2026.2 so.3 + 2024.0 compiler libs)
+      explicitly.
+      Correction (it~152): BA_RBK_MASK is PER-CALL state, reset
+      before each armed adjudication (solveba_v13.f ~line 329) -
+      "masked 17/120" is columns rolled back on that call, not a
+      cumulative set. Per-call mask grew 3->17 over the crawl, so
+      the rollback is widening per call. Stall is multi-site, not
+      one contiguous block: res-depth top-5 = d113 (50% col sum,
+      pinned), d5-6 (~4% each, outer-edge pair), d100-101 (~1%
+      each, inner-edge pair). Earliest failures sat at innermost
+      d117-120 + outermost d1; those resolved, d113 did not.
+      Masked depth IDs are unextractable from this run (DO_BA_QUAR
+      absent -> quarantine prints off); the res-depth top-5 is the
+      only site proxy. Contiguity hypothesis weakened - three
+      disjoint clusters is more consistent with equation-class or
+      boundary-region failure than a single bad cell.
+      Update 06-Dec-2026 ~16:00 CET: ROOT CAUSE FOUND - code bug,
+      not deck. BA_RBK_MASK was cleared in the re-arm alloc block
+      (solveba_v13.f, added 10-Oct-2026 a15dba12) after
+      adjudication populated it, so the "masked corrections zeroed"
+      hold never ran on the FULL path: restored columns re-applied
+      a correction linearized at the rejected pops every call.
+      Evidence: 'masked depth columns 16/120' every call, while
+      'BA_RES_ACC: masked N rolled-back depth corrections' prints
+      ZERO times in 215 iterations. Explains the per-column cycle
+      (masked set grew 3->17, applied MAXCH 0.74%->2.8% while
+      RES2 fell 30x). Also fixed: masked column ids now printed at
+      PARTIAL REJ; new BA_RBK_STREAK per-column counter feeds a
+      BA_NREJ_LIM stop and the conv-exit gate (masked cols or
+      quarantined eqns now hold the exit); replica updated to 12
+      gates. 14005837 + chain cancelled. Pending: rebuild, unit
+      test of masked-STEQ-zero, se_certificate suite, grid restart.
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
