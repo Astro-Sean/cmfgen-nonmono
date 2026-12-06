@@ -197,6 +197,20 @@
       unmask when the bulk residual converges, or re-evaluate
       COL_MIN on the live state) -- masked-hold alone converts
       a silent crawl into a labelled stop but cannot converge.
+      Fix landed (06-Dec-2026 ~17:45 CET): probe release. The
+      streak now counts consecutive FAILED calls; every
+      POP_MASK_PROBE-th failing call (default 10) lets the
+      column through unmasked for one probe step -- the same
+      idiom as the POP_MASK_FLOOR recovery probe, so no new
+      VADAT key. A held column keeps its restored pops on
+      masked calls, so a committed probe step is retained in
+      the next save and recovery can accumulate; a column
+      that keeps failing retains its streak through the
+      probe, so the BA_NREJ_LIM=100 stop still bounds the
+      parked state after ~10 probe attempts. PARTIAL REJ now
+      prints 'probe-released columns'. Conv exit still
+      requires streak==0. Rebuilt clean (17:40), rbk_mask
+      pins 7/7. Resubmitted below.
 
 - [~] SN_A_s12_H10_Ni10_E07 5.00d it69 detonation on the
       recombination-guard inputs (06-Dec-2026). Serves SOB +
