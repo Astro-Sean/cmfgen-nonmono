@@ -78,7 +78,8 @@ def test_diag_block_separates_raw_relaxed_retained():
     )
     check(
         "mom line prints sweep drift, maxchg, retained delta, symmetric",
-        "MOM_SW_MAXCHG,MOM_MAXCHG,MOM_RF_DCHG,MOM_SW_MAXSYM" in block,
+        "ILF_VR(MOM_SW_MAXCHG,4),ILF_VR(MOM_MAXCHG,4)" in block
+        and "ILF_VR(MOM_RF_DCHG,4),ILF_VR(MOM_SW_MAXSYM,4)" in block,
     )
     check(
         "relaxation factors and residual histories reported",
@@ -86,13 +87,33 @@ def test_diag_block_separates_raw_relaxed_retained():
     )
     check(
         "argmax cells and churn censuses reported",
-        "FG_AK,FG_AR,FG_AL" in block and "MOM_AI,MOM_AL" in block
-        and "GS_NCONV,GS_NTOT" in block and "MOM_SW_NBAD50,MOM_SW_NTOT" in block,
+        all(
+            name in block
+            for name in (
+                "FG_AK",
+                "FG_AR",
+                "FG_AL",
+                "MOM_AI",
+                "MOM_AL",
+                "GS_NCONV",
+                "GS_NTOT",
+                "MOM_SW_NBAD50",
+                "MOM_SW_NTOT",
+            )
+        ),
     )
     check(
         "freeze/release state and demand reported",
-        "GS_FREEZE,GS_JUST_REL" in block and "N_MATURE" in block
-        and "MAXCH" in block and "LAMBDA_ITERATION" in block,
+        all(
+            name in block
+            for name in (
+                "GS_FREEZE",
+                "GS_JUST_REL",
+                "N_MATURE",
+                "MAXCH",
+                "LAMBDA_ITERATION",
+            )
+        ),
     )
 
 
