@@ -5986,8 +5986,22 @@
 ! count exists to prevent. SOB paths are unchanged: MAXCH_CTRL
 ! =MAXCH on them.
 !
+! edited 06-Dec-2026: under the nonmono routes the demand arg also
+! sees BA_EX_MAXCH -- the raw all-rows demand the converged-exit
+! gate judges. MAXCH_CTRL applies the NV-th-largest reduction, so
+! a handful of floor-pinned/quarantined rows can demand orders of
+! magnitude above it invisibly (E07 5d, job 14009281: gate fired
+! on MAXCH_CTRL=3.8 while ex_maxch sat at ~76x; the released full
+! step demanded 1E7% and the recover/escape loop diverged to 11
+! dex). The stable count still earns on the reduced metric; the
+! handoff now needs the exit metric quiet too. Under stock
+! BA_EX_MAXCH is masked to 0 here, so the arg is bitwise
+! unchanged.
+!
 	    ELSE IF(LAM_HANDOFF_OK(DO_LAMBDA_AUTO,RD_LAMBDA,
-	1           MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),
+	1           MAX(MERGE(MAXCH,MAXCH_CTRL,DO_NONMONO_KNOP),
+	2           MERGE(BA_EX_MAXCH,0.0_LDP,
+	3           (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP))),
 	2           JFNK_UNCONVERGED_COMMIT,
 	3           (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP),
 	4           (CNT_STABLE_LAM .GE. N_STABLE_LAM),
