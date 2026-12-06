@@ -98,6 +98,8 @@
 	INTEGER, SAVE :: COUNT_FULL_LAM_BA=1
 	INTEGER WLOC(2)
 	REAL(KIND=LDP) SIGT
+	REAL(KIND=LDP) BA_REL_APOP
+	LOGICAL BA_REL_RESOK
 !
 ! Non-monotonic (DO_NONMONO_KNOP) iteration-control state.
 ! ITS_SINCE_START counts calls within this process: unlike
@@ -4080,18 +4082,42 @@
 	        LAM_STABLE_PROVEN=.FALSE.
 	     END IF
 !
+! edited 06-Dec-2026: residual release gate [BA_REL_RPOP].
+! BA_SE_RES_ACT is an absolute rate imbalance; judged against the
+! winning cell's population it is a per-unit-population rate
+! (s^-1) -- the normalization the CONV_AUDIT certificate already
+! reports. The E07 5d wreck (jobs 14009281/14003858) released
+! FULL steps while the actionable residual sat at res/pop
+! ~6.6E-2/s (HeI:lev1@d120, ~0.13%/it drift); the converged 1d
+! arm exited at ~3E-5/s. Below the bound the row is inside the
+! Newton contraction basin -- a full step can plausibly fix it;
+! above it the iterate keeps grinding LAMBDA to the LAM_STALL
+! verdict rather than detonating. RES_LOC_ACT winners on the
+! ED/T rows carry no population -> pass through to the demand
+! gates. Nonmono routes only; the stock path is unchanged.
+!
+	     BA_REL_APOP=-1.0_LDP
+	     IF(RES_LOC_ACT(1) .GE. 1 .AND. RES_LOC_ACT(1) .LE. NT-2
+	1        .AND. RES_LOC_ACT(2) .GE. 1 .AND.
+	2        RES_LOC_ACT(2) .LE. ND)
+	3        BA_REL_APOP=POPS(RES_LOC_ACT(1),RES_LOC_ACT(2))
+	     BA_REL_RESOK=BA_REL_APOP .LE. 0.0_LDP .OR.
+	1        BA_SE_RES_ACT .LE. BA_REL_RPOP*BA_REL_APOP
+!
 ! edited 06-Dec-2026: on the nonmono routes the release also needs
 ! BA_EX_MAXCH below the exit threshold -- the raw all-rows demand
 ! the converged-exit gate judges. CNT_STABLE_LAM earns on
 ! MAXCH_CTRL, which drops the NV-th-largest outliers; a few
 ! floor-pinned/quarantined rows can sit at 1E2x demand unseen and
 ! the released full step detonates on them (E07 5d, job 14009281).
+! BA_REL_RESOK adds the res/pop bound computed above.
 ! Stock path unchanged (the clause short-circuits T outside the
 ! nonmono flags).
 !
 	     IF(CNT_STABLE_LAM .GE. N_STABLE_LAM .AND.
 	1       (.NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
-	2        BA_EX_MAXCH .LT. VAL_EXIT_LAM))THEN
+	2        BA_EX_MAXCH .LT. VAL_EXIT_LAM .AND.
+	3        BA_REL_RESOK))THEN
 	       LAM_STABLE_PROVEN=.TRUE.
 	       IF(LUM_BLOCKED)THEN
 !
@@ -4188,6 +4214,13 @@
 	     ELSE
 	        CNT_LAM=CNT_LAM+1
 !
+! edited 06-Dec-2026: surface the residual release hold in the
+! per-iter reasons -- a held release looks identical to a still-
+! counting iterate otherwise. Silent on the stock path.
+!
+	        IF(.NOT. BA_REL_RESOK)
+	1          CALL APPEND_ITER_REASON(ITER_REASON,'ba_res_hold')
+!
 ! edited 06-Dec-2026: on the nonmono routes the cadence escape may
 ! release a full step only while the all-rows demand sits inside
 ! the full-step band (BA_EX_MAXCH < VAL_ENTER_LAM -- the same
@@ -4197,11 +4230,14 @@
 ! dex (E07 5d, job 14009281). Above the bound the iterate keeps
 ! grinding in LAMBDA -- the honest stall the LAM_STALL verdict
 ! can then declare -- rather than re-arming the
-! reject/demote/escape detonation loop. Stock path unchanged.
+! reject/demote/escape detonation loop; the actionable
+! residual must also sit below the BA_REL_RPOP res/pop bound
+! computed above. Stock path unchanged.
 !
 	        IF(CNT_LAM .GE. RD_CNT_LAM .AND.
 	1          (.NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
-	2           BA_EX_MAXCH .LT. VAL_ENTER_LAM))THEN
+	2           BA_EX_MAXCH .LT. VAL_ENTER_LAM .AND.
+	3            BA_REL_RESOK))THEN
 	          LAMBDA_ITERATION=.FALSE.
 	          FIX_IMPURITY=RD_FIX_IMP
 	          FIXED_T=RD_FIX_T
