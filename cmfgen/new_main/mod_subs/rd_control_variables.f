@@ -3072,6 +3072,10 @@
 	  BAACC_PENDING=.FALSE.
 	  BA_STEP_REJECTED=.FALSE.
 	  BA_SNAPSHOT_MISSING=.FALSE.
+	  BA_REL_RPOP=1.0E-03_LDP
+	  CALL RD_STORE_DBLE(BA_REL_RPOP,'BA_REL_RPOP',L_FALSE,
+	1     'LAMBDA-release res/pop bound (s^-1): actionable-sector'//
+	2     ' residual / winning-cell population; release held above')
 	  BAACC_RES_PREV=0.0_LDP
 	  BAACC_RES_MIN=HUGE(1.0_LDP)
 	  BAACC_RES2_PREV=0.0_LDP
