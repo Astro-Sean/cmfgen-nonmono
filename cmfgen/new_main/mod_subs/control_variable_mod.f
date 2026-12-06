@@ -1936,6 +1936,18 @@
 ! what makes an absolute |STEQ| value judgeable (a floored
 ! FeV:lev1 row at d120 vs an actionable conservation row).
 	INTEGER RES_LOC(2)
+! BA_REL_RPOP (VADAT [BA_REL_RPOP], default 1.0D-3 s^-1):
+! release-gate bound on the actionable residual normalized by
+! the winning cell's population (SOLVE_FOR_POPS, 06-Dec-2026).
+! BA_SE_RES_ACT/POPS(RES_LOC_ACT) is a per-unit-population rate
+! imbalance; below the bound the row sits inside the Newton
+! contraction basin and a released full step can fix it, above
+! it the release channels stay closed (LAMBDA grinds to the
+! LAM_STALL verdict rather than detonating). Calibration: the
+! converged E07 1d arm exited at ~3E-5/s; the wrecked 5d arms
+! released at ~6.6E-2/s. ED/T-row winners carry no population
+! and pass through to the demand gates. Nonmono routes only.
+	REAL(KIND=LDP) BA_REL_RPOP
 ! BA_COL_RES: per-depth copy of SOLVEBA_V13's column-max residual
 ! (COL_RES), refreshed every call since 15-Oct-2026 -- including
 ! calls with DO_BA_RES_ACC off, which previously left the residual
