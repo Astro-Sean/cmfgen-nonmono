@@ -102,6 +102,15 @@
 ! untouched.  Stock runs are bit-identical (flags off -> plain
 ! copy, no message).
 !
+! Known mixed-field limitation: EVAL_ADIABATIC_V3 deliberately
+! uses SIGMA_TRUE for the expansion-work term while this path
+! uses the clamped copy, so a depth with sigma_true < -0.999 has
+! the adiabatic term evaluated on the true gradient and the grey
+! T estimate on the bounded one.  Deliberate per-piece choice --
+! the grey solvers cannot take sigma < -1 and the work term
+! physically needs the real compression -- but the clamp count
+! above flags how much of the grid lives in the mixed regime.
+!
 	SIGMA_GREY(1:ND)=SIGMA(1:ND)
 	IF(DO_NONMONO_SOB .OR. DO_NONMONO_KNOP)THEN
 	  J=0
