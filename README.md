@@ -4,6 +4,10 @@
 > Solver
 > behaviour, input keys and outputs change between commits. Nothing
 > here should be treated as production-ready or science-validated.
+> No route or option is confirmed working on the current build;
+> status entries in `docs/CHECKLIST.md` and `docs/audits/` are
+> point-in-time claims tied to a specific build and deck, to be
+> re-verified against the run directories before citing.
 
 Development fork of [CMFGEN](https://sites.pitt.edu/~hillier/web/CMFGEN.html)
 (baseline `cur_cmf_18jun25`, `pitt-phyast/cmfsource`) for supernova
@@ -48,8 +52,9 @@ The observed-frame continuum rescue described below is enabled by default.
   the compression zone and the optical-depth denominator is floored
   so it cannot cross zero. Two routes sit under the flag. The
   production route (`USE_LAM_ES=T`) takes continuum J from the
-  `FG_J_CMF_V13` formal solve on the clamped gradient and converged
-  on the m15 interacting model. The opt-in moment route
+  `FG_J_CMF_V13` formal solve on the clamped gradient and has
+  produced converged m15 models on pre-repair builds (not yet
+  re-verified post-Dec-2026 repairs). The opt-in moment route
   (`USE_LAM_ES=F`, `MOM_J_CMF_NONMONO_V1`) is experimental and has
   not shown contraction. Solver modes incompatible with the route
   are rejected at input and related keys are normalised.
@@ -68,7 +73,10 @@ The observed-frame continuum rescue described below is enabled by default.
   failed admissions, then fifty calls on the caller's path before a
   re-probe), so a radiation-pinned residual stops paying for
   reach-gate vetoes it cannot pass. Full-model effectiveness remains
-  unverified.
+  unverified - the 07-Dec-2026 ITER_LEDGER census counted ~600
+  admissions and a single degenerate commit across all on-disk
+  production runs, so the flag should be treated as experimental
+  and not cited as a working convergence method.
 - **Coupled moment block solve** (`MOM_BLKGMRES`, default off):
   on the opt-in `USE_LAM_ES=F` moment route, the captured
   wavelength-depth rows can be solved in one matrix-free restarted
@@ -122,7 +130,10 @@ The observed-frame continuum rescue described below is enabled by default.
   the full CMF solve produces.
 - **Trace-species handling**: demand floors plus a Stage-B polish
   phase stop physically empty levels from stalling the convergence
-  exit.
+  exit. An exit through this leg still writes the literal string
+  `Converged exit;` with a non-clean reason class - read
+  `CONV_EXIT_CLASS`, not the string, before treating such a write
+  as a converged donor for a warm chain.
 - **Population audit diagnostics** (`POP_AUDIT` VADAT key): a
   per-iteration census of every species and ionisation stage, with
   conservation residuals and departure coefficients, for tracking
