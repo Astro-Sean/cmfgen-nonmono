@@ -6449,6 +6449,79 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       coupled radiation response, and physical adequacy remain
       competing explanations.
 
+      [x] GMRES stagnation-window replay declared 07-Dec-2026,
+      answered by jobs 14021582, 14021785 and 14021920. Question:
+      on the same it1143 lam_stall state, is the early
+      gmres_stagnation_abort discarding a useful partial Krylov
+      direction, or does the full restarted solve stay flat?
+      Evidence plan: fresh replay dir copied from the pristine
+      5d_lte checkpoint, same admission keys and repaired
+      executable as job 14021415, with only JFNK_GMRES_STAG=0.
+      The configured m=30, MAXGMRES=90 and derived two restarts
+      may then run to the iteration or eval bound. Exit: true_res
+      reaches acc_tol or a Newton-level eval/step commits,
+      showing the guard was premature; or hess_res/true_res stay
+      flat through a full cycle or restarts, confirming a real
+      Krylov/preconditioner failure. No production keys, gates,
+      atomic data, grid, or convergence defaults change.
+
+      Arm results. 5d_lte_gmresfull (14021582) is provenance-tainted:
+      it was staged from live 5d_lte rather than the pristine it1143
+      checkpoint, and an NG kick fired before the first JFNK admission
+      (fw=9.97E23 vs stepfix2's 7.05E23). It still gives no rescue:
+      58 GMRES its reached true_res=4.0128E26 vs acc_tol=9.9719E20,
+      then a second 45-iteration solve with restart angle 1.0000 ended
+      MAXIMUM ITERATIONS/budget_stop. 5d_lte_gmresfull_nong
+      (14021785) restored the pre-kick state (fw=7.0517E23) but
+      exposed a solver bug: JFNK_GMRES_STAG=0 still counted residual
+      rises, so this arm did not uncap the counter. Its two admissions
+      were nevertheless flat or worse: it1150 stayed ~1.66E23 before
+      TRES it29 true_res=8.4318E25 vs acc_tol=7.0517E20; it1151 stayed
+      ~1.5373E23, restarted at angle 0.99499, then stayed ~7.07E23
+      with true_res=7.0641E23 vs acc_tol=7.0346E20.
+
+      The decisive replay-only arm is 5d_lte_gmresfull_nong_neg
+      (14021920), which used JFNK_GMRES_STAG=-1.0D10 to disable the
+      improvement counter under the old semantics. it1150 used the
+      full 90-iteration budget and two restarts; restart angles
+      0.1779 and 0.0544 show GMRES wandered to different subspaces,
+      not the same invariant one. TRES it90 remained
+      true_res=1.3713E24 vs acc_tol=7.1642E20, then ~35
+      reject/recompute cycles shrank del to ~4.3E-12 and ended
+      jvp_failure_pred_eval after 52 Newton-level F evals (201
+      residual evals incl JVPs). The returned direction was not a
+      descent direction (cos(F,Js) ~ +3.9E-9). it1151 used 45 its
+      and one restart (angle 0.99839), true_res=7.1076E23 vs
+      acc_tol=7.0350E20, then the shrink loop ended budget_stop;
+      it1152-1154 were denied by the eval budget (21 left <
+      m+2=32). Cumulative Newton-level F evals: 62.
+
+      Solver semantics fix landed with this verdict:
+      jfnk_gmres_stag_tol <= 0 now disables only the non-improvement
+      counter, matching the VADAT text '0=never stagnate'. The
+      iteration cap, restart cap, eval budget and true-residual
+      checks still bound the solve. Verification: a clean
+      intel/2024.0 + mkl/2024.0 build produced cmfgen_dev.exe,
+      cmf_flux.exe and obs_frame.exe linked to libmkl_*.so.2;
+      test_gmres_edge 15/15; tests/f90 harness 21/21 solver +
+      9/9 interface; unit_tests/python/test_jfnk_regressions.py
+      passes the new wiring check. The aggregate suite still exits
+      25 (102/127): several stale unit_tests/bin drivers demand
+      MKL .so.3, and the remaining failures match the documented
+      baseline. test_stag_graded still reports the known B2
+      two-refresh failure also present under the old solver.
+
+      Verdict: REJECTED the guard-premature hypothesis. Extra
+      Arnoldi work either rebuilds the same invariant subspace
+      (angles ~1) or wanders to different but equally non-reducing
+      subspaces (angles 0.18/0.05); hess_res and true_res remain
+      ~1000x above acc_tol, and returned steps are not descent
+      directions. E07's Newton obstruction is genuine Krylov/
+      preconditioner failure on this state, not an early-stagnation
+      artifact. Coupled radiation response, preconditioner quality,
+      population-floor derivatives and physical adequacy remain
+      open explanations.
+
       [~] Decisive E07 test run (jobs 14019952, 14020143,
       14020223; isolated replay dirs cmfgen/5d_lte_diag and
       cmfgen/5d_lte_step copied from the it1143 lam_stall
