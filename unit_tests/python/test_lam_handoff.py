@@ -552,7 +552,7 @@ REP.check(
     re.search(
         r"ELSE IF\(\(DO_NONMONO_SOB \.OR\. DO_NONMONO_KNOP\) \.AND\.\s*\n"
         r"\t1\s+BA_REL_PROBE \.GT\. 0 \.AND\.\s*\n"
-        r"\t2\s+CNT_LAM \.GE\. BA_REL_PROBE \.AND\.\s*\n"
+        r"\t2\s+CNT_LAM \.GE\. MAX\(BA_REL_PROBE, RD_CNT_LAM\) \.AND\.\s*\n"
         r"\t3\s+\.NOT\. BA_REL_RESOK \.AND\.\s*\n"
         r"\t4\s+BA_EX_MAXCH \.LT\. VAL_EXIT_LAM \.AND\.\s*\n"
         r"\t5\s+BA_DAMP_CAP \.GT\. 0\.0_LDP\)THEN",
