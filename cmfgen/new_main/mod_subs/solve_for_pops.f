@@ -4293,7 +4293,7 @@
 	          END IF
 	        ELSE IF((DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .AND.
 	1          BA_REL_PROBE .GT. 0 .AND.
-	2          CNT_LAM .GE. BA_REL_PROBE .AND.
+	2          CNT_LAM .GE. MAX(BA_REL_PROBE, RD_CNT_LAM) .AND.
 	3          .NOT. BA_REL_RESOK .AND.
 	4          BA_EX_MAXCH .LT. VAL_EXIT_LAM .AND.
 	5          BA_DAMP_CAP .GT. 0.0_LDP)THEN
@@ -4303,8 +4303,10 @@
 ! gate is absorbing: the LAMBDA fixed point need not relax the
 ! SE residual at the worst cell, so demand sinks below
 ! VAL_EXIT_LAM while res/pop stays violated and every channel
-! out of LAMBDA stays shut. After BA_REL_PROBE consecutive held
-! calls with demand inside the exit band, release ONE bounded
+! out of LAMBDA stays shut. After BA_REL_PROBE calls since the
+! last release (floored at RD_CNT_LAM so probes never outpace
+! the escape cadence) on a res/pop-held call with demand inside
+! the exit band, release ONE bounded
 ! probe full step with the same actions as cnt_lam_escape --
 ! BA_DAMP_CAP caps the applied correction, BA_MAXCH_FAIL demotes
 ! a bad direction next call, and CNT_LAM=0 spaces successive
