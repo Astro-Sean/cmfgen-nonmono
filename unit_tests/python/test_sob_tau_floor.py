@@ -45,6 +45,8 @@ from common import (SRC,
 
 HELPERS = [
     SRC / "tools" / "set_kind_module.f",
+    # The floor is flag-gated; the driver arms DO_NONMONO_SOB/KNOP.
+    SRC / "new_main" / "mod_subs" / "control_variable_mod.f",
     SRC / "subs" / "mod_trap_derivatives.f",
     SRC / "unix" / "term_io.f",
     SRC / "subs" / "zalongp.f",
@@ -360,6 +362,37 @@ def main():
         "T10b sigma=-0.999 (above crossover): identical to upstream",
         ok10b,
         f"maxrel={rel10b:.2e} maxdiff={np.abs(a10b[:,0]-b10b[:,0]).max():.2e}",
+    )
+
+    # -- T11 (flag gate): the floor is armed only under the non-mono
+    # flags.  With the driver's third argument 'off' the new objects
+    # take the stock unfloored branch, so sigma=-2 must be
+    # bit-identical to upstream; 'knop' must engage the floor just
+    # like the default 'sob' arm.
+    case11, r11, p11, w11, gamh11 = write_case(
+        "case_sim_off_m2.txt", -2.0, chil0=1.0e9
+    )
+    a11, _ = parse_rows(
+        run(bins[("sobjsim", "new")], "sobjsim", case11, "off").stdout
+    )
+    b11, _ = parse_rows(
+        run(bins[("sobjsim", "ref")], "sobjsim", case11, "off").stdout
+    )
+    ok11, rel11 = ref_close(a11, b11)
+    rep.check(
+        "T11 sobjsim flag-off sigma=-2: new == upstream (stock path)",
+        ok11,
+        f"maxrel={rel11:.2e} maxdiff={np.abs(a11 - b11).max():.2e}",
+    )
+    a11k, _ = parse_rows(
+        run(bins[("sobjsim", "new")], "sobjsim", case11, "knop").stdout
+    )
+    beta11k = beta_predict(-2.0, r11, p11, w11, gamh11, floor=True)
+    err11k = np.abs(a11k[:, 0] - beta11k).max()
+    rep.check(
+        "T11b sobjsim flag=knop sigma=-2: floor engages under KNOP",
+        err11k < 1e-9,
+        f"err={err11k:.2e}",
     )
 
     # -- Plot: BETA(I) new vs ref vs analytic for sigma=-2.
