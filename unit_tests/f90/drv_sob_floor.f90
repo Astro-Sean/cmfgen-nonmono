@@ -26,6 +26,7 @@
 !
 program drv_sob_floor
   use set_kind_module
+  use control_variable_mod, only: do_nonmono_sob, do_nonmono_knop
   implicit none
 
   integer, parameter :: NDMAX = 400, NPMAX = 40, NSMAX = 8
@@ -33,6 +34,7 @@ program drv_sob_floor
   character(len=32)  :: routine
   character(len=512) :: cfile
   character(len=16)  :: method, ibnd
+  character(len=8)   :: flagmode
   integer :: lu, ios, nd, nc, np, nsim, i, l
   real(kind=ldp) :: fl, dbb, xic, rlum
   logical :: dif, thick, die
@@ -50,6 +52,17 @@ program drv_sob_floor
 
   call get_command_argument(1, routine)
   call get_command_argument(2, cfile)
+! The jfnk tree gates the DAH15 tau floor on DO_NONMONO_SOB or
+! DO_NONMONO_KNOP (both VADAT-default F); the driver arms one so the
+! sigma<0 cases reach the floored branch.  Optional third argument:
+! 'knop' arms DO_NONMONO_KNOP instead, 'off' leaves both flags F so
+! the new objects take the stock unfloored branch and must match the
+! reference bit-for-bit.  Reference objects never read the flags.
+  flagmode = 'sob'
+  if (command_argument_count() >= 3) &
+       call get_command_argument(3, flagmode)
+  do_nonmono_sob  = (flagmode == 'sob')
+  do_nonmono_knop = (flagmode == 'knop')
   open(newunit=lu, file=trim(cfile), status='old', action='read', &
        iostat=ios)
   if (ios /= 0) then
