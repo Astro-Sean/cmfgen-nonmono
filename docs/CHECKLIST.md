@@ -20,6 +20,22 @@
       verdict, or a repeated guaranteed-reject cycle; whichever
       lands first ends the arm and the job is cancelled.
 
+- [~] Post-repair m15 cold-start arm (07-Dec-2026). Question:
+      does the build carrying the DA repairs (flag-gated tau
+      floor, resacc opt-in, mixed-sigma comments) run the m15
+      2.82 d DO_NONMONO_SOB production route to convergence from
+      a cold LTE start? Config
+      configs/dessart_m15_2p82d_FRESH_sob.yaml (the proven
+      VAL_sob_diag recipe; DO_BA_RES_ACC=F explicit, floor armed
+      by DO_NONMONO_SOB=T). Fresh dir
+      cmfgen_validation/m15_2p82d_FRESH_sob; SN_HYDRO_DATA staged
+      from m15_2p82d_VAL_sob (same 70-point 2.824 d input).
+      Exit criterion: converged exit, or a diagnosed stall with
+      the failing class named; cancel and record the verdict
+      when either lands. Reference point: the same recipe
+      converged it718 on the pre-repair build. Submitted
+      07-Dec-2026: FINAL job 14029771, OBS 14029772 (chained).
+
 - [x] Full-diff devil's-advocate review vs cur_cmf (07-Dec-2026).
       Serves pillars 1/4/5. External adversarial review of the
       complete fork diff (~145 files) for changes that damage
