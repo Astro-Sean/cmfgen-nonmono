@@ -108,8 +108,7 @@ when not `DO_SOB_FG_KNOP` (25-Nov-2026: the read-site default
 evaluated before the absent-key `USE_LAM_ES` flip, so an absent
 key previously resolved armed-T on the V13 route; an explicit T
 is still honoured but warns it is inert there);
-`DO_BA_RES_ACC=T`; `DO_BA_RES_REUSE=T` (when
-`DO_BA_RES_ACC` ends up T); `NG_ABSTAIN=T`; `DO_ES_ALI=T`
+`NG_ABSTAIN=T`; `DO_ES_ALI=T`
 (11-Nov-2026, when `COHERENT_ES`, `USE_LAM_ES=T`, and not
 `DO_SOB_FG_KNOP`; route-restricted 03-Dec-2026 because the
 moment row is ES-implicit). `LAM_SET=F` is an
@@ -290,7 +289,11 @@ which stamps the same value in the initial VADAT.
   agrees to 0.009% on the manufactured atmosphere); FG bands
   fill-verified only (`test_dvc.py`), FD check open.
 - `DO_BA_RES_ACC` / `DO_BA_RES_REUSE` - BA residual-acceleration
-  pair; auto-set under SOB.
+  pair; opt-in on every route. The SOB auto-set was removed
+  06-Dec-2026 and the KNOP auto-set 07-Dec-2026: per-column
+  residual acceptance masked recoverable columns and turned
+  transient worsening into a bounded stall in A/B arms while
+  the identical explicit-F deck converged.
 - `NG_ABSTAIN` - per-component NG-extrapolation hold on
   zero-diff and non-positive extrapolation; auto-set under SOB
   (`test_ng_abstain.py`).
