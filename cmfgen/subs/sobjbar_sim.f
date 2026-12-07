@@ -31,6 +31,7 @@ C
 	1                  FL,DIF,DBB,IC,THICK,
 	1                  NLF,NC,NP,ND,NSIM,METHOD)
 	USE SET_KIND_MODULE
+	USE CONTROL_VARIABLE_MOD, ONLY: DO_NONMONO_SOB, DO_NONMONO_KNOP
 	IMPLICIT NONE
 C
 C Altered 26-Oct-2014 : We now write ABS(dmuV/dz) so as to handle non-monotonic velocity laws.
@@ -136,11 +137,15 @@ C regularisation, motivated by the transfer problems in Dessart,
 C Audit & Hillier (2015, arXiv:1503.05463). The extra 1D-4 minimum
 C is a CMFGEN-specific numerical safeguard for the sigma=-1 case;
 C it is not part of the published DAH15 expression.
-C Inactive for sigma >= -1 + 1e-4, so monotonic flows away from the
-C floor window are unchanged.
+C Armed only under [DO_NONMONO_SOB]/[DO_NONMONO_KNOP]: upstream
+C took |1+sigma*mu^2| for all sigma, and the 1D-4 arm could bind
+C on a stock grid where sigma approaches -1 (e.g. terminal-wind
+C cells with dV/dR -> 0). Flags off, the stock path is
+C upstream-exact.
 C
 	    T1=1.0_LDP+Z(I)*Z(I)/R(I)/R(I)*SIGMA(I)
-	    IF(SIGMA(I) .LT. 0.0_LDP)THEN
+	    IF((DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .AND.
+	1       SIGMA(I) .LT. 0.0_LDP)THEN
 	      T1=MAX(ABS(T1),-0.2_LDP*(1.0_LDP+SIGMA(I)),1.0D-4)
 	    ELSE
 	      T1=ABS(T1)
