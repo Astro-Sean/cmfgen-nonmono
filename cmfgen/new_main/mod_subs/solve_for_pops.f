@@ -4232,8 +4232,24 @@
 ! per-iter reasons -- a held release looks identical to a still-
 ! counting iterate otherwise. Silent on the stock path.
 !
-	        IF(.NOT. BA_REL_RESOK)
-	1          CALL APPEND_ITER_REASON(ITER_REASON,'ba_res_hold')
+	        IF(.NOT. BA_REL_RESOK)THEN
+	          CALL APPEND_ITER_REASON(ITER_REASON,'ba_res_hold')
+!
+! edited 07-Dec-2026: name the blocking cell once per held call --
+! an absolute residual without its (row,depth) and res/pop scale
+! cannot be judged: a 1E10 imbalance on a trace level at the
+! innermost cell and on a major level demand opposite responses.
+! APOP<=0 (T-row winner) never holds the gate, so only populated
+! winners print.
+!
+	          IF(CONV_DIAG_LVL .GE. 1 .AND.
+	1            BA_REL_APOP .GT. 0.0_LDP)
+	2            WRITE(LUER,'(A,I6,A,I4,2(A,ES11.3),A,ES10.3)')
+	3            '  BA_REL_HOLD row',RES_LOC_ACT(1),
+	4            ' @d',RES_LOC_ACT(2),' res',BA_SE_RES_ACT,
+	5            ' pop',BA_REL_APOP,' res/pop',
+	6            BA_SE_RES_ACT/BA_REL_APOP
+	        END IF
 !
 ! edited 06-Dec-2026: on the nonmono routes the cadence escape may
 ! release a full step only while the all-rows demand sits inside
@@ -4264,6 +4280,47 @@
 !
 	          LAM_STABLE_PROVEN=.FALSE.
 	          CALL APPEND_ITER_REASON(ITER_REASON,'cnt_lam_escape')
+	          IF(FRESH_BA_EXIT)THEN
+	            COMPUTE_BA=.TRUE.
+	            WRBAMAT=.TRUE.
+	            CNT_FIX_BA=0
+	            MAXCH_SUM=0.0_LDP
+	          END IF
+	          IF(N_FULL_TREL .GT. 0)THEN
+	            T_HELD_PHASE=.TRUE.
+	            N_ACC_FULL=0
+	            FIXED_T=.TRUE.
+	          END IF
+	        ELSE IF((DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .AND.
+	1          BA_REL_PROBE .GT. 0 .AND.
+	2          CNT_LAM .GE. BA_REL_PROBE .AND.
+	3          .NOT. BA_REL_RESOK .AND.
+	4          BA_EX_MAXCH .LT. VAL_EXIT_LAM .AND.
+	5          BA_DAMP_CAP .GT. 0.0_LDP)THEN
+!
+! edited 07-Dec-2026: res/pop-held probe release [BA_REL_PROBE],
+! default 0 = off. When the res/pop leg alone holds release the
+! gate is absorbing: the LAMBDA fixed point need not relax the
+! SE residual at the worst cell, so demand sinks below
+! VAL_EXIT_LAM while res/pop stays violated and every channel
+! out of LAMBDA stays shut. After BA_REL_PROBE consecutive held
+! calls with demand inside the exit band, release ONE bounded
+! probe full step with the same actions as cnt_lam_escape --
+! BA_DAMP_CAP caps the applied correction, BA_MAXCH_FAIL demotes
+! a bad direction next call, and CNT_LAM=0 spaces successive
+! probes by the cadence so a wrong direction cannot chain. The
+! band is VAL_EXIT_LAM, not VAL_ENTER_LAM: probes fire only on
+! iterates quiet enough for the certified exit, so the elevated-
+! demand regime that wrecked the uncapped escape stays fully
+! res-gated. The release is uncertified -- LAM_STABLE_PROVEN
+! stays cleared. Stock path unchanged.
+!
+	          LAMBDA_ITERATION=.FALSE.
+	          FIX_IMPURITY=RD_FIX_IMP
+	          FIXED_T=RD_FIX_T
+	          LAM_STABLE_PROVEN=.FALSE.
+	          CNT_LAM=0
+	          CALL APPEND_ITER_REASON(ITER_REASON,'ba_res_probe')
 	          IF(FRESH_BA_EXIT)THEN
 	            COMPUTE_BA=.TRUE.
 	            WRBAMAT=.TRUE.
