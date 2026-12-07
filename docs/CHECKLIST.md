@@ -1,5 +1,52 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+## How to read this file (added 07-Dec-2026)
+
+Entries are point-in-time claims about a specific build, deck, and
+run; they are not standing facts. Before citing any entry, check the
+run directory it names against the current binary. Spectrum
+comparisons are arm-specific - the live reference is
+`cmfgen_validation/compare_finished_vs_luc.py` output, not numbers
+quoted inside an entry. "Converged" means the exit class named in
+that entry on that build: exits with non-clean reason classes
+(e.g. 'Stage-B sweep budget spent with residual trace demand') still
+write the literal string `Converged exit;` that the warm-chain donor
+grep accepts - read the reason class, not the string. Where an entry
+and the run directories disagree, the run directories win.
+
+- [x] Devil's-advocate re-verification of ledger claims vs run
+      directories (07-Dec-2026). Serves pillars 1/4/5. Method:
+      ITER_LEDGER column sums, OUTGEN exit classes, VADAT flags, and
+      a live compare_finished_vs_luc.py run - not audit text.
+      Verified: 614 JFNK admissions / 197 evals / 88 JVPs / 1 commit
+      across all 34 on-disk ITER_LEDGERs (the one commit measured
+      orthogonal to the residual) - DO_JFNK has never committed a
+      useful Newton step on a production run; its armed presence
+      costs ~1 s/iter and has already produced misattributed
+      'JFNK converged' narrative.
+      Verified against my earlier review claims: the conventional
+      solver DOES converge m15 cold-start (VAL2_sob, ~it229,
+      LTE_EST=T, DO_NG=T, DO_JFNK=F, 03-Dec build, clean exit), and
+      the current converged sob render matches Luc's .fl at
+      Ly-alpha 0.99 with band medians 0.958-1.009 (rms 0.033) -
+      the Ly-a 0.37/Na-D 0.63 numbers quoted below describe the
+      ngoff arm, whose render no longer exists on disk.
+      Realized hazard: E07_5p00_dense and E07_5p00_kick wrote
+      'Converged exit; reason: Stage-B sweep budget spent with
+      residual trace demand' - a non-clean class the donor grep
+      (run_model_grid.py) accepts verbatim; warm chains seeded
+      from those dirs inherit an unverified donor. Owed: donor
+      gate reads the exit reason class before SN_B chain outputs
+      are trusted.
+      Post-repair gap: the m15 FRESH_sob verification arm
+      (14029771) died in 6 s on batch.sh exit 127 (job MKL libdir;
+      HEAD pins it); no cold-start convergence exists on the
+      current binary.
+      Edits landed this commit: pillar development-status text
+      (root + tree AGENTS.md), route-table corrections, the
+      attribution and spectrum entries below annotated at their
+      sites, AUDIT_LOG staleness banner.
+
 - [~] E07 10d deck-stall audit + 40d ngfix diagnostic arm (07-Dec-2026).
       Serves pillars 1/4/5. Question: is the E07 dense-model hold state
       driven by the NG cadence accelerator and dead JFNK machinery, and
@@ -3950,6 +3997,12 @@ Luc's m15 .fl (tooling: cmfgen_validation/compare_finished_vs_luc.py).
       substantive difference is DO_JFNK=T vs F - JFNK converged
       where DIAG oscillates. Under the refocused goal the np
       convergence is a REFERENCE fixed point, not the deliverable.
+      Correction (07-Dec-2026): jfnk_cmt=0 on the it718 run - JFNK
+      committed no Newton step, so 'JFNK converged' describes its
+      admission/scheduling side-effects, not solver work. The
+      conventional solver also converges this model cold-start
+      (VAL2_sob, ~it229, DO_NG=T, DO_JFNK=F, 03-Dec build) - the
+      DIAG oscillation was deck-specific, not a solver property.
 - [~] np verification arm RUNNING (13564952 + OBS 13564953,
       submitted 18:22 22-Nov): np recipe verbatim
       (DO_JFNK=T + USE_LAM_ES=T + obs_line_treatment=blank) on
@@ -4240,6 +4293,15 @@ Luc's m15 .fl (tooling: cmfgen_validation/compare_finished_vs_luc.py).
       compare_finished_vs_luc.py MODELS updated: ngoff entry
       added, parent relabelled UNCONVERGED. Acceptance still
       open: same test on a COLD-START converged model.
+      Correction (07-Dec-2026): the ratios above describe the
+      ngoff warm-restart arm; its obs_fin_10 no longer exists on
+      disk, so they are not route-level numbers. Same script rerun
+      on the converged m15_2p82d_VAL_sob render: band medians
+      0.958-1.009, rms 0.033, Ly-alpha 0.99, C IV 1.02,
+      H-beta 1.08, H-alpha 1.13, Na D 1.28. The line-deficit
+      findings below (He I peak side, absent O VI, broad cores)
+      are ngoff-arm measurements and do not describe the current
+      converged state - re-measure before citing.
       Oxygen-residual audit (22-Nov, user question 'is the
       atomic data correct'): all O atom files (O2/OIII/OIV/OV/
       OSIX osc, coll, photo, IN) byte-identical to upstream
@@ -4929,6 +4991,12 @@ KN_ORD_P2DAMP default unchanged (F).
 - [x] `DO_NONMONO_SOB` on a non-monotonic model producing a spectrum
       (`m15_2p82d_SOB_l14_lte_np` converged 100% at it718;
       `m15_2p82d_FRESH_sob` running, it346+ at last check).
+      Status note (07-Dec-2026): it718 was earned on a pre-repair
+      build and no cold-start convergence exists on the current
+      binary - the verification arm (14029771) died on a batch.sh
+      env fault (exit 127) and owes resubmission. Nearest current
+      evidence: VAL2_sob cold-start converged ~it229 (03-Dec
+      build), Luc-.fl feature match 0.94-1.28.
 - [~] Non-mono SOB on an interacting (IIn-like) model - the m15
       interactings run but residual non-convergence is still under
       measurement (ES sweep studies, `CMF_FLUX_P8_2_ES_CONVERGENCE_AUDIT.md`).
