@@ -479,6 +479,12 @@ check(
     and "jfnk_gmres_stag_tol=JFNK_GMRES_STAG" in SOLVE_CORR,
 )
 check(
+    "JFNK_GMRES_STAG<=0 disables the non-improvement counter",
+    "if(jfnk_gmres_stag_tol > 0d0 .and. &" in SOLVER
+    and "res > res_best*(1d0 - jfnk_gmres_stag_tol)) then" in SOLVER
+    and "n_stag >= 3" in SOLVER,
+)
+check(
     "JFNK_BA_JVP is a VADAT key gated on BA build",
     "LOGICAL JFNK_BA_JVP" in CVARMOD
     and "RD_STORE_LOG(JFNK_BA_JVP,'JFNK_BA_JVP'" in RD_CONTROL
