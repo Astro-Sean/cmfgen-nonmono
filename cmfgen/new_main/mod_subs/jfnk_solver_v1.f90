@@ -2917,7 +2917,7 @@ subroutine gmres_m_v1(m, n, x, b, matvec, psolve, dotprd, h, v, &
    ! pair jfnk_gmres_jj / jfnk_gmres_beta (which external diagnostic
    ! callers can save/restore), synced at the cycle checkpoint below.
    ! (numerical audit fix, 2026-10)
-   double precision :: beta
+   double precision :: beta, arnoldi_column_norm
    integer :: jj
    logical :: done, left_pc
    ! ltres: a true-residual measurement was taken this cycle -- the
@@ -3352,6 +3352,7 @@ subroutine gmres_m_v1(m, n, x, b, matvec, psolve, dotprd, h, v, &
       ! least-squares residual to underestimate the true residual
       ! and leads to poor GMRES restart behaviour.
       !
+      arnoldi_column_norm = dsqrt(dotprd(n, w, w))
       do i = 1, j
          h(i,j) = dotprd(n, w, v(1,i))
          w = w - h(i,j) * v(:,i)
@@ -3371,7 +3372,7 @@ subroutine gmres_m_v1(m, n, x, b, matvec, psolve, dotprd, h, v, &
       ! Fix: skip the divide, set v(,j+1)=0, and let the least-squares
       ! residual (res) naturally collapse to ~0, triggering done.
       !
-      if(h(j+1,j) < 1d-14 * beta) then
+      if(h(j+1,j) <= 1d-14 * arnoldi_column_norm) then
          if(info == 1) write(luer,'(A,I3,A,ES12.4)') &
             '  GMRES: lucky breakdown at it=', its, &
             ' h(j+1,j)=', real(h(j+1,j)), ' -- cycle end'
