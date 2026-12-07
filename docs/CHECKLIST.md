@@ -20,6 +20,76 @@
       verdict, or a repeated guaranteed-reject cycle; whichever
       lands first ends the arm and the job is cancelled.
 
+- [x] Full-diff devil's-advocate review vs cur_cmf (07-Dec-2026).
+      Serves pillars 1/4/5. External adversarial review of the
+      complete fork diff (~145 files) for changes that damage
+      convergence rather than help it. Adjudication:
+      (a) KNOP DO_BA_RES_ACC auto-set -- VALID-MAJOR. The 06-Dec
+      SOB removal was never mirrored; the layer the E07 1d A/B
+      showed converts detonation to bounded stall stayed armed on
+      the one route that has never converged.
+      (b) Sobolev tau floor -- PARTIALLY VALID. The regularisation
+      was gated only on SIGMA<0: the -0.2*(1+sigma) arm is
+      unreachable on stock (SIGMA >= -0.999 after the regrid
+      clamp) but the 1D-4 arm could still bind where a stock grid
+      approaches sigma=-1 (terminal-wind cells, dV/dR -> 0). Not
+      upstream-exact.
+      (c) Grey/adiabatic sigma split -- PARTIALLY VALID, physics
+      fidelity not contraction. Under SOB, SIGMA is already
+      reclamped >= -0.999 so the SIGMA_GREY clamp is a no-op
+      there; the T path deliberately uses SIGMA_TRUE for
+      adiabatic work and clamped sigma for the grey-T estimate.
+      The mix is real but bounded, printed at CONV_DIAG_LVL>=1,
+      and the mixed system still has a well-defined zero -- the
+      'no residual floor' charge overclaimed.
+      (d) 'converged certificate unfalsifiable' -- overclaimed.
+      CONV_AUDIT_WRITE + CONV_EXIT_WHY already name the
+      exempted/saturated/masked exit classes, and the 04-Dec
+      repair de-censored MAXCH_CTRL on the stability/handoff
+      legs. Residual (not fixed): the pipeline donor grep keys
+      on 'Converged exit' text and never reads the reason class,
+      so dead-stage-labeled writes still seed warm chains --
+      pipeline policy decision, not changed here.
+      (e) Unflagged stock-path edits -- PARTIALLY VALID. Most
+      already carry the mandated 'not flag-gated' justification
+      (comp_j_conv_v2 UB fix, POP_DIV floor, pin-repair,
+      TAU_OLD(1), K/J floor, B_CLMP, monotonicity STOPs); they
+      are crash-vs-wrong-answer guards or documented bug fixes,
+      so the pillar-1 violation is smaller than charged.
+      (f) NG grid freeze -- MINOR. R/V/SIGMA history pinned
+      constant under non-mono, but by design: the structure
+      coordinates are prescribed, not iterated unknowns.
+      FIX LANDED (07-Dec-2026): (i) removed the KNOP absent-key
+      DO_BA_RES_ACC auto-set and the stale 'verified KNOP config'
+      warning in rd_control_variables -- resacc is now opt-in on
+      every route (upstream had no such layer); (ii) flag-gated
+      the tau regularisation on DO_NONMONO_SOB/DO_NONMONO_KNOP in
+      sobew.f, sobjbar_sim.f, sobew_grad_v2.f, sobew_grad_v3.f --
+      stock path now upstream-exact, each site records the
+      upstream behaviour; (iii) named the mixed-field limitation
+      in comp_grey_v2/v4 comments. Compile-verified with the
+      production flags (ifort -extend-source). Unit tests:
+      test_sob_tau_floor 21/21 (new T11 proves flag-off sigma=-2
+      is bit-identical to upstream, T11b proves the KNOP arm
+      engages the floor), test_sobew_short_ray 41/41,
+      test_sobew_angular_floor 10/10 (check E now reads the
+      pinned systems/m15_2p82d_rv.txt fixture -- the run dir it
+      used to read was cleaned), test_sub_sob_line 25/25,
+      test_vadat_keys 157/157. drv_sob_floor.f90 gained an
+      optional third argument arming SOB (default), KNOP, or
+      neither flag.
+      DEFERRED with stated reason: DO_ES_ALI and NG_ABSTAIN
+      auto-sets (mixed evidence -- the OAB update is recorded
+      counterproductive on the moment route the probe now
+      excludes, beneficial on the production route; keep pending
+      a controlled A/B), the do_var_cont TX fill (designed
+      non-mono Jacobian; A/B owed), JNEXT/INEXT_RELAX (standard
+      under-relaxation on KNOP/moment routes only), LAM_STALL
+      defaults off (pipeline arms per-run; a default abort could
+      kill slow-but-real contraction), rejected-step MAXCH
+      fabrication (conservative direction -- prevents false
+      exits).
+
 - [~] Convergence critique C1-C5 adjudication (06-Dec-2026).
       Serves pillars 1/4/5: nonmono SOB formal-J fixed-T DIAG,
       with formal/moment and JFNK variants treated separately.
