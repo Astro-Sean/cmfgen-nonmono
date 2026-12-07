@@ -1948,6 +1948,23 @@
 ! released at ~6.6E-2/s. ED/T-row winners carry no population
 ! and pass through to the demand gates. Nonmono routes only.
 	REAL(KIND=LDP) BA_REL_RPOP
+! BA_REL_PROBE (VADAT [BA_REL_PROBE], default 0 = off): held-
+! release probe cadence in SOLVE_FOR_POPS. The res/pop gate above
+! can become absorbing when the LAMBDA iterate sits at its own
+! fixed point -- demand sinks below the exit bound while the SE
+! residual at the worst cell stays pinned (a trace-level winner
+! reads large res/pop without being dynamically important). With
+! BA_REL_PROBE>0, a call held solely by that leg for
+! BA_REL_PROBE consecutive calls while BA_EX_MAXCH sits below
+! VAL_EXIT_LAM releases one bounded probe full step: the demand
+! band is the exit band, not the enter band, so probes only fire
+! on quiet iterates; BA_DAMP_CAP caps the applied correction and
+! BA_MAXCH_FAIL demotes a bad direction. CNT_LAM resets, so
+! successive probes are spaced by the cadence. The certified
+! stable-exit and res-ok escape paths are unchanged; the probe
+! only ever costs or measures one capped step. Nonmono routes
+! only; the stock path is unchanged.
+	INTEGER BA_REL_PROBE
 ! BA_COL_RES: per-depth copy of SOLVEBA_V13's column-max residual
 ! (COL_RES), refreshed every call since 15-Oct-2026 -- including
 ! calls with DO_BA_RES_ACC off, which previously left the residual
