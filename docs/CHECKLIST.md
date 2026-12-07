@@ -35,6 +35,9 @@
       when either lands. Reference point: the same recipe
       converged it718 on the pre-repair build. Submitted
       07-Dec-2026: FINAL job 14029771, OBS 14029772 (chained).
+      Canceled pre-start same day by user directive (queue
+      cleared for the SN_B_E07_V8M15a339i fresh-grid test);
+      the arm is resubmittable from the same config.
 
 - [x] Full-diff devil's-advocate review vs cur_cmf (07-Dec-2026).
       Serves pillars 1/4/5. External adversarial review of the
