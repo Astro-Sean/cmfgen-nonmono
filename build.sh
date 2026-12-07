@@ -38,12 +38,31 @@ rm -f build_*.out build_*.err build_*.log fort.* TIMING ./*.mod ./*.o core core.
 # Makefiles never create the output dirs; a fresh clone fails without them.
 mkdir -p mod lib exe mod_dbg lib_dbg exe_dbg
 
+# Link-time MKL must match the runtime the job scripts pin: the
+# run_cmfgen_*.slurm templates set LD_LIBRARY_PATH to the oneapi 2024.0
+# MKL libdir on the compute node.  The site module stack leaks mkl/2026.2
+# paths into LIBRARY_PATH even under `module load mkl/2024.0`, so bare
+# -lmkl_* resolves soname .so.3 that the job env cannot provide
+# (batch.sh exits 127 after a few seconds).  Prepending the pinned
+# libdir makes the link pick .so.2 regardless of the ambient module set.
+# Keep this path in step with the slurm templates.
+JOB_MKL_LIB=/mpcdf/soft/RHEL_9/packages/x86_64/intel_oneapi/2024.0/mkl/2024.0/lib/intel64
+export LIBRARY_PATH="${JOB_MKL_LIB}${LIBRARY_PATH:+:$LIBRARY_PATH}"
+
 make -C cmfgen KEEP_EXE=1 clean
 make -C cmfgen DEBUG=nodebug all
 
 for exe in exe/cmfgen_dev.exe exe/cmf_flux.exe exe/obs_frame.exe exe/plt_steq.exe; do
     [[ -x "${exe}" ]] || { echo "ERROR: missing build product: ${exe}" >&2; exit 1; }
 done
+
+# Assert the linked mkl soname exists in the job-pinned libdir; catches
+# drift in either direction before a submission dies on the node.
+mkl_soname=$(readelf -d exe/cmfgen_dev.exe | grep -o 'libmkl_intel_lp64\.so\.[0-9]*' | head -1)
+if [[ -n "$mkl_soname" && ! -e "$JOB_MKL_LIB/$mkl_soname" ]]; then
+    echo "ERROR: cmfgen_dev.exe needs $mkl_soname, absent from $JOB_MKL_LIB" >&2
+    exit 1
+fi
 
 # Compile-time verification: the JFNK solver/interface suites compile
 # the production solver unchanged and exit non-zero on any failed
