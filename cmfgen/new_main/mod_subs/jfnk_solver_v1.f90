@@ -3489,8 +3489,10 @@ subroutine gmres_m_v1(m, n, x, b, matvec, psolve, dotprd, h, v, &
       ! Audit 17-Sep-2026: the improvement threshold is jfnk_gmres_stag_tol
       ! (default 1D-3), tied to the finite-difference JVP noise floor --
       ! the previous 1D-14 value let GMRES grind out sub-noise gains for
-      ! many iterations before declaring stagnation.
-      if(res > res_best*(1d0 - jfnk_gmres_stag_tol)) then
+      ! many iterations before declaring stagnation. The VADAT contract
+      ! is 0=never stagnate, so non-positive values disable the counter.
+      if(jfnk_gmres_stag_tol > 0d0 .and. &
+         res > res_best*(1d0 - jfnk_gmres_stag_tol)) then
          n_stag = n_stag + 1
       else
          n_stag = 0
