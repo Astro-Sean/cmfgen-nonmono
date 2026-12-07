@@ -51,10 +51,9 @@
 !                            DO_NONMONO_SOB requires GLOBAL_LINE=SOB (or NONE
 !                            with all TRANS_*=SOB) and USE_LAM_ES=T;
 !                            DO_NONMONO_KNOP requires GLOBAL_LINE=BLANK (or NONE
-!                            with all TRANS_*=BLANK) and LAM_SET=F.
-!                            DO_BA_RES_ACC=F under KNOP warns. Previously these
-!                            were warnings only, so a mismatched VADAT ran with
-!                            the flag inactive.
+!                            with all TRANS_*=BLANK) and LAM_SET=F. Previously
+!                            these were warnings only, so a mismatched VADAT
+!                            ran with the flag inactive.
 ! Altered : 13-Jan-2024 : Added MAX_NO_GREY_ITERATIONS
 ! Altered : 19-Jun-2023 : Added SOL_ABUND_REF_SET
 ! Altered : 12-Aug-2022 : Added SN shock variables (following work by LUC.)
@@ -4827,28 +4826,16 @@
 	      STOP
 	    END IF
 !
-! DO_BA_RES_ACC is not a hard requirement, but it is the verified guard:
-! a BA step taken against an immature lagged Knop field needs the
-! residual gate to roll back, and the GS release trials are adjudicated
-! through BAACC_PENDING -- unjudged without it. Absent-key auto-set to
-! T (22-Oct-2026): every validated KNOP config already sets it
-! explicitly, and SOLVEBA_V13 handles the LAMBDA-phase calls and the
-! MOM/FG lagged-field rollback under it. An explicit F is still
-! honoured for controlled F baselines (the warning below keeps
-! covering that case). The GET_KEY_STRING probe is safe here -- the
-! key's read site sits ~1200 lines earlier.
+! DO_BA_RES_ACC stays opt-in under [DO_NONMONO_KNOP] -- the
+! absent-key auto-set to T (22-Oct-2026) is removed for the same
+! reason as the SOB removal above: per-column residual acceptance
+! rewinds individual Newton components, and the frozen-J residual
+! that judges the step cannot see the coupled pops-J error. In A/B
+! arms the layer masked recoverable columns and converted transient
+! worsening that normal contraction needs into a bounded stall
+! while the identical explicit-F deck converged. An explicit
+! vadat_overrides T remains available as a diagnostic arm.
 !
-	    CALL GET_KEY_STRING(TMP_STRING,'DO_BA_RES_ACC',L_FALSE,
-	1     L_FALSE_TMP)
-	    IF(.NOT. L_FALSE_TMP)THEN
-	      DO_BA_RES_ACC=.TRUE.
-	      WRITE(LUER,'(A)')' KNOP auto-set: DO_BA_RES_ACC=T'
-	    END IF
-	    IF(.NOT. DO_BA_RES_ACC)THEN
-	      WRITE(LUER,*)'Warning: DO_BA_RES_ACC=F under DO_NONMONO_KNOP.'
-	      WRITE(LUER,*)'BA steps are not residual-accepted; the verified'
-	      WRITE(LUER,*)'KNOP configuration uses DO_BA_RES_ACC=T.'
-	    END IF
 	  END IF
 !
 ! GET_NON_LOCAL_GAMMA_ENERGY_V2 maps NONLOCAL and cached RAD_TRANS
