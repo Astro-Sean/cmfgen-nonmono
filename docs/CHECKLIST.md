@@ -1,5 +1,25 @@
 # CHECKLIST - cmfgen_jfnk development ledger
 
+- [~] E07 10d deck-stall audit + 40d ngfix diagnostic arm (07-Dec-2026).
+      Serves pillars 1/4/5. Question: is the E07 dense-model hold state
+      driven by the NG cadence accelerator and dead JFNK machinery, and
+      does the revised deck (DO_NG=F, DO_JFNK=F, BA_PROBE_LAM=10,
+      LAM_STALL_N=30, LAM_STALL_STOP=T) reach a committed full step or
+      declare an honest stall at 40 d?
+      Evidence: E07 10d LAMBDA_TFIX never left LAMBDA after the it144
+      guaranteed-reject (BA_DAMP_CAP committed 400% vs BA_MAXCH_FAIL=100);
+      ba_res_hold 25+ its with ex_maxch margin flat ~2.05 dex; 152 JFNK
+      defers / 0 commits; NG kicks at it88/105/122/150 produced
+      escalating demand spikes and reset the stable-exit counters.
+      Full audit: docs/audits/E07_10D_LAMBDA_HOLD_AUDIT_2026-12-07.md.
+      Arm: cold-start SINGLE_FINAL on the seeded 40d inputs
+      (warm chain cannot run - its seed requires a converged 30d donor
+      that depends on the stalled 10d). Job 14026266, run dir
+      SN_B_X_grid/SN_B_E07_V8M15a339i/cmfgen/40.00days_ngfix,
+      deck config_resolved_ngfix.yaml. Exit: converged exit, LAM_STALL
+      verdict, or a repeated guaranteed-reject cycle; whichever
+      lands first ends the arm and the job is cancelled.
+
 - [~] Convergence critique C1-C5 adjudication (06-Dec-2026).
       Serves pillars 1/4/5: nonmono SOB formal-J fixed-T DIAG,
       with formal/moment and JFNK variants treated separately.
