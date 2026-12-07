@@ -6380,7 +6380,41 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       C12 steady-state/fixed-T adequacy: UNRESOLVED physically;
       initial-guess continuation is not physical time evolution.
 
-      [x] Decisive E07 test run (jobs 14019952, 14020143,
+      [~] Follow-up requested: verify whether GMRES breakdown depends
+      on RHS magnitude rather than Arnoldi column scale. Test the exact
+      production object on one fixed linear operator with rescaled RHS;
+      require matched relative true residual and breakdown behaviour.
+      Trace census regularization versus physical population masks and
+      distinguish frozen-J checks from recomputed-radiation derivatives.
+      Exit: reproduce and repair a numerical defect, or reject it with
+      measured evidence. Do not launch grid/atomic-model changes before
+      these checks. Conservation and coupled-tier validation remain OPEN.
+      Production-object reproduction: job 14020704, existing GMRES edge
+      driver plus E12, fixed diagonal operator with eigenvalues 1 and 2.
+      RHS scale 1 passes; 1E24 fails under BOTH left and right PC (two
+      failures, all pre-existing edge checks pass). Repair uses the
+      pre-MGS Arnoldi column norm instead of RHS beta for breakdown;
+      exact-zero columns still break down. Fixed production-object edge
+      job 14020905: 15/15 pass, including all four E12 scale/PC cases.
+      Compile/link completed in full build job 14020826; solver/interface
+      suites pass 21/21 and 9/9. Full unit suite: 102/127 files pass.
+      Baseline production-object comparison (old breakdown condition,
+      job 14020953): same 25 failing files, 102/127 pass; new E12 fails
+      as expected. Baseline graded-stagnation check job 14021040 also
+      fails B2 with two refreshes, matching the fixed solver result.
+      Final job 14021043 restored repaired production executables:
+      compile/link succeeded, solver/interface 21/21 and 9/9, GMRES
+      edge 15/15. Full suite 103/127 (build.sh rc=24); the 24 failures
+      are a subset of the baseline 25, with test_cfr4 varying between
+      fail and pass. No clean full-suite claim. Initial jobs
+      14020710/14020747 stopped on MKL runtime search paths before
+      tests; explicit MKL 2024.0 lib/intel64 resolves the environment.
+      FIX landed: 4cf91fd8 (solver), e28fef8b (regression),
+      126abdc5 (inventory). Status: PASS WITH LIMITATIONS on isolated
+      solver repair; existing suite failures prevent a clean build.sh result. No E07 replay of
+      the repaired solver has run. E07 causality remains unresolved.
+
+      [~] Decisive E07 test run (jobs 14019952, 14020143,
       14020223; isolated replay dirs cmfgen/5d_lte_diag and
       cmfgen/5d_lte_step copied from the it1143 lam_stall
       checkpoint; requeue path: LTE_EST=F LIN_INT=T DC_METH=TR
@@ -6391,8 +6425,10 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       df_rel=0 exactly; COLPROBE repeat-vs-pristine rel=0.
       Residual evaluation is bit-deterministic on this state.
 
-      Direction/operator: PASS along the step direction,
-      PARTIAL otherwise. 30 DO_BA_DIR_CHK admissions over
+      Direction/operator: PARTIAL on the frozen-J residual only.
+      The direction is a diagonal-preconditioned diagnostic vector,
+      not the actual SOLVEBA or accepted Newton correction.
+      30 DO_BA_DIR_CHK admissions over
       ~it1144-1173 (BA_DIRCHK_MAX=-1, JFNK_ANYITER=T,
       JFNK_HSCAN=T; diag arm cancelled once saturated): the
       stored-BA direction is FD-verified Newton quality at
@@ -6422,25 +6458,21 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       No Newton step was ever committed, so the >=10%
       true-reduction kill criterion is moot.
 
-      Verdict: the production demand gate (3.75% > 3% FRZ)
-      does obstruct admission -- CONFIRMED -- but forcing
-      admission does not rescue the step: the stored-BA-
-      preconditioned Krylov solve stagnates on this state.
-      80% of |F| lives in 6370 regularized/pinned rows (FeII
-      pseudo-continuum levels collapsed to floors n~1E-150,
-      n/nLTE~1E-152 across d57-110, plus parked HI lev 2/3
-      rows at d52-57); ~1E6 preconditioned gain on near-null
-      trace rows dominates the Krylov seed direction. The
-      stall is structural, not a gate artifact: no
-      population-space Newton step can reduce pinned-row
-      residual. Root cause narrows to the floor-collapsed
-      Fe2 pseudo-continuum block plus the boundary-band HI
-      Ly residual -- a model-construction problem
-      (under-resolved pseudo-continuum, floor clipping),
-      not a dispatch problem. Radiation-recomputed
-      (coupled-tier) response untested: cpl admission is
-      off on the SOB route. Gate defaults unchanged; this
-      result warrants no production solver edit.
-      Status: DONE - root cause narrowed to the Fe2 floor
-      collapse + boundary-band HI residual; JFNK tier, gate
-      policy, and direction quality all eliminated as causes.
+      Revised verdict: opening demand gates did not produce an
+      accepted Newton step in these runs. This does not isolate the
+      cause. The census marks preconditioner regularization candidates
+      (ROW_TINY or population < POP_FL times ion total); it is not a
+      physical immobility mask. PIN_FSH is an unweighted L1 residual
+      share. Neither FeII model inadequacy nor inability to reduce HI
+      residual is established. The level identities do not establish
+      a pseudo-continuum defect. The reported Arnoldi remainder is not
+      a preconditioner-gain measurement. A breakdown criterion using
+      RHS norm beta is under investigation as a numerical confounder.
+      ADD/HOM test JVP linearity, not particle or charge conservation;
+      the 1E-10 conservation target was not measured. OPPROBE eFD/eFC
+      each compare with approximate BA, not directly with each other.
+      Frozen-J directional agreement cannot eliminate errors in the
+      radiation-recomputed operator, solver tier, or full Jacobian.
+      Status: PARTIAL - repeatability measured; conservation,
+      coupled-response, provenance hashes and bounded accepted-step
+      comparisons remain OPEN. Gate defaults remain unchanged.
