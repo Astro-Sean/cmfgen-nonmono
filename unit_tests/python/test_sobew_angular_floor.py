@@ -184,22 +184,18 @@ def main():
     )
 
     # -- E: production m15 2.82d profile -> N_UNDEF=0, recorded range.
-    txt = open(
-        "/ptmp/sbrennan/SN2024pba/cmfgen_validation/"
-        "m15_2p82d_FRESH_sob_dieoff/cmfgen/2.82days/RVTJ"
-    ).read().splitlines()
+    # systems/m15_2p82d_rv.txt pins the R,V columns extracted from the
+    # m15_2p82d 2.82d RVTJ (run dirs on ptmp are cleaned; the profile is
+    # identical across the VAL arms).
+    rvtxt = (
+        Path(__file__).resolve().parents[1]
+        / "systems" / "m15_2p82d_rv.txt"
+    ).read_text().splitlines()
+    n_rv = int(rvtxt[0])
+    r_e = np.array([float(rvtxt[i + 1].split()[0]) for i in range(n_rv)])
+    v_e = np.array([float(rvtxt[i + 1].split()[1]) for i in range(n_rv)])
 
-    def block(after_hdr):
-        vals = []
-        i = after_hdr
-        while len(vals) < 70:
-            vals += [
-                float(x.replace("D", "E")) for x in txt[i].split()
-            ]
-            i += 1
-        return np.array(vals[:70])
-
-    rv = write_rv("af_e_m15.txt", block(13), block(23))
+    rv = write_rv("af_e_m15.txt", r_e, v_e)
     n_undef, st = parse_sigma_true(run(stbin, "core", str(rv)).stdout)
     rep.check(
         "E m15 profile fully defined, sigma_true range matches",
