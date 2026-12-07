@@ -20,6 +20,7 @@ production run executes, not duplicated logic.
 """
 
 import json
+import math
 import re
 import subprocess
 import sys
@@ -187,22 +188,69 @@ def check_system(rep, system):
         set(dirs) == EXPECTED_TAGS,
         str(sorted(dirs)),
     )
-    efd_max = max(float(kv["eFD"]) for kv in dirs.values())
-    efc_min = min(float(kv["eFC"]) for kv in dirs.values())
+    errors = [(float(kv["eFD"]), float(kv["eFC"])) for kv in dirs.values()]
     rep.check(
         f"opint:{system}: FD JVP vs exact J bounded (max eFD < 0.2)",
-        efd_max < 0.2,
-        f"max eFD={efd_max:.3e}",
+        all(math.isfinite(efd) and 0.0 <= efd < 0.2 for efd, _ in errors),
+        str(errors),
     )
     rep.check(
-        f"opint:{system}: central FD beats forward FD somewhere",
-        efc_min < efd_max,
-        f"min eFC={efc_min:.3e} max eFD={efd_max:.3e}",
+        f"opint:{system}: central FD errors finite and nonnegative",
+        all(math.isfinite(efc) and efc >= 0.0 for _, efc in errors),
     )
-    dms = {kv["tag"]: float(kv["emin"]) for s, kv in recs if s == "DM"}
     rep.check(
-        f"opint:{system}: h-sweep resolves a derivative plateau",
-        len(dms) == 13 and all(v > 0.0 for v in dms.values()),
+        f"opint:{system}: central FD improves a matched direction",
+        any(efc < efd for efd, efc in errors),
+    )
+    dms = {kv["tag"]: kv for s, kv in recs if s == "DM"}
+    sweeps = {
+        tag: [
+            (float(kv["mult"]), float(kv["ef"]))
+            for section, kv in recs
+            if section == "HS" and kv["tag"] == tag
+        ]
+        for tag in EXPECTED_TAGS
+    }
+    rep.check(
+        f"opint:{system}: every direction has all five finite h samples",
+        set(dms) == EXPECTED_TAGS
+        and all(
+            len(samples) == 5
+            and all(
+                math.isclose(mult, expected, rel_tol=1e-12, abs_tol=0.0)
+                for (mult, _), expected in zip(
+                    sorted(samples), (0.01, 0.1, 1.0, 10.0, 100.0)
+                )
+            )
+            and all(math.isfinite(error) and error >= 0.0 for _, error in samples)
+            for samples in sweeps.values()
+        ),
+    )
+    rep.check(
+        f"opint:{system}: reported h minima match the measured samples",
+        set(dms) == EXPECTED_TAGS
+        and all(
+            samples
+            and math.isclose(
+                float(dms[tag]["emin"]),
+                min(error for _, error in samples),
+                rel_tol=1e-4,
+                abs_tol=0.0,
+            )
+            and any(
+                math.isclose(mult, float(dms[tag]["hstar"]), rel_tol=1e-4)
+                and math.isclose(
+                    error, float(dms[tag]["emin"]), rel_tol=1e-4, abs_tol=0.0
+                )
+                for mult, error in samples
+            )
+            for tag, samples in sweeps.items()
+        ),
+    )
+    rep.check(
+        f"opint:{system}: every h sweep reaches relative error below 0.2",
+        set(dms) == EXPECTED_TAGS
+        and all(0.0 <= float(kv["emin"]) < 0.2 for kv in dms.values()),
     )
     add = next(kv for s, kv in recs if s == "ADD")
     hom = next(kv for s, kv in recs if s == "HOM")
