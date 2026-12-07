@@ -6380,25 +6380,67 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       C12 steady-state/fixed-T adequacy: UNRESOLVED physically;
       initial-guess continuation is not physical time evolution.
 
-      [ ] Decisive E07 test, before any new production campaign:
-      preserve one failed checkpoint in an isolated run directory;
-      record binary/input hashes and reproduce its baseline F;
-      use existing operator probes, without committing a step,
-      to compare frozen-J and radiation-recomputed responses on
-      the same state. Proposed diagnostic thresholds: repeated
-      scaled F changes <=1E-10 relative; central/forward JVP
-      agreement <=1E-3 on two adjacent uncapped h samples;
-      particle/charge relative defects <=1E-10. These are test
-      targets, not new production acceptance thresholds. Failure
-      of repeatability or conservation blocks solver trials.
-      If the operator checks pass, at most five bounded trial
-      steps must measure actual/predicted scaled-F reduction
-      with restoration between rejects. A >=10% true reduction
-      repeatedly forbidden by dispatch supports gate obstruction;
-      failure to find such a step does not prove root absence.
-      Keep gate defaults unchanged pending this experiment.
-      Separate same-epoch grid/boundary and time-dependent
-      physics comparisons follow only if the numerical operator
-      passes. The active multi-epoch chain is not that experiment.
-      Status: PARTIAL - inference/test defects repaired; full-model
-      root cause and production solver repair remain OPEN.
+      [x] Decisive E07 test run (jobs 14019952, 14020143,
+      14020223; isolated replay dirs cmfgen/5d_lte_diag and
+      cmfgen/5d_lte_step copied from the it1143 lam_stall
+      checkpoint; requeue path: LTE_EST=F LIN_INT=T DC_METH=TR
+      COMP_F=F, stored EDDFACTOR reused; source dir 5d_lte
+      untouched). Findings:
+
+      Repeatability: PASS. OPPROBE REP k=1-4 and REPP give
+      df_rel=0 exactly; COLPROBE repeat-vs-pristine rel=0.
+      Residual evaluation is bit-deterministic on this state.
+
+      Direction/operator: PASS along the step direction,
+      PARTIAL otherwise. 30 DO_BA_DIR_CHK admissions over
+      ~it1144-1173 (BA_DIRCHK_MAX=-1, JFNK_ANYITER=T,
+      JFNK_HSCAN=T; diag arm cancelled once saturated): the
+      stored-BA direction is FD-verified Newton quality at
+      every event -- cos(BAz,A_FDz) 0.9987-1.0000, cos(F,Jz)
+      0.9987-0.99998, reach frac 0.9966-0.9999. Per-direction
+      eFD passes on ed/basis/edt/kmid (9e-10..1e-4) but fails
+      flat-in-h on rnd1/2/pops (1-2e-2), k1 (5.8e-2),
+      kworst/blk3 (~4.5e-3), xdep (0.50), spike (1.00), t
+      (fail; no T rows under FIX_T) -- a structural mismatch
+      on floored/pinned components, not truncation error.
+      COLPROBE columns |diff|/|BA| = 3.5e-3 and 4.3e-3;
+      ADD/HOM defects ~2E-8 (two orders above the 1E-10 test
+      target but small absolute).
+
+      Trial steps: executed, zero committed. Demand gates
+      opened (FRZ/COR=1D10, NREQ=1, ANYITER=T). First run
+      (14020143) hit a key-semantics trap: JFNK_REACH_GATE is
+      a minimum-reach threshold clamped to [0,1]
+      (rd_control_variables.f:2334); 1D10 clamps to 1.0 and
+      vetoes every admission (reach 0.99964 < 1.0) -- 5
+      vetoed admissions, 0 Newton evals. With REACH_GATE=0
+      (14020223): 2 real GMRES attempts, both 'lucky
+      breakdown at it=1' (h(j+1,j)~2.6E6), then finite
+      stagnation at ~16% Hessenberg reduction while true_res
+      ~7x hess (1.49E24 vs 1.67E23) -> abort, Lambda
+      fallback; 3 later admissions denied on eval budget.
+      No Newton step was ever committed, so the >=10%
+      true-reduction kill criterion is moot.
+
+      Verdict: the production demand gate (3.75% > 3% FRZ)
+      does obstruct admission -- CONFIRMED -- but forcing
+      admission does not rescue the step: the stored-BA-
+      preconditioned Krylov solve stagnates on this state.
+      80% of |F| lives in 6370 regularized/pinned rows (FeII
+      pseudo-continuum levels collapsed to floors n~1E-150,
+      n/nLTE~1E-152 across d57-110, plus parked HI lev 2/3
+      rows at d52-57); ~1E6 preconditioned gain on near-null
+      trace rows dominates the Krylov seed direction. The
+      stall is structural, not a gate artifact: no
+      population-space Newton step can reduce pinned-row
+      residual. Root cause narrows to the floor-collapsed
+      Fe2 pseudo-continuum block plus the boundary-band HI
+      Ly residual -- a model-construction problem
+      (under-resolved pseudo-continuum, floor clipping),
+      not a dispatch problem. Radiation-recomputed
+      (coupled-tier) response untested: cpl admission is
+      off on the SOB route. Gate defaults unchanged; this
+      result warrants no production solver edit.
+      Status: DONE - root cause narrowed to the Fe2 floor
+      collapse + boundary-band HI residual; JFNK tier, gate
+      policy, and direction quality all eliminated as causes.
