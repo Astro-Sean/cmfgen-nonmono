@@ -131,9 +131,10 @@ The observed-frame continuum rescue described below is enabled by default.
 - **Trace-species handling**: demand floors plus a Stage-B polish
   phase stop physically empty levels from stalling the convergence
   exit. An exit through this leg still writes the literal string
-  `Converged exit;` with a non-clean reason class - read
-  `CONV_EXIT_CLASS`, not the string, before treating such a write
-  as a converged donor for a warm chain.
+  `Converged exit;` with a non-clean reason class - the pipeline
+  donor gate now accepts only 'Convergence criteria met' or
+  'reason: clean convergence' (run_model_grid.py), and
+  `CONV_EXIT_CLASS` remains the per-write record.
 - **Population audit diagnostics** (`POP_AUDIT` VADAT key): a
   per-iteration census of every species and ionisation stage, with
   conservation residuals and departure coefficients, for tracking
