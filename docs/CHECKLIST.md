@@ -6761,3 +6761,38 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       Status: PARTIAL - repeatability measured; conservation,
       coupled-response, provenance hashes and bounded accepted-step
       comparisons remain OPEN. Gate defaults remain unchanged.
+
+      [~] BA_REL_PROBE: res/pop-held probe release (07-Dec-2026,
+      user-directed after SN_B_E07_V8M15a339i/1.00days parked in
+      LAMBDA). Serves roadmap item 2 (interacting-model route);
+      SOB+USE_LAM_ES+DIAG route; stock path and default decks
+      unchanged (key defaults 0=off, clause requires the nonmono
+      flag). Diagnosis on the live ledger: maxch sat below
+      LAM_EXIT=5.0 for ~90 consecutive its (CNT_STABLE_LAM armed,
+      BA_EX_MAXCH=MAXCH under BA_EX_RELFRAC=0 also passes), so the
+      only binding clause was BA_REL_RESOK -- se_res_act ~1.03E10
+      s^-1 pinned at depth 120 (innermost cell, tau_Ross~494,
+      rho~1.3E-3), declining ~0.1%/it while demand contracted --
+      the LAMBDA-fixed-point attractor, not progress toward the
+      gate. Every release channel (stable exit, probe, NUM_LAM
+      escape) ANDs on res/pop since the 06-Dec escape repair, so
+      a floored trace-level residual parks the model until the
+      Stage-B budget writes a non-clean 'Converged exit'.
+      FIX landed: new key BA_REL_PROBE (VADAT int, default 0=off)
+      -- a call held solely by the res/pop leg for BA_REL_PROBE
+      consecutive calls while BA_EX_MAXCH < VAL_EXIT_LAM (the
+      exit band, not the 4E2 enter band the 5d wreck escaped
+      through) releases ONE bounded probe full step with the
+      cnt_lam_escape actions; BA_DAMP_CAP caps it, BA_MAXCH_FAIL
+      demotes a bad direction, CNT_LAM=0 spaces successive probes.
+      Release is uncertified (LAM_STABLE_PROVEN stays F, reason
+      'ba_res_probe'). Held calls also print a BA_REL_HOLD line
+      (row, depth, res, pop, res/pop) at CONV_DIAG_LVL>=1 naming
+      the blocking cell. Files: control_variable_mod.f,
+      rd_control_variables.f, solve_for_pops.f (+NONMONO_KEYS.md,
+      vault note). Build clean on intel/2024.0+mkl/2024.0.
+      Open: no production arm has run the probe; deck needs
+      BA_REL_PROBE set explicitly (suggest ~20 for the SN_B
+      family). Watch ba_res_probe ledger rows for a demand climb
+      on the released step; if probes ratchet demand upward the
+      cadence is too fast or the state is genuinely non-contracting.
