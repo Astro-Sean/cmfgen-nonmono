@@ -1032,6 +1032,11 @@ WP-1 keys (JFNK acceptance audit, 27-Nov-2026):
   factors the preconditioner, and re-solves once at 10x tighter
   eta; a second failure aborts. Off by default pending a
   production A/B (checklist `jfnk.md` WP-2).
+- `JFNK_GMRES_STAG` (real, default 1.0D-3) - residual-improvement
+  threshold for the 3-strike GMRES stagnation counter. `<=0`
+  disables only that counter; `JFNK_MAXGMRES`, `JFNK_GMRES_RST`,
+  the residual-eval budget and the true-residual check still bound
+  each solve.
 - `JFNK_GMRES_RST` (integer, default derived) - max GMRES restart
   cycles per solve. The absent-key default is now
   ceil(JFNK_MAXGMRES/JFNK_M)-1 (=4 with the stock 50/10) so the
