@@ -726,6 +726,30 @@ which stamps the same value in the initial VADAT.
     configured iteration, not absence of a solution. The dirchk
     exception above must be distinguished from normal admission.
     Stock path and non-nonmono VADATs unchanged.
+  - `BA_REL_PROBE` (default 0 = off, 07-Dec-2026): res/pop-held
+    probe cadence in SOLVE_FOR_POPS. The `BA_REL_RPOP` leg closes
+    every LAMBDA->FULL channel; when the iterate sits at the
+    LAMBDA fixed point the SE residual at the worst cell can stay
+    pinned while demand sinks below `VAL_EXIT_LAM`, making the
+    hold absorbing (a trace-level winner reads large res/pop
+    without being dynamically important). With `BA_REL_PROBE>0`,
+    a call held solely by the res/pop leg for `BA_REL_PROBE`
+    consecutive calls while `BA_EX_MAXCH < VAL_EXIT_LAM` --
+    the exit band, not the enter band, so the elevated-demand
+    regime that wrecked the uncapped escape stays res-gated --
+    releases one bounded probe full step with the same actions
+    as `cnt_lam_escape`. `BA_DAMP_CAP` caps the applied
+    correction, `BA_MAXCH_FAIL` demotes a bad direction next
+    call, and `CNT_LAM=0` spaces successive probes so a wrong
+    direction cannot chain. The release is uncertified:
+    `LAM_STABLE_PROVEN` stays cleared and the reason token is
+    `ba_res_probe`. `BA_DAMP_CAP<=0` disarms the probe (nothing
+    bounds the step). With `DO_BA_RES_ACC` off the step commits
+    unjudged except for the `BA_MAXCH_FAIL` reject bound, so
+    watch the ledger `ba_res_probe` rows for a demand climb.
+    Held calls also print `BA_REL_HOLD row <i> @d <j> res <r>
+    pop <p> res/pop <r/p>` at `CONV_DIAG_LVL>=1`, naming the
+    winning cell. Stock path and default decks unchanged.
 - `KN_GATE_CLAMPS` (default F, diagnostic, 04-Dec-2026): fold the
   sweep-side clamp and dropped-slot census into the SOLVE_FOR_POPS
   maturity gate. Any negative-intensity clamp (`N_NEG_INT_SWEEP`),
