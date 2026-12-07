@@ -693,12 +693,14 @@ which stamps the same value in the initial VADAT.
     LAMBDA->FULL release channels (stable exit and the
     `cnt_lam_escape` cadence probe) additionally require
     `BA_SE_RES_ACT <= BA_REL_RPOP * POPS(RES_LOC_ACT)` -- the
-    actionable-sector rate imbalance per unit population at its
-    worst cell. The release channels were residual-blind: the
-    E07 5d arms released and re-released while HeI:lev1@d120
-    held a flat ~5.4E9 residual (res/pop ~6.6E-2/s, ~0.13%/it
-    drift), and each released full step demanded ~1E7 from a
-    state the Newton map could not contract -- the detonation.
+    rate imbalance divided by the population at the largest
+    absolute actionable residual. Selection precedes division:
+    this is not max_i(abs(F_i)/n_i), a dimensionless error, or a
+    conditioning estimate. The E07 5d arms released and
+    re-released while HeI:lev1@d120 held a flat ~5.4E9 residual
+    (res/pop ~6.6E-2/s, ~0.13%/it drift), and released full
+    steps demanded ~1E7. Those failed steps do not establish
+    that a bounded coupled Newton method cannot contract.
     The bound is a deferral, not a certification: it is
     calibrated on one wreck against one converged arm
     (E07 1d exited at res/pop ~3E-5/s), not demonstrated to
@@ -715,6 +717,11 @@ which stamps the same value in the initial VADAT.
     capped at MAX_LIN_COR) and the JFNK dirchk call. Out-
     of-band values (<1E-5 or >1E-1 s^-1) warn in OUTGEN.
     A held release surfaces as the `ba_res_hold` iter-reason.
+    With JFNK_ANYITER=F the normal JFNK entry also requires a
+    non-LAMBDA call. A persistent hold can therefore prevent
+    normal JFNK admission; it demonstrates failure of this
+    configured iteration, not absence of a solution. The dirchk
+    exception above must be distinguished from normal admission.
     Stock path and non-nonmono VADATs unchanged.
 - `KN_GATE_CLAMPS` (default F, diagnostic, 04-Dec-2026): fold the
   sweep-side clamp and dropped-slot census into the SOLVE_FOR_POPS
