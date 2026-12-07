@@ -73,6 +73,7 @@ program test_gmres_edge
    jfnk_pc_clip_event   = .false.
 
    call run_hook_checks(nfail)
+   call run_scale_checks(nfail)
 
    ! ---- E7: identity operator converges in one step -----------------
    use_shift = .false.
@@ -179,6 +180,35 @@ contains
       end if
    end subroutine report
 
+   subroutine run_scale_checks(nfail)
+      integer, intent(inout) :: nfail
+      integer :: side, scale_index, iterations, status
+      double precision :: scale, residual, prediction, relative_error
+      double precision :: solution(NN), rhs(NN), image(NN)
+      double precision :: hh(M+1, M), vv(NN, M+1)
+      external :: mv_two_eigenvalues
+
+      do side = 1, 2
+         jfnk_use_left_pc = side == 1
+         do scale_index = 1, 2
+            scale = 10d0**(24*(scale_index - 1))
+            rhs = scale
+            solution = 0d0
+            residual = 1d-10*sqrt(sum(rhs*rhs))
+            iterations = 8
+            status = 0
+            call gmres_m_v1(M, NN, solution, rhs, mv_two_eigenvalues, &
+                           ps_edge, dp_euclid, hh, vv, residual, &
+                           1d30, prediction, iterations, status, -1)
+            call mv_two_eigenvalues(NN, solution, image)
+            relative_error = sqrt(sum((rhs - image)**2)/sum(rhs*rhs))
+            call report('E12 RHS scaling preserves true convergence', &
+                        status == 0 .and. relative_error < 1d-10, nfail)
+         end do
+      end do
+      jfnk_use_left_pc = .true.
+   end subroutine run_scale_checks
+
    subroutine run_hook_checks(nfail)
       use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
       integer, intent(inout) :: nfail
@@ -273,6 +303,16 @@ subroutine mv_edge(n, vin, jv)
       jv = vin
    end if
 end subroutine mv_edge
+
+subroutine mv_two_eigenvalues(n, vin, image)
+   implicit none
+   integer, intent(in) :: n
+   double precision, intent(in) :: vin(n)
+   double precision, intent(out) :: image(n)
+
+   image = vin
+   image(2:n:2) = 2d0*vin(2:n:2)
+end subroutine mv_two_eigenvalues
 
 subroutine ps_edge(n, vin)
    implicit none
