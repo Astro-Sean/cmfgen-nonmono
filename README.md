@@ -82,7 +82,10 @@ The observed-frame continuum rescue described below is enabled by default.
   `DO_BA_RES_ACC`, `DO_BA_RES_REUSE`): the V13 formal solve stores
   the same Olson-Auer-Buchler diagonal the Knop solver uses, and the
   population update accepts and reuses steps on residual criteria.
-  All three are absent-key auto-sets on the production SOB route.
+  `DO_FG13_ALO` is an absent-key auto-set on the production SOB
+  route; `DO_BA_RES_ACC`/`DO_BA_RES_REUSE` are opt-in on every
+  route (their auto-sets were removed after A/B arms showed the
+  layer masking recoverable steps).
 - **LAMBDA-phase quarantine** (`BA_LQ_DEM`, `BA_LQ_PAT`,
   `DO_BA_QUAR`): rows that demand beyond the cap on consecutive
   LAMBDA calls are parked so their corrections stop churning the
