@@ -7,6 +7,14 @@ repo DD-Mon-YYYY convention and match the commit history.
 
 Update this file in the same edit that lands audit-driven code.
 
+## Staleness notice (07-Dec-2026)
+
+Every audit doc is a frozen point-in-time analysis of the named
+audited revision; the per-audit status table below was last
+refreshed 10-Nov-2026 and does not reflect later builds. No row or
+audit doc below is a current-build claim - re-verify against the
+run directories and `docs/CHECKLIST.md` before citing a status.
+
 ## Validation status vocabulary
 
 Each audit reports the highest level reached; a higher level is
