@@ -3075,6 +3075,10 @@
 	  CALL RD_STORE_DBLE(BA_REL_RPOP,'BA_REL_RPOP',L_FALSE,
 	1     'LAMBDA-release res/pop bound (s^-1): actionable-sector'//
 	2     ' residual / winning-cell population; release held above')
+	  BA_REL_PROBE=0
+	  CALL RD_STORE_INT(BA_REL_PROBE,'BA_REL_PROBE',L_FALSE,
+	1     'Res/pop-held probe cadence: held calls below the demand'//
+	2     ' exit bound before one bounded full step fires; 0=off')
 !
 ! Sanity band on the release bound (06-Dec-2026): the gate is
 ! calibrated on res/pop ~3E-5 (converged arm) vs ~6.6E-2 (the E07
