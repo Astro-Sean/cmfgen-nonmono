@@ -48,6 +48,8 @@ from common import (SRC,
 
 HELPERS = [
     SRC / "tools" / "set_kind_module.f",
+    # The floor is flag-gated; the driver arms DO_NONMONO_SOB/KNOP.
+    SRC / "new_main" / "mod_subs" / "control_variable_mod.f",
     SRC / "subs" / "mod_trap_derivatives.f",
     SRC / "unix" / "term_io.f",
     SRC / "subs" / "zalongp.f",
