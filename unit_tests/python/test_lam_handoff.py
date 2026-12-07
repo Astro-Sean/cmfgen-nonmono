@@ -540,4 +540,49 @@ REP.check(
 )
 
 
+# 07-Dec-2026: res/pop-held probe release. The res/pop leg gates
+# every release channel, so a winner pinned at the LAMBDA fixed
+# point (quiet demand, unrelaxed trace-level residual) parks the
+# iterate indefinitely. BA_REL_PROBE arms a bounded probe: held
+# solely by the res leg for BA_REL_PROBE consecutive calls with
+# demand inside the exit band (not the 4E2 enter band) releases
+# one capped full step; CNT_LAM=0 spaces successive probes.
+REP.check(
+    "pin: probe gated nonmono, key>0, res-held, exit band, capped",
+    re.search(
+        r"ELSE IF\(\(DO_NONMONO_SOB \.OR\. DO_NONMONO_KNOP\) \.AND\.\s*\n"
+        r"\t1\s+BA_REL_PROBE \.GT\. 0 \.AND\.\s*\n"
+        r"\t2\s+CNT_LAM \.GE\. BA_REL_PROBE \.AND\.\s*\n"
+        r"\t3\s+\.NOT\. BA_REL_RESOK \.AND\.\s*\n"
+        r"\t4\s+BA_EX_MAXCH \.LT\. VAL_EXIT_LAM \.AND\.\s*\n"
+        r"\t5\s+BA_DAMP_CAP \.GT\. 0\.0_LDP\)THEN",
+        sfp,
+    )
+    is not None,
+)
+REP.check(
+    "pin: probe release is uncertified, spaced, and reasoned",
+    re.search(
+        r"LAM_STABLE_PROVEN=\.FALSE\.\s*\n\s*CNT_LAM=0\s*\n"
+        r"\s*CALL APPEND_ITER_REASON\(ITER_REASON,'ba_res_probe'\)",
+        sfp,
+    )
+    is not None,
+)
+REP.check(
+    "pin: held call names the blocking cell with res/pop scale",
+    "'  BA_REL_HOLD row'" in sfp and "BA_SE_RES_ACT/BA_REL_APOP" in sfp,
+)
+REP.check(
+    "pin: BA_REL_PROBE declared and parsed default off",
+    "INTEGER BA_REL_PROBE" in cvm
+    and re.search(
+        r"BA_REL_PROBE=0\s*\n"
+        r"\s*CALL RD_STORE_INT\(BA_REL_PROBE,'BA_REL_PROBE'",
+        rcv,
+    )
+    is not None,
+)
+
+
 sys.exit(REP.summary())
