@@ -10,8 +10,10 @@ comparisons are arm-specific - the live reference is
 quoted inside an entry. "Converged" means the exit class named in
 that entry on that build: exits with non-clean reason classes
 (e.g. 'Stage-B sweep budget spent with residual trace demand') still
-write the literal string `Converged exit;` that the warm-chain donor
-grep accepts - read the reason class, not the string. Where an entry
+write the literal string `Converged exit;` - read the reason class,
+not the string. Since 07-Dec-2026 the warm-chain donor gate
+(run_model_grid.py) accepts only 'Convergence criteria met' or
+'reason: clean convergence'. Where an entry
 and the run directories disagree, the run directories win.
 
 - [x] Devil's-advocate re-verification of ledger claims vs run
@@ -34,10 +36,16 @@ and the run directories disagree, the run directories win.
       Realized hazard: E07_5p00_dense and E07_5p00_kick wrote
       'Converged exit; reason: Stage-B sweep budget spent with
       residual trace demand' - a non-clean class the donor grep
-      (run_model_grid.py) accepts verbatim; warm chains seeded
-      from those dirs inherit an unverified donor. Owed: donor
-      gate reads the exit reason class before SN_B chain outputs
-      are trusted.
+      (run_model_grid.py) accepted verbatim; warm chains seeded
+      from those dirs inherit an unverified donor. FIXED
+      07-Dec-2026: the gate now requires 'Convergence criteria
+      met' or 'Converged exit; reason: clean convergence' in both
+      the seed-slurm template and _cmfgen_final_converged
+      (root-repo commit 8b799dd3); the six queued SN_B seed
+      slurms were patched in place, so a non-clean donor now
+      fails the seed step loudly instead of propagating.
+      Verified on the E07 dense/kick OUTGENs (REJECT) and a
+      clean converged donor (ACCEPT).
       Post-repair gap: the m15 FRESH_sob verification arm
       (14029771) died in 6 s on batch.sh exit 127 (job MKL libdir;
       HEAD pins it); no cold-start convergence exists on the
@@ -112,10 +120,11 @@ and the run directories disagree, the run directories win.
       CONV_AUDIT_WRITE + CONV_EXIT_WHY already name the
       exempted/saturated/masked exit classes, and the 04-Dec
       repair de-censored MAXCH_CTRL on the stability/handoff
-      legs. Residual (not fixed): the pipeline donor grep keys
-      on 'Converged exit' text and never reads the reason class,
-      so dead-stage-labeled writes still seed warm chains --
-      pipeline policy decision, not changed here.
+      legs. Residual, FIXED 07-Dec-2026: the pipeline donor grep
+      keyed on 'Converged exit' text and never read the reason
+      class, so dead-stage-labeled writes seeded warm chains; the
+      gate now requires the clean marker or the literal
+      'reason: clean convergence' (root-repo commit 8b799dd3).
       (e) Unflagged stock-path edits -- PARTIALLY VALID. Most
       already carry the mandated 'not flag-gated' justification
       (comp_j_conv_v2 UB fix, POP_DIV floor, pin-repair,
@@ -6791,8 +6800,12 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       the blocking cell. Files: control_variable_mod.f,
       rd_control_variables.f, solve_for_pops.f (+NONMONO_KEYS.md,
       vault note). Build clean on intel/2024.0+mkl/2024.0.
-      Open: no production arm has run the probe; deck needs
-      BA_REL_PROBE set explicitly (suggest ~20 for the SN_B
-      family). Watch ba_res_probe ledger rows for a demand climb
-      on the released step; if probes ratchet demand upward the
-      cadence is too fast or the state is genuinely non-contracting.
+      Open: no probe arm has reported yet - the
+      SN_B_E07_V8M15a339i chain was resubmitted 07-Dec-2026 with
+      BA_REL_PROBE=20 armed via config_resolved.yaml
+      vadat_overrides (22 jobs; cold heads 14035266 1d /
+      14035277 10d, parked state archived under each epoch's
+      _parked_baRelHold/). Watch ba_res_probe ledger rows for a
+      demand climb on the released step; if probes ratchet demand
+      upward the cadence is too fast or the state is genuinely
+      non-contracting.
