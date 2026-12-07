@@ -6411,8 +6411,43 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       tests; explicit MKL 2024.0 lib/intel64 resolves the environment.
       FIX landed: 4cf91fd8 (solver), e28fef8b (regression),
       126abdc5 (inventory). Status: PASS WITH LIMITATIONS on isolated
-      solver repair; existing suite failures prevent a clean build.sh result. No E07 replay of
-      the repaired solver has run. E07 causality remains unresolved.
+      solver repair; existing suite failures prevent a clean build.sh result.
+      No E07 replay of the repaired solver has run. E07 causality
+      remains unresolved.
+
+      [~] Repaired-solver checkpoint replay requested 07-Dec-2026.
+      Question: on the same it1143 lam_stall state, does removing the
+      RHS-scaled breakdown let the preconditioned JFNK Krylov solve
+      reach a Newton-level residual evaluation and possibly commit a
+      step? Evidence plan: copy the pristine 5d_lte checkpoint to a
+      fresh replay dir, preserve warm-start sentinels, run the live
+      repaired executable with the same 5d_lte_step admission keys
+      (demand gates opened, REACH_GATE=0, DO_BA_DIR_CHK=F,
+      <=5 post-warmup admissions). Compare jobs 14020223 and this run.
+      Exit: either an admission reaches a Newton-level eval/commit and
+      reduces true residual, or repeated attempts still fail after the
+      corrected breakdown criterion. No production gates, atomic data,
+      grid, or convergence policy changes. Job 14021328 failed before
+      CMFGEN on an MKL soname mismatch (script used MKL 2026.0 .so.3;
+      rebuilt exe needs 2024.0 .so.2). Job 14021350 then inherited an
+      invalid USR1@7140 pre-timeout lead for a 1h59m interactive run,
+      stopped at startup, and was cancelled before a valid answer.
+      Valid replay submitted as job 14021415 (interactive, 1h59m,
+      USR1@600): cmfgen/5d_lte_stepfix2. Input and executable hashes
+      are in .stepfix_input_hashes. Result: the RHS-scaled breakdown
+      defect is removed, but E07 still fails before a Newton step.
+      it1150 ran GMRES to it=7 (no lucky-breakdown line), hess_res
+      1.5348E+23, true_res 1.7080E+24 vs acc_tol 7.0455E+20, then
+      gmres_stagnation_abort; Newton-level F evals 0, residual evals
+      incl JVPs 9. it1151 reached it=5, hess_res 2.6357E+23, true_res
+      1.3242E+24 vs acc_tol 7.0346E+20; Newton-level F evals 0,
+      residual evals incl JVPs 7. it1152-1154 were denied on eval
+      budget (21 left < m+2=32). Zero Newton steps committed. Verdict:
+      solver repair changes the failure mode from false lucky
+      breakdown to genuine stagnation, but does not resolve E07.
+      Preconditioner/conditioning, population-floor derivatives,
+      coupled radiation response, and physical adequacy remain
+      competing explanations.
 
       [~] Decisive E07 test run (jobs 14019952, 14020143,
       14020223; isolated replay dirs cmfgen/5d_lte_diag and
