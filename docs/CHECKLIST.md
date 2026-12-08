@@ -94,6 +94,48 @@ and the run directories disagree, the run directories win.
       cleared for the SN_B_E07_V8M15a339i fresh-grid test);
       the arm is resubmittable from the same config.
 
+- [~] Convergence-strategy devil's-advocate resolution (08-Dec-2026).
+      Serves pillars 1/4/5. Adversarial verdict on the solver
+      stack vs cur_cmf using the live E07 40d arm as evidence:
+      REVISE AND RETEST. Three adjudicated repairs landed.
+      (1) RD_LAMBDA warmup was an absorbing trap under
+      DO_LAM_IT=T: 113/113 its LAMBDA_TFIX at 100-600% demand,
+      zero gates fired, every escape dead (resacc probe needs
+      DO_BA_RES_ACC=F'd on this deck; handoff needs a sub-50
+      demand the fixed-point map never reached; BA_REL_PROBE
+      only reaches demand < LAM_EXIT). FIX: new
+      rd_numlam_probe arm in solve_for_pops.f -- after
+      RD_CNT_LAM warmup calls with demand in
+      [VAL_EXIT_LAM, VAL_ENTER_LAM), releases ONE bounded
+      BA_RDLAM_PROBE full step (upstream NUM_LAM alternation
+      semantics inside the warmup; BA_DAMP_CAP caps it,
+      BA_MAXCH_FAIL demotes a bad direction).
+      (2) cnt_lam_escape ANDed on BA_REL_RESOK, but a res/pop
+      hold is a Lambda fixed-point property the map cannot
+      relax -- absorbing (1d: 775 held calls; 10d: 277). FIX:
+      res/pop leg removed; it still gates the certified
+      lam_stable_exit. (3) DO_ES_ALI Jacobi floor
+      MAX(1-DJDETA*chi_scat, 0.01) amplified residuals up to
+      100x -- over-relaxation feeding the dJ/J~100 field
+      oscillation near the velocity reversal (823k floor
+      hits, 50-70 unconverged freqs, negative flux-mean
+      opacity). FIX in comp_j_blank.f: DEN<=0.5 falls back to
+      the Lambda value TC; ES_ALI_NFLOOR still counts.
+      Commits bce8083f + 11f564a3 on moment/wp-b-passsem;
+      build clean (both files compiled zero-error into
+      libsubs.a). Decisive test: E07 40d warm restart on the
+      new binary at the stuck ~it113 iterate -- job 14051427
+      (OBS 14051428 afterok); old-build job 14049921 and its
+      OBS chain cancelled (question answered: stall). Exit:
+      rd_numlam_probe fires and demand breaks the 100-600%
+      band, or a diagnosed stall naming the failing class.
+      Watch: ES_ALI_NFLOOR count vs prior 823k/run; whether
+      probes ratchet demand upward (cadence too fast) or the
+      FULL march sustains. Deferred/falsification arms from
+      the verdict: DO_LAM_IT=F at 40d; BA_REL_RPOP-off at
+      1d/10d; re-baseline vs cur_cmf with Dessart tau floor +
+      floor masking only.
+
 - [x] Full-diff devil's-advocate review vs cur_cmf (07-Dec-2026).
       Serves pillars 1/4/5. External adversarial review of the
       complete fork diff (~145 files) for changes that damage
