@@ -6809,3 +6809,35 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       demand climb on the released step; if probes ratchet demand
       upward the cadence is too fast or the state is genuinely
       non-contracting.
+
+      [x] Probe arm reported (08-Dec-2026, job 14035266 1.00days):
+      CONVERGED clean at ~it875 (990 ledger calls, ~8 h).
+      39 ba_res_probe releases at ~22-call cadence; 38 detonated
+      (raw -> 1E7 sentinel, applied capped 100%, demoted within
+      ~4 calls) and none ratcheted the demand floor upward - the
+      between-probe floor pinned at raw ~0.058-0.063% for ~540
+      calls (its ~230-770) then relaxed. The res/pop gate held
+      818 calls: winner migrated from genuinely violated inner
+      rows (row 3/5 @d117-118, res/pop ~3E6 vs bound 1E-3) to a
+      degenerate trace row (56 @d114, pop 4.6E-8, res/pop
+      1.2E16). Because every release channel ANDs on res/pop and
+      CONV_EXIT_MET requires a non-LAMBDA call, probes were the
+      ONLY exit channel: it961 released at raw 5.26E-2 into a
+      sustained 82-call FULL_TFIX march (56.7 -> 4.8E-2) and the
+      run closed "clean convergence (MAXCH < EPS, exempted demand
+      small)", masked_rows=82. One interaction cost: it929's
+      probe released a contracting march (144 -> 3.3) that an
+      ng_kick demoted at it940 (extrapolate demanded >50%), ~30
+      its lost. Sibling epoch 10d (14035277) also converged clean
+      (~853 mode lines: 8 probes, 1 real lam_stable_exit, 21
+      ba_damped_full) - the certified gates DO open on that
+      epoch. Caveats carried forward: se_res_act=5.5E8 s^-1 at
+      the clean exit (actionable trace row 56@d114 - demand
+      converged, residual did not); res/pop winner is degenerate
+      on near-floor rows, so the certified channels were
+      unreachable on this model; deck carries pre-directive
+      LAM_EXIT=5/LAM_N_STABLE=5 (immaterial here: res/pop was the
+      binding gate). Verdict: BA_REL_PROBE worked as designed -
+      the instrumented success case; without it this model parks
+      in ba_res_hold to budget (established by the pre-fix
+      submission).
