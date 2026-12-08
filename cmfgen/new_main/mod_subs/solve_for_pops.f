@@ -4020,6 +4020,33 @@
 	    CALL APPEND_ITER_REASON(ITER_REASON,'rdlam_probe')
 	  END IF
 !
+! edited 08-Dec-2026: NUM_LAM warmup escape (nonmono routes).
+! Upstream's .NOT. RD_LAMBDA alternation gives a full step every
+! RD_CNT_LAM calls; under DO_LAM_IT=T the RD_LAMBDA phase had no
+! equivalent -- a warmup whose Lambda demand floors above
+! VAL_EXIT_LAM (optically thick reversal, e.g. E07 40d held at
+! 100-500% for 90 its) could never leave Lambda: the resacc probe
+! above needs DO_BA_RES_ACC, and LAM_HANDOFF needs a demand the
+! fixed-point map may never reach. After RD_CNT_LAM warmup calls
+! with demand inside the post-handoff band
+! [VAL_EXIT_LAM, VAL_ENTER_LAM) release ONE bounded full step on
+! the same BA_RDLAM_PROBE arm CMFGEN_SUB already honours --
+! BA_DAMP_CAP caps it when armed, BA_MAXCH_FAIL demotes a bad
+! direction next call, and the cadence spaces probes so a wrong
+! direction cannot chain. Demand above VAL_ENTER_LAM stays in
+! Lambda: a probe there commits a saturated step, not a measured
+! one. Stock path unchanged (gate is inside the nonmono IF).
+!
+	  IF(CNT_LAM .GE. RD_CNT_LAM .AND.
+	1     MAXCH_CTRL .GE. VAL_EXIT_LAM .AND.
+	2     MAXCH_CTRL .LT. VAL_ENTER_LAM .AND.
+	3     .NOT. FORCE_LAMBDA .AND. .NOT. LUM_BLOCKED .AND.
+	4     .NOT. LAM_FIELD_NOT_READY)THEN
+	    BA_RDLAM_PROBE=.TRUE.
+	    CNT_LAM=0
+	    CALL APPEND_ITER_REASON(ITER_REASON,'rd_numlam_probe')
+	  END IF
+!
 ! The resacc-accepted-probe pin lives inside LAM_STABLE_STEP, which
 ! only applies it while the field reports ready. cmfgen_sub still
 ! requires MAXCH < 50 for the switch, so the pin only matters while
@@ -4260,14 +4287,19 @@
 ! dex (E07 5d, job 14009281). Above the bound the iterate keeps
 ! grinding in LAMBDA -- the honest stall the LAM_STALL verdict
 ! can then declare -- rather than re-arming the
-! reject/demote/escape detonation loop; the actionable
-! residual must also sit below the BA_REL_RPOP res/pop bound
-! computed above. Stock path unchanged.
+! reject/demote/escape detonation loop.
+! edited 08-Dec-2026: the res/pop leg is removed from this gate.
+! A res/pop hold is a LAMBDA-fixed-point property -- the
+! fixed-point map cannot relax the SE residual at the worst cell,
+! so gating the cadence escape on it made the hold absorbing
+! (E07 1d: 775 held calls; E07 10d: 277). The residual gate still
+! applies to the certified stable exit above, and BA_REL_PROBE
+! remains the bounded bypass for res/pop-held states.
+! Stock path unchanged.
 !
 	        IF(CNT_LAM .GE. RD_CNT_LAM .AND.
 	1          (.NOT. (DO_NONMONO_SOB .OR. DO_NONMONO_KNOP) .OR.
-	2           BA_EX_MAXCH .LT. VAL_ENTER_LAM .AND.
-	3            BA_REL_RESOK))THEN
+	2           BA_EX_MAXCH .LT. VAL_ENTER_LAM))THEN
 	          LAMBDA_ITERATION=.FALSE.
 	          FIX_IMPURITY=RD_FIX_IMP
 	          FIXED_T=RD_FIX_T
