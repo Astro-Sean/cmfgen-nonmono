@@ -124,9 +124,14 @@ and the run directories disagree, the run directories win.
       Commits bce8083f + 11f564a3 on moment/wp-b-passsem;
       build clean (both files compiled zero-error into
       libsubs.a). Decisive test: E07 40d warm restart on the
-      new binary at the stuck ~it113 iterate -- job 14051427
-      (OBS 14051428 afterok); old-build job 14049921 and its
-      OBS chain cancelled (question answered: stall). Exit:
+      new binary at the stuck ~it114 iterate -- job 14051639,
+      --time capped to 17:30:00 to fit before the 09-Dec 08:00
+      all-nodes maint reservation (OBS 14051640 afterok; the
+      24h OBS wall correctly stays held until after maint).
+      Earlier attempts 14051427/14051593 pended on
+      'Reserved for maintenance' until the wall was capped;
+      old-build job 14049921 and its OBS chain cancelled
+      (question answered: stall). Exit:
       rd_numlam_probe fires and demand breaks the 100-600%
       band, or a diagnosed stall naming the failing class.
       Watch: ES_ALI_NFLOOR count vs prior 823k/run; whether
