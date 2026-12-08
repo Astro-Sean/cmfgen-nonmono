@@ -6906,3 +6906,16 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       vs LSTAR=6.1e8 Lsun injected at Tau_Ross~54 (same structure
       at every epoch, tolerated because other epochs exited);
       deep Fe2/Ca2 demand at d87-111 stays the limiting cell.
+
+      [x] 40d retest arm resubmitted as job 14053292 (08-Dec-2026):
+      warm continuation on the stale-BAMAT fix (fad15441/91b4fb7a),
+      maintenance-capped wall 16:19:59 inside the 09-Dec maint window,
+      OBS 14053293 chained. Post-probe recoils now bounded <=2.3E3%
+      (was 1E10-1E14%); probes fire ~3-call cadence, each released
+      full step still HELD at raw 1E7% - the released direction is
+      non-contractive, consistent with the luminosity-mismatch
+      diagnosis. run_model_grid: --epochs CLI now narrows
+      snapshot_days (canonical resubmit: --epochs 40.0), VADAT
+      preserved on maintenance resubmits (pipeline repo 262d2860,
+      9f01c2d2). First submission 14053218 failed on the missing
+      VADAT and is superseded.
