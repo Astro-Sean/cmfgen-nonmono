@@ -6888,3 +6888,21 @@ clustering. Until those run, V14's adequacy at ND=70 is assumed.
       the instrumented success case; without it this model parks
       in ba_res_hold to budget (established by the pre-fix
       submission).
+
+      [x] 40d rd_numlam_probe stale-BAMAT leak fixed (08-Dec-2026):
+      E07_V8M15a339i 40d (job 14051639) repeated a 5-iteration limit
+      cycle: each probe full step's fix-BA recall set COMPUTE_BA=F,
+      the RD_LAMBDA re-impose then ran LAMBDA_ITERATION=T +
+      COMPUTE_BA=F, so the next sweep recalled the probe's stored
+      full BAMAT and solved it with MAX_LAM_COR=1e10 (BA_DAMP_CAP
+      bypassed), detonating demand to 1E13-1E14% every cycle.
+      FIX landed: BA-recall branches gated on RDLAM_PROBE_THIS
+      (solve_for_pops.f) and COMPUTE_BA=T forced in the RD_LAMBDA
+      re-impose (cmfgen_sub.f); 4 source pins in test_lam_handoff
+      (106/106 pass). Commits fad15441, 91b4fb7a, 17c8150b on
+      moment/wp-b-passsem; job cancelled 14051639/14051640, needs
+      resubmission. 40d physics note: inner-boundary mismatch is
+      real - pinned T=6012 K at R_in=5.36e13 cm radiates ~7e5 Lsun
+      vs LSTAR=6.1e8 Lsun injected at Tau_Ross~54 (same structure
+      at every epoch, tolerated because other epochs exited);
+      deep Fe2/Ca2 demand at d87-111 stays the limiting cell.
