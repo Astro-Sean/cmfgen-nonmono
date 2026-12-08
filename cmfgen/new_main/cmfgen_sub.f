@@ -6101,6 +6101,15 @@
 	      FIX_IMPURITY=.FALSE.
 	      FIXED_T=.TRUE.
 !
+! edited 08-Dec-2026: re-imposing LAMBDA_ITERATION must also
+! force COMPUTE_BA back on. A BA_RDLAM_PROBE call runs with
+! LAMBDA_ITERATION=F and can switch COMPUTE_BA off; left off,
+! this LAMBDA sweep recalls the probe's stored full BAMAT
+! instead of assembling the diagonal LAMBDA matrix. COMPUTE_BA
+! is already T on the stock RD_LAMBDA path -- stock unchanged.
+!
+	      COMPUTE_BA=.TRUE.
+!
 ! On a user re-arm of RD_LAMBDA through IN_ITS (OLD_RD_LAMBDA F ->
 ! T), stale latches from the previous phase must not leak in: an
 ! old accepted-probe pin would re-arm the stability count against
