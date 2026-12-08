@@ -1074,12 +1074,21 @@ C
 	         END IF
 	         IF(ALO_OK)THEN
 	           DO I=1,ND
-	             DEN=MAX(1.0_LDP-DJDETA_TMP(I)*CHI_SCAT_CLUMP(I),
-	1                0.01_LDP)
-	             IF(1.0_LDP-DJDETA_TMP(I)*CHI_SCAT_CLUMP(I)
-	1            .LE. 0.01_LDP)ES_ALI_NFLOOR=ES_ALI_NFLOOR+1
-	             RJNEW=RJ(I)+(TC(I)-RJ(I))/DEN
-	             IF(RJNEW .LE. 0.0_LDP)RJNEW=TC(I)
+	             DEN=1.0_LDP-DJDETA_TMP(I)*CHI_SCAT_CLUMP(I)
+	             IF(DEN .LE. 0.5_LDP)THEN
+! edited 08-Dec-2026: DEN <= 0.5 means the local scattering
+! response gains as much as the direct term; the Jacobi update
+! then amplifies the residual by 2x or more (the old 0.01 floor
+! allowed 100x), which is over-relaxation, not a solve, and fed
+! the dJ/J~100 oscillation seen near velocity reversals. Fall
+! back to the Lambda value TC for that depth -- the bounded,
+! honest step -- and count it in the floor census.
+	               RJNEW=TC(I)
+	               ES_ALI_NFLOOR=ES_ALI_NFLOOR+1
+	             ELSE
+	               RJNEW=RJ(I)+(TC(I)-RJ(I))/DEN
+	               IF(RJNEW .LE. 0.0_LDP)RJNEW=TC(I)
+	             END IF
 	             ES_DJ=MAX(ES_DJ,
 	1                ABS(RJNEW-RJ(I))/MAX(ABS(RJNEW),1.0E-300_LDP))
 	             RJ(I)=RJNEW
