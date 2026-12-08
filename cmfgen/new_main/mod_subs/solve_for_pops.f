@@ -3635,7 +3635,18 @@
 	1   BA_MATRIX_STORED=.TRUE.
 !
 	SUM_FIRED=.FALSE.
-	IF(N_ITS_TO_FIX_BA .GT. 0 .AND. .NOT. LAMBDA_ITERATION)THEN
+!
+! edited 08-Dec-2026: a BA_RDLAM_PROBE call runs one bounded
+! full step inside the RD_LAMBDA phase and CMFGEN_SUB re-imposes
+! LAMBDA_ITERATION=.TRUE. on the next call. If a probe call
+! switched COMPUTE_BA off, that LAMBDA sweep would recall the
+! probe's stored full BAMAT instead of assembling the diagonal
+! LAMBDA matrix, so the three BA-recall branches below are also
+! gated on RDLAM_PROBE_THIS. The guard is F outside a probe
+! call, so the stock path is unchanged.
+!
+	IF(N_ITS_TO_FIX_BA .GT. 0 .AND. .NOT. LAMBDA_ITERATION
+	1   .AND. .NOT. RDLAM_PROBE_THIS)THEN
 	  IF(COMPUTE_BA)THEN
 	    CNT_FIX_BA=0
 	    MAXCH_SUM=0.0_LDP
@@ -3674,6 +3685,7 @@
 	  COMPUTE_BA=L_TRUE
 	  IF( MAXCH_CTRL .LT. VAL_FIX_BA .AND. WRBAMAT
 	1          .AND. .NOT. LAMBDA_ITERATION
+	1          .AND. .NOT. RDLAM_PROBE_THIS
 	1          .AND. CON_SCL_T .EQ. 0.0_LDP
 	1          .AND. BA_MATRIX_STORED)THEN
 	    COMPUTE_BA=COMPUTE_BARDIN
@@ -3724,6 +3736,7 @@
 	1    WRITE(LUER,'(A,I4)')' BA_RES_REUSE: stall limit reached;'//
 	2    ' rebuilding BA matrix at it',MAIN_COUNTER
 	  ELSE IF(.NOT. LAMBDA_ITERATION .AND. .NOT. SUM_FIRED
+	1     .AND. .NOT. RDLAM_PROBE_THIS
 	1     .AND. .NOT. JFNK_THIS .AND. BA_MATRIX_STORED
 	2     .AND. WRBAMAT_RDIN .AND. WRBAMAT
 	3     .AND. .NOT. BA_REJ_THIS .AND. .NOT. BA_PART_WAS
