@@ -509,13 +509,24 @@ REP.check(
     "BA_SE_RES_ACT .LE. BA_REL_RPOP*BA_REL_APOP" in sfp,
 )
 REP.check(
-    "pin: stable exit and cadence escape both gated",
+    "pin: stable exit gated on res/pop",
     re.search(
         r"VAL_EXIT_LAM \.AND\.\s*\n\t3\s+BA_REL_RESOK\)\)THEN", sfp
     )
-    is not None
-    and re.search(
-        r"VAL_ENTER_LAM \.AND\.\s*\n\t3\s+BA_REL_RESOK\)\)THEN", sfp
+    is not None,
+)
+# 08-Dec-2026: the res/pop leg is deliberately absent from the
+# cadence escape -- a res/pop hold is a LAMBDA fixed-point property
+# the fixed-point map cannot relax, so the leg made the hold
+# absorbing. The escape gates on the enter band alone; BA_REL_PROBE
+# is the bounded bypass for res/pop-held states.
+REP.check(
+    "pin: cadence escape drops the res/pop leg",
+    re.search(
+        r"CNT_LAM \.GE\. RD_CNT_LAM \.AND\.\s*\n"
+        r"\s*1\s+\(\.NOT\. \(DO_NONMONO_SOB \.OR\. DO_NONMONO_KNOP\)"
+        r" \.OR\.\s*\n\s*2\s+BA_EX_MAXCH \.LT\. VAL_ENTER_LAM\)\)THEN",
+        sfp,
     )
     is not None,
 )
@@ -580,6 +591,53 @@ REP.check(
         r"BA_REL_PROBE=0\s*\n"
         r"\s*CALL RD_STORE_INT\(BA_REL_PROBE,'BA_REL_PROBE'",
         rcv,
+    )
+    is not None,
+)
+
+
+# 08-Dec-2026: post-probe stale-BAMAT leak. A BA_RDLAM_PROBE call
+# runs one bounded full step inside RD_LAMBDA (LAMBDA_ITERATION=F)
+# and CMFGEN_SUB re-imposes LAMBDA_ITERATION=T on the next call.
+# Without the guards the probe call can switch COMPUTE_BA off, so
+# the next LAMBDA sweep recalls the probe's stored full BAMAT
+# instead of assembling the diagonal LAMBDA matrix.
+REP.check(
+    "pin: fix-BA recall skips a probe call",
+    re.search(
+        r"N_ITS_TO_FIX_BA \.GT\. 0 \.AND\. \.NOT\. LAMBDA_ITERATION\s*\n"
+        r"\s*1\s+\.AND\. \.NOT\. RDLAM_PROBE_THIS\)THEN",
+        sfp,
+    )
+    is not None,
+)
+REP.check(
+    "pin: quiet-demand BA recall skips a probe call",
+    re.search(
+        r"MAXCH_CTRL \.LT\. VAL_FIX_BA \.AND\. WRBAMAT\s*\n"
+        r"\s*1\s+\.AND\. \.NOT\. LAMBDA_ITERATION\s*\n"
+        r"\s*1\s+\.AND\. \.NOT\. RDLAM_PROBE_THIS",
+        sfp,
+    )
+    is not None,
+)
+REP.check(
+    "pin: res-reuse recall skips a probe call",
+    re.search(
+        r"ELSE IF\(\.NOT\. LAMBDA_ITERATION \.AND\. \.NOT\. SUM_FIRED\s*\n"
+        r"\s*1\s+\.AND\. \.NOT\. RDLAM_PROBE_THIS",
+        sfp,
+    )
+    is not None,
+)
+REP.check(
+    "pin: RD_LAMBDA re-impose also forces COMPUTE_BA on",
+    re.search(
+        r"ELSE IF\(RD_LAMBDA\)THEN\s*\n"
+        r"\s*LAMBDA_ITERATION=\.TRUE\.\s*\n"
+        r"\s*FIX_IMPURITY=\.FALSE\.\s*\n"
+        r"\s*FIXED_T=\.TRUE\.[\s\S]{0,400}?COMPUTE_BA=\.TRUE\.",
+        cms,
     )
     is not None,
 )
